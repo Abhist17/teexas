@@ -6,7 +6,8 @@
     "build": "anchor build && ./scripts/sync-idl.sh",
     "localnet": "./scripts/localnet.sh",
     "test:local": "PROVIDER_ENDPOINT=http://localhost:8899 TEE_PROVIDER_ENDPOINT=http://localhost:6699 TEE_WS_ENDPOINT=ws://localhost:6700 VALIDATOR=mAGicPQYBMvcYveUZA5F5UNNwyHvfYh5xkLS2Fr1mev VRF_EPHEMERAL_QUEUE=Sc9MJUngNbQXSXGP3F67KvKwVnhaYn6kcioxXNVowYT ts-mocha -p ./tsconfig.json -t 600000 tests/**/*.ts",
-    "dev": "yarn --cwd app dev"
+    "dev": "yarn --cwd app dev",
+    "test:devnet": "TEEXAS_NETWORK=devnet ts-mocha -p ./tsconfig.json -t 900000 tests/**/*.ts"
   },
   "dependencies": {
     "@teexas/sdk": "0.1.0"

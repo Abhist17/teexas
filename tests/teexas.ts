@@ -21,10 +21,7 @@ import {
   PROGRAM_ID,
   isBetting,
 } from "../sdk";
-
-const network = "localnet" as const;
-const base = new Connection(process.env.PROVIDER_ENDPOINT ?? "http://localhost:8899", "confirmed");
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+import { airdrop, base, devnet, network, sleep } from "./helpers";
 
 describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
   const client = new TeexasClient(readonlyProgram(base), network);
@@ -33,7 +30,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
   const s1 = Keypair.generate();
   const s2 = Keypair.generate();
   const tableId = new BN(Date.now());
-  const BUY_IN = 0.1 * LAMPORTS_PER_SOL;
+  const BUY_IN = (devnet ? 0.01 : 0.1) * LAMPORTS_PER_SOL;
   let tee1: Connection;
   let tee2: Connection;
 
@@ -46,7 +43,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
 
   const erTable = async () => (await client.fetchTable(tee1, tableId))!;
 
-  async function waitFor(pred: (t: TableState) => boolean, label: string, ms = 30_000) {
+  async function waitFor(pred: (t: TableState) => boolean, label: string, ms = devnet ? 90_000 : 30_000) {
     const start = Date.now();
     while (Date.now() - start < ms) {
       const t = await client.fetchTable(tee1, tableId).catch(() => null);
@@ -57,10 +54,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
   }
 
   before(async () => {
-    for (const kp of [p1, p2]) {
-      const sig = await base.requestAirdrop(kp.publicKey, 5 * LAMPORTS_PER_SOL);
-      await base.confirmTransaction(sig, "confirmed");
-    }
+    for (const kp of [p1, p2]) await airdrop(kp, 5, 0.07);
   });
 
   it("creates a table and seats two players on Solana", async () => {
@@ -73,7 +67,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
       maxPlayers: 2,
     };
     const fundSession = (from: PublicKey, to: PublicKey) =>
-      SystemProgram.transfer({ fromPubkey: from, toPubkey: to, lamports: 0.01 * LAMPORTS_PER_SOL });
+      SystemProgram.transfer({ fromPubkey: from, toPubkey: to, lamports: 0.02 * LAMPORTS_PER_SOL });
 
     await sendIxs(
       base,
@@ -205,7 +199,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     await sendIxs(tee1, [await client.finishGameIx(s1.publicKey, t)], [s1]);
 
     let onBase: TableState | null = null;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < (devnet ? 180 : 60); i++) {
       const info = await base.getAccountInfo(tablePda(tableId));
       if (info && info.owner.equals(PROGRAM_ID)) {
         onBase = client.decodeTable(tablePda(tableId), info.data);

@@ -1,6 +1,10 @@
 import { BN } from "@coral-xyz/anchor";
 import { Connection, Keypair, LAMPORTS_PER_SOL, SystemProgram } from "@solana/web3.js";
+import fs from "fs";
+import os from "os";
 import {
+  NETWORKS,
+  type Network,
   TeexasClient,
   keypairSigner,
   readonlyProgram,
@@ -9,10 +13,13 @@ import {
   type TableState,
 } from "../sdk";
 
-export const network = "localnet" as const;
-export const base = new Connection(
-  process.env.PROVIDER_ENDPOINT ?? "http://localhost:8899",
-  "confirmed",
+/** TEEXAS_NETWORK=devnet runs the same suites against the real TEE on devnet. */
+export const network: Network = (process.env.TEEXAS_NETWORK as Network | undefined) ?? "localnet";
+export const devnet = network === "devnet";
+export const base = new Connection(process.env.PROVIDER_ENDPOINT ?? NETWORKS[network].base, "confirmed");
+/** Funds test players on devnet, where faucets can't keep up. */
+export const funder = Keypair.fromSecretKey(
+  Uint8Array.from(JSON.parse(fs.readFileSync(`${os.homedir()}/.config/solana/id.json`, "utf8"))),
 );
 export const client = new TeexasClient(readonlyProgram(base), network);
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +30,16 @@ export interface Player {
   tee: Connection;
 }
 
-export async function airdrop(kp: Keypair, sol = 5) {
+/** Localnet: airdrop `sol`. Devnet: transfer a small amount from the funder instead. */
+export async function airdrop(kp: Keypair, sol = 5, devnetSol = 0.06) {
+  if (devnet) {
+    await sendIxs(
+      base,
+      [SystemProgram.transfer({ fromPubkey: funder.publicKey, toPubkey: kp.publicKey, lamports: Math.round(devnetSol * LAMPORTS_PER_SOL) })],
+      [funder],
+    );
+    return;
+  }
   const sig = await base.requestAirdrop(kp.publicKey, sol * LAMPORTS_PER_SOL);
   await base.confirmTransaction(sig, "confirmed");
 }
@@ -33,7 +49,7 @@ export async function waitFor(
   tableId: BN,
   pred: (t: TableState) => boolean,
   label: string,
-  ms = 30_000,
+  ms = devnet ? 90_000 : 30_000,
 ) {
   const start = Date.now();
   while (Date.now() - start < ms) {

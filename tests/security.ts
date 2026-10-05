@@ -57,7 +57,7 @@ describe("security: nobody can see cards they shouldn't", () => {
 
   it("a rogue program cannot copy a private hand into a public account", async () => {
     const attackerKey = attacker.session;
-    await airdrop(attackerKey, 1);
+    await airdrop(attackerKey, 1, 0.02);
     const provider = new AnchorProvider(base, new Wallet(attackerKey), { commitment: "confirmed" });
     const rogue = new Program(rogueIdl as Idl, provider);
     const loot = lootPda(attackerKey.publicKey);

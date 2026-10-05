@@ -79,7 +79,7 @@ export function Hero() {
               onMouseLeave={() => setMine(false)}
               onClick={() => setMine((m) => !m)}
             >
-              <div className="relative flex cursor-pointer" style={{ perspective: 900 }}>
+              <div className="relative flex cursor-pointer scale-[0.78] sm:scale-100" style={{ perspective: 900 }}>
                 <div style={{ transform: "rotate(-9deg) translateX(18px)" }}>
                   <PlayingCard card={mine ? ACE_SPADES : null} size="xl" backSeed="hero-a" />
                 </div>
@@ -87,7 +87,7 @@ export function Hero() {
                   <PlayingCard card={mine ? KING_SPADES : null} size="xl" backSeed="hero-b" delay={0.06} />
                 </div>
                 <motion.div
-                  className="absolute -right-16 -bottom-14 w-[150px] h-[150px] pointer-events-none"
+                  className="absolute -right-8 sm:-right-16 -bottom-14 w-[130px] h-[130px] sm:w-[150px] sm:h-[150px] pointer-events-none"
                   animate={{ opacity: mine ? 0 : 1, scale: mine ? 1.15 : 1 }}
                   transition={{ duration: 0.25 }}
                 >
