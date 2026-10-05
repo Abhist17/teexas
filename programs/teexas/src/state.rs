@@ -195,6 +195,9 @@ pub struct Table {
     /// Bumped on every state change so clients can order updates.
     pub seq: u32,
     pub vrf_nonce: u8,
+    /// How many player salts were stirred into the private entropy pool this
+    /// hand (public count only; the pool itself never leaves the TEE).
+    pub entropy_stirs: u32,
     pub deck_permission_ready: bool,
     pub paid: bool,
     pub bump: u8,

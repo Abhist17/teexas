@@ -224,10 +224,13 @@ pub mod teexas {
         let t = &mut ctx.accounts.table;
         require!(t.status == TableStatus::Lobby, PokerError::NotInLobby);
         require!(t.seated >= 2, PokerError::NotEnoughPlayers);
-        require!(
-            t.seated == t.max_players || ctx.accounts.signer.key() == t.creator,
-            PokerError::NotCreator
-        );
+        let signer = ctx.accounts.signer.key();
+        let is_creator = signer == t.creator
+            || t
+                .seats
+                .iter()
+                .any(|s| !s.is_empty() && s.player == t.creator && s.session_key == signer);
+        require!(t.seated == t.max_players || is_creator, PokerError::NotCreator);
         let stack = t.starting_stack;
         for s in t.seats.iter_mut() {
             if !s.is_empty() {
@@ -354,6 +357,7 @@ pub mod teexas {
             PokerError::Unauthorized
         );
         engine::stir_entropy(&mut ctx.accounts.deck.entropy, &salt);
+        t.entropy_stirs += 1;
         let turn = t.turn;
         engine::apply_action(t, &mut ctx.accounts.deck, turn, action, now)
     }

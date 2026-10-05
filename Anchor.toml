@@ -7,9 +7,11 @@ skip-lint = false
 
 [programs.localnet]
 teexas = "6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme"
+rogue = "6JaWZrtcAJdaJddYZb386qxdMJAqPhnd3ndZMKCQjxus"
 
 [programs.devnet]
 teexas = "6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme"
+rogue = "6JaWZrtcAJdaJddYZb386qxdMJAqPhnd3ndZMKCQjxus"
 
 [registry]
 url = "https://api.apr.dev"

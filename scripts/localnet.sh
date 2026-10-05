@@ -13,6 +13,8 @@ WALLET=$(solana-keygen pubkey "$HOME/.config/solana/id.json")
 PRELOAD=(
   --account mAGicPQYBMvcYveUZA5F5UNNwyHvfYh5xkLS2Fr1mev "$ROOT/scripts/mAGicPQYBMvcYveUZA5F5UNNwyHvfYh5xkLS2Fr1mev.json"
   --upgradeable-program "$ROOT/target/deploy/teexas-keypair.json" "$ROOT/target/deploy/teexas.so" "$WALLET"
+  # Adversarial program used by tests/security.ts.
+  --upgradeable-program "$ROOT/target/deploy/rogue-keypair.json" "$ROOT/target/deploy/rogue.so" "$WALLET"
   # Empty VRF test queues: the bundled snapshots ship nearly full of stale requests.
   --account Sc9MJUngNbQXSXGP3F67KvKwVnhaYn6kcioxXNVowYT "$ROOT/scripts/fixtures/Sc9MJUngNbQXSXGP3F67KvKwVnhaYn6kcioxXNVowYT.json"
   --account GKE6d7iv8kCBrsxr78W3xVdjGLLLJnxsGiuzrsZCGEvb "$ROOT/scripts/fixtures/GKE6d7iv8kCBrsxr78W3xVdjGLLLJnxsGiuzrsZCGEvb.json"

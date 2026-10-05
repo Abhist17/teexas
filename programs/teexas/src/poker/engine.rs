@@ -154,6 +154,7 @@ pub fn begin_hand(t: &mut Table) -> Result<()> {
     }
     t.community = [NO_CARD; 5];
     t.pot = 0;
+    t.entropy_stirs = 0;
 
     let alive = |s: &Seat| s.is_alive();
     t.dealer = if t.hand_number == 1 {
@@ -635,6 +636,7 @@ mod tests {
             next_hand_at: 0,
             seq: 0,
             vrf_nonce: 0,
+            entropy_stirs: 0,
             deck_permission_ready: true,
             paid: false,
             bump: 0,

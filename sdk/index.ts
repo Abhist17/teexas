@@ -162,6 +162,7 @@ export interface TableState {
   actionDeadline: number;
   nextHandAt: number;
   seq: number;
+  entropyStirs: number;
   paid: boolean;
   lastAction: { seat: number; kind: ActionKind; amount: number };
   seats: SeatState[];
@@ -198,6 +199,7 @@ export function toTableState(address: PublicKey, raw: any): TableState {
     actionDeadline: num(raw.actionDeadline),
     nextHandAt: num(raw.nextHandAt),
     seq: raw.seq,
+    entropyStirs: raw.entropyStirs,
     paid: raw.paid,
     lastAction: {
       seat: raw.lastAction.seat,
