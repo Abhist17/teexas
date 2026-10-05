@@ -1,0 +1,232 @@
+/**
+ * End-to-end heads-up Sit & Go on a local MagicBlock stack (scripts/localnet.sh):
+ * lobby on Solana -> private gameplay in the TEE rollup -> settlement on Solana.
+ */
+import { BN } from "@coral-xyz/anchor";
+import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from "@solana/web3.js";
+import { expect } from "chai";
+import {
+  Actions,
+  TeexasClient,
+  cardCode,
+  deckPda,
+  handName,
+  handPda,
+  keypairSigner,
+  readonlyProgram,
+  sendIxs,
+  tablePda,
+  teeConnection,
+  type TableState,
+  PROGRAM_ID,
+  isBetting,
+} from "../sdk";
+
+const network = "localnet" as const;
+const base = new Connection(process.env.PROVIDER_ENDPOINT ?? "http://localhost:8899", "confirmed");
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
+  const client = new TeexasClient(readonlyProgram(base), network);
+  const p1 = Keypair.generate();
+  const p2 = Keypair.generate();
+  const s1 = Keypair.generate();
+  const s2 = Keypair.generate();
+  const tableId = new BN(Date.now());
+  const BUY_IN = 0.1 * LAMPORTS_PER_SOL;
+  let tee1: Connection;
+  let tee2: Connection;
+
+  const players = [
+    { wallet: p1, session: s1, tee: () => tee1 },
+    { wallet: p2, session: s2, tee: () => tee2 },
+  ];
+  const bySeatPlayer = (t: TableState, seat: number) =>
+    players.find((p) => p.wallet.publicKey.equals(t.seats[seat].player))!;
+
+  const erTable = async () => (await client.fetchTable(tee1, tableId))!;
+
+  async function waitFor(pred: (t: TableState) => boolean, label: string, ms = 30_000) {
+    const start = Date.now();
+    while (Date.now() - start < ms) {
+      const t = await client.fetchTable(tee1, tableId).catch(() => null);
+      if (t && pred(t)) return t;
+      await sleep(300);
+    }
+    throw new Error(`timed out waiting for ${label}`);
+  }
+
+  before(async () => {
+    for (const kp of [p1, p2]) {
+      const sig = await base.requestAirdrop(kp.publicKey, 5 * LAMPORTS_PER_SOL);
+      await base.confirmTransaction(sig, "confirmed");
+    }
+  });
+
+  it("creates a table and seats two players on Solana", async () => {
+    const params = {
+      buyIn: new BN(BUY_IN),
+      startingStack: new BN(1000),
+      smallBlind: new BN(10),
+      blindIncreaseHands: 0,
+      turnTime: 30,
+      maxPlayers: 2,
+    };
+    const fundSession = (from: PublicKey, to: PublicKey) =>
+      SystemProgram.transfer({ fromPubkey: from, toPubkey: to, lamports: 0.01 * LAMPORTS_PER_SOL });
+
+    await sendIxs(
+      base,
+      [
+        await client.createTableIx(p1.publicKey, tableId, params),
+        await client.joinTableIx(p1.publicKey, tableId, s1.publicKey),
+        fundSession(p1.publicKey, s1.publicKey),
+      ],
+      [p1],
+    );
+    await sendIxs(
+      base,
+      [
+        await client.joinTableIx(p2.publicKey, tableId, s2.publicKey),
+        fundSession(p2.publicKey, s2.publicKey),
+      ],
+      [p2],
+    );
+    const t = (await client.fetchTable(base, tableId))!;
+    expect(t.status).to.eq("lobby");
+    expect(t.seated).to.eq(2);
+  });
+
+  it("starts the game and delegates everything to the TEE validator", async () => {
+    const t = (await client.fetchTable(base, tableId))!;
+    const [delTable, delDeck, ...delHands] = await client.delegateAllIxs(p2.publicKey, {
+      ...t,
+      status: "playing",
+    });
+    await sendIxs(
+      base,
+      [await client.startGameIx(p2.publicKey, tableId), delTable, delDeck],
+      [p2],
+    );
+    await sendIxs(base, delHands, [p2]);
+
+    tee1 = (await teeConnection(network, keypairSigner(s1))).connection;
+    tee2 = (await teeConnection(network, keypairSigner(s2))).connection;
+    const onEr = await waitFor((x) => x.status === "playing", "table on ER");
+    expect(onEr.seats.filter((s) => s.status !== "empty").length).to.eq(2);
+  });
+
+  it("deals the first hand with VRF and keeps every secret private", async () => {
+    const t = await erTable();
+    await sendIxs(tee1, [await client.startHandIx(s1.publicKey, t)], [s1]);
+    const dealt = await waitFor((x) => x.phase === "preflop", "VRF deal");
+    expect(dealt.handNumber).to.eq(1);
+
+    const own1 = await tee1.getAccountInfo(handPda(tableId, p1.publicKey));
+    const own2 = await tee2.getAccountInfo(handPda(tableId, p2.publicKey));
+    expect(own1, "player 1 reads own hand").to.not.be.null;
+    expect(own2, "player 2 reads own hand").to.not.be.null;
+    const c1 = client.decodeHand(own1!.data).cards;
+    const c2 = client.decodeHand(own2!.data).cards;
+    console.log(`    P1 holds ${c1.map(cardCode).join(" ")}, P2 holds ${c2.map(cardCode).join(" ")}`);
+    expect(new Set([...c1, ...c2]).size).to.eq(4);
+
+    // Peeking at the opponent's hand or the deck is refused by the TEE.
+    expect(await tee1.getAccountInfo(handPda(tableId, p2.publicKey))).to.be.null;
+    expect(await tee2.getAccountInfo(handPda(tableId, p1.publicKey))).to.be.null;
+    expect(await tee1.getAccountInfo(deckPda(tableId))).to.be.null;
+    expect(await tee2.getAccountInfo(deckPda(tableId))).to.be.null;
+  });
+
+  async function playStreetsUntilDone(strategy: "passive" | "shove") {
+    for (let i = 0; i < 40; i++) {
+      const t = await erTable();
+      if (!isBetting(t.phase)) return t;
+      const seat = t.seats[t.turn];
+      const actor = bySeatPlayer(t, t.turn);
+      const toCall = t.currentBet - seat.streetBet;
+      const action =
+        strategy === "shove"
+          ? toCall > 0 && seat.streetBet > 0 && t.lastAction.kind === "allIn"
+            ? Actions.call()
+            : Actions.allIn()
+          : toCall > 0
+            ? Actions.call()
+            : Actions.check();
+      await sendIxs(
+        actor.tee(),
+        [await client.actIx(actor.session.publicKey, tableId, action)],
+        [actor.session],
+      );
+    }
+    throw new Error("betting never finished");
+  }
+
+  it("plays hand 1 to showdown and reveals only the showdown hands", async () => {
+    const t = await playStreetsUntilDone("passive");
+    expect(t.phase).to.eq("showdown");
+    expect(t.community.every((c) => c !== 255)).to.eq(true);
+    await sendIxs(tee1, [await client.showdownIx(s1.publicKey, t)], [s1]);
+    const after = await erTable();
+    expect(after.phase).to.eq("handOver");
+    expect(after.seats[0].stack + after.seats[1].stack).to.eq(2000);
+    for (const s of after.seats.slice(0, 2)) {
+      console.log(
+        `    seat ${s.index}: ${handName(s.lastScore)} won ${s.lastWon}, stack ${s.stack}`,
+      );
+    }
+    // After showdown each player can see the other's cards.
+    expect(await tee1.getAccountInfo(handPda(tableId, p2.publicKey))).to.not.be.null;
+  });
+
+  it("re-privatizes hands and plays all-in hands until someone busts", async () => {
+    let t = await erTable();
+    for (let hand = 0; hand < 25 && t.status === "playing"; hand++) {
+      t = await waitFor((x) => Date.now() / 1000 >= x.nextHandAt, "next hand window");
+      await sendIxs(tee1, [await client.startHandIx(s1.publicKey, t)], [s1]);
+      await waitFor((x) => x.phase !== "shuffling", "VRF deal");
+      // New hand: opponent's cards are private again.
+      expect(await tee1.getAccountInfo(handPda(tableId, p2.publicKey))).to.be.null;
+      t = await playStreetsUntilDone("shove");
+      if (t.phase === "showdown") {
+        await sendIxs(tee1, [await client.showdownIx(s1.publicKey, t)], [s1]);
+        t = await erTable();
+      }
+      console.log(
+        `    hand ${t.handNumber}: stacks ${t.seats[0].stack} / ${t.seats[1].stack} (${t.status})`,
+      );
+    }
+    expect(t.status).to.eq("finished");
+  });
+
+  it("returns the table to Solana and pays the winner", async () => {
+    const t = await erTable();
+    const winner = t.seats.find((s) => s.place === 1)!;
+    await sendIxs(tee1, [await client.finishGameIx(s1.publicKey, t)], [s1]);
+
+    let onBase: TableState | null = null;
+    for (let i = 0; i < 60; i++) {
+      const info = await base.getAccountInfo(tablePda(tableId));
+      if (info && info.owner.equals(PROGRAM_ID)) {
+        onBase = client.decodeTable(tablePda(tableId), info.data);
+        break;
+      }
+      await sleep(500);
+    }
+    expect(onBase, "table back on base layer").to.not.be.null;
+    expect(onBase!.status).to.eq("finished");
+
+    // Secrets were wiped before anything touched the public chain.
+    const deck = await base.getAccountInfo(deckPda(tableId));
+    const decoded = client.program.coder.accounts.decode("deck", deck!.data);
+    expect((decoded.cards as number[]).every((c) => c === 255)).to.eq(true);
+
+    const before = await base.getBalance(winner.player);
+    await sendIxs(base, [await client.settleIx(s1.publicKey, onBase!)], [s1]);
+    const after = await base.getBalance(winner.player);
+    const prize = 2 * BUY_IN * (1 - 0.025);
+    expect(after - before).to.eq(prize);
+    const settled = (await client.fetchTable(base, tableId))!;
+    expect(settled.status).to.eq("settled");
+  });
+});

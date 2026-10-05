@@ -1,0 +1,582 @@
+/**
+ * Teexas client SDK — shared by the integration tests, the web app and the bots.
+ *
+ * Two connections are in play:
+ *  - base: Solana (lobby, delegation, settlement)
+ *  - tee:  the Private Ephemeral Rollup (gameplay). Reads of private accounts
+ *          need an auth token bound to a key that is a member of the account's
+ *          permission.
+ */
+import { AnchorProvider, BN, Program, type Idl } from "@coral-xyz/anchor";
+import {
+  Connection,
+  Keypair,
+  PublicKey,
+  SystemProgram,
+  SYSVAR_SLOT_HASHES_PUBKEY,
+  Transaction,
+  TransactionInstruction,
+  type AccountMeta,
+} from "@solana/web3.js";
+import {
+  delegationMetadataPdaFromDelegatedAccount,
+  delegationRecordPdaFromDelegatedAccount,
+  delegateBufferPdaFromDelegatedAccountAndOwnerProgram,
+  getAuthToken,
+  permissionPdaFromAccount,
+} from "@magicblock-labs/ephemeral-rollups-sdk";
+import nacl from "tweetnacl";
+import idlJson from "../target/idl/teexas.json";
+import type { Teexas } from "../target/types/teexas";
+
+export const IDL = idlJson as Idl;
+export const PROGRAM_ID = new PublicKey((idlJson as { address: string }).address);
+export type TeexasProgram = Program<Teexas>;
+
+export const DELEGATION_PROGRAM_ID = new PublicKey("DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh");
+export const PERMISSION_PROGRAM_ID = new PublicKey("ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1");
+export const MAGIC_PROGRAM_ID = new PublicKey("Magic11111111111111111111111111111111111111");
+export const MAGIC_CONTEXT_ID = new PublicKey("MagicContext1111111111111111111111111111111");
+export const EPHEMERAL_VAULT_ID = new PublicKey("MagicVau1t999999999999999999999999999999999");
+export const VRF_PROGRAM_ID = new PublicKey("Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz");
+export const TREASURY = new PublicKey("4u8ckM2U1GBpizKKDVdnb6wfGtenUECDZCbcLMiBHpFc");
+
+export type Network = "localnet" | "devnet";
+
+export const NETWORKS: Record<
+  Network,
+  { base: string; tee: string; teeWs: string; validator: PublicKey; vrfQueue: PublicKey }
+> = {
+  localnet: {
+    base: "http://localhost:8899",
+    tee: "http://localhost:6699",
+    teeWs: "ws://localhost:6700",
+    validator: new PublicKey("mAGicPQYBMvcYveUZA5F5UNNwyHvfYh5xkLS2Fr1mev"),
+    vrfQueue: new PublicKey("Sc9MJUngNbQXSXGP3F67KvKwVnhaYn6kcioxXNVowYT"),
+  },
+  devnet: {
+    base: "https://rpc.magicblock.app/devnet",
+    tee: "https://devnet-tee.magicblock.app",
+    teeWs: "wss://devnet-tee.magicblock.app",
+    validator: new PublicKey("MTEWGuqxUpYZGFJQcp8tLN7x5v9BSeoFHYWQQ3n3xzo"),
+    vrfQueue: new PublicKey("5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc"),
+  },
+};
+
+export const NO_CARD = 255;
+export const NO_SEAT = 255;
+export const MAX_SEATS = 6;
+
+// ---------------------------------------------------------------------------
+// PDAs
+// ---------------------------------------------------------------------------
+
+const u64 = (n: BN | number | bigint) => new BN(n.toString()).toArrayLike(Buffer, "le", 8);
+
+export const tablePda = (tableId: BN) =>
+  PublicKey.findProgramAddressSync([Buffer.from("table"), u64(tableId)], PROGRAM_ID)[0];
+export const deckPda = (tableId: BN) =>
+  PublicKey.findProgramAddressSync([Buffer.from("deck"), u64(tableId)], PROGRAM_ID)[0];
+export const handPda = (tableId: BN, player: PublicKey) =>
+  PublicKey.findProgramAddressSync(
+    [Buffer.from("hand"), u64(tableId), player.toBuffer()],
+    PROGRAM_ID,
+  )[0];
+export const vaultPda = (tableId: BN) =>
+  PublicKey.findProgramAddressSync([Buffer.from("vault"), u64(tableId)], PROGRAM_ID)[0];
+export const vrfIdentityPda = () =>
+  PublicKey.findProgramAddressSync([Buffer.from("identity")], PROGRAM_ID)[0];
+
+// ---------------------------------------------------------------------------
+// Decoded state (mirrors programs/teexas/src/state.rs)
+// ---------------------------------------------------------------------------
+
+type Enum<K extends string> = { [P in K]?: Record<string, never> };
+export type TableStatus = "lobby" | "playing" | "finished" | "settled" | "cancelled";
+export type Phase =
+  | "idle"
+  | "shuffling"
+  | "preflop"
+  | "flop"
+  | "turn"
+  | "river"
+  | "showdown"
+  | "handOver";
+export type SeatStatus = "empty" | "active" | "folded" | "allIn" | "waiting" | "busted";
+export type ActionKind =
+  | "none"
+  | "fold"
+  | "check"
+  | "call"
+  | "bet"
+  | "raise"
+  | "allIn"
+  | "smallBlind"
+  | "bigBlind"
+  | "timeout";
+
+export const variant = <K extends string>(e: Enum<K> | Record<string, unknown>): K =>
+  Object.keys(e)[0] as K;
+
+export interface SeatState {
+  index: number;
+  player: PublicKey;
+  sessionKey: PublicKey;
+  stack: number;
+  streetBet: number;
+  totalBet: number;
+  status: SeatStatus;
+  acted: boolean;
+  sittingOut: boolean;
+  timeouts: number;
+  place: number;
+  revealed: boolean;
+  lastWon: number;
+  lastScore: number;
+}
+
+export interface TableState {
+  address: PublicKey;
+  tableId: BN;
+  creator: PublicKey;
+  buyIn: number;
+  startingStack: number;
+  smallBlind: number;
+  bigBlind: number;
+  blindIncreaseHands: number;
+  turnTime: number;
+  rakeBps: number;
+  maxPlayers: number;
+  seated: number;
+  status: TableStatus;
+  phase: Phase;
+  handNumber: number;
+  dealer: number;
+  sbSeat: number;
+  bbSeat: number;
+  turn: number;
+  currentBet: number;
+  minRaise: number;
+  pot: number;
+  community: number[];
+  actionDeadline: number;
+  nextHandAt: number;
+  seq: number;
+  paid: boolean;
+  lastAction: { seat: number; kind: ActionKind; amount: number };
+  seats: SeatState[];
+}
+
+const num = (b: BN | number) => (typeof b === "number" ? b : b.toNumber());
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function toTableState(address: PublicKey, raw: any): TableState {
+  return {
+    address,
+    tableId: raw.tableId,
+    creator: raw.creator,
+    buyIn: num(raw.buyIn),
+    startingStack: num(raw.startingStack),
+    smallBlind: num(raw.smallBlind),
+    bigBlind: num(raw.bigBlind),
+    blindIncreaseHands: raw.blindIncreaseHands,
+    turnTime: raw.turnTime,
+    rakeBps: raw.rakeBps,
+    maxPlayers: raw.maxPlayers,
+    seated: raw.seated,
+    status: variant<TableStatus>(raw.status),
+    phase: variant<Phase>(raw.phase),
+    handNumber: raw.handNumber,
+    dealer: raw.dealer,
+    sbSeat: raw.sbSeat,
+    bbSeat: raw.bbSeat,
+    turn: raw.turn,
+    currentBet: num(raw.currentBet),
+    minRaise: num(raw.minRaise),
+    pot: num(raw.pot),
+    community: Array.from(raw.community as number[]),
+    actionDeadline: num(raw.actionDeadline),
+    nextHandAt: num(raw.nextHandAt),
+    seq: raw.seq,
+    paid: raw.paid,
+    lastAction: {
+      seat: raw.lastAction.seat,
+      kind: variant<ActionKind>(raw.lastAction.kind),
+      amount: num(raw.lastAction.amount),
+    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    seats: (raw.seats as any[]).map((s, index) => ({
+      index,
+      player: s.player,
+      sessionKey: s.sessionKey,
+      stack: num(s.stack),
+      streetBet: num(s.streetBet),
+      totalBet: num(s.totalBet),
+      status: variant<SeatStatus>(s.status),
+      acted: s.acted,
+      sittingOut: s.sittingOut,
+      timeouts: s.timeouts,
+      place: s.place,
+      revealed: s.revealed,
+      lastWon: num(s.lastWon),
+      lastScore: s.lastScore,
+    })),
+  };
+}
+
+export const isAlive = (s: SeatState) => s.status !== "empty" && s.status !== "busted";
+export const inHand = (s: SeatState) => s.status === "active" || s.status === "allIn";
+export const isBetting = (p: Phase) =>
+  p === "preflop" || p === "flop" || p === "turn" || p === "river";
+
+// ---------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------
+
+export const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "T", "J", "Q", "K", "A"];
+export const SUITS = ["c", "d", "h", "s"] as const;
+export const cardRank = (c: number) => c % 13;
+export const cardSuit = (c: number) => SUITS[Math.floor(c / 13)];
+export const cardCode = (c: number) => (c === NO_CARD ? "??" : RANKS[c % 13] + cardSuit(c));
+
+export const HAND_NAMES = [
+  "High card",
+  "Pair",
+  "Two pair",
+  "Three of a kind",
+  "Straight",
+  "Flush",
+  "Full house",
+  "Four of a kind",
+  "Straight flush",
+];
+export const handName = (score: number) => HAND_NAMES[score >>> 20] ?? "";
+
+// ---------------------------------------------------------------------------
+// TEE access
+// ---------------------------------------------------------------------------
+
+export type Signer = { publicKey: PublicKey; signMessage: (m: Uint8Array) => Promise<Uint8Array> };
+
+export const keypairSigner = (kp: Keypair): Signer => ({
+  publicKey: kp.publicKey,
+  signMessage: async (m) => nacl.sign.detached(m, kp.secretKey),
+});
+
+/** Connection to the TEE endpoint, authenticated as `signer`. */
+export async function teeConnection(network: Network, signer: Signer) {
+  const { tee, teeWs } = NETWORKS[network];
+  const { token, expiresAt } = await getAuthToken(tee, signer.publicKey, signer.signMessage);
+  const connection = new Connection(`${tee}?token=${token}`, {
+    wsEndpoint: `${teeWs}?token=${token}`,
+    commitment: "confirmed",
+  });
+  return { connection, token, expiresAt };
+}
+
+// ---------------------------------------------------------------------------
+// Instructions
+// ---------------------------------------------------------------------------
+
+export interface TableParams {
+  buyIn: BN;
+  startingStack: BN;
+  smallBlind: BN;
+  blindIncreaseHands: number;
+  turnTime: number;
+  maxPlayers: number;
+}
+
+export type PlayerAction =
+  | { fold: Record<string, never> }
+  | { check: Record<string, never> }
+  | { call: Record<string, never> }
+  | { raise: { to: BN } }
+  | { allIn: Record<string, never> };
+
+export const Actions = {
+  fold: (): PlayerAction => ({ fold: {} }),
+  check: (): PlayerAction => ({ check: {} }),
+  call: (): PlayerAction => ({ call: {} }),
+  raise: (to: number | BN): PlayerAction => ({ raise: { to: new BN(to.toString()) } }),
+  allIn: (): PlayerAction => ({ allIn: {} }),
+};
+
+export const randomSalt = () => Array.from(nacl.randomBytes(32));
+
+export function makeProgram(connection: Connection, wallet: AnchorProvider["wallet"]) {
+  const provider = new AnchorProvider(connection, wallet, { commitment: "confirmed" });
+  return new Program<Teexas>(IDL as Teexas, provider);
+}
+
+/** Read-only program for decoding accounts and building instructions. */
+export function readonlyProgram(connection: Connection) {
+  const wallet = {
+    publicKey: PublicKey.default,
+    signTransaction: async <T,>(t: T) => t,
+    signAllTransactions: async <T,>(t: T[]) => t,
+  };
+  return makeProgram(connection, wallet as unknown as AnchorProvider["wallet"]);
+}
+
+export class TeexasClient {
+  constructor(
+    readonly program: TeexasProgram,
+    readonly network: Network,
+  ) {}
+
+  get net() {
+    return NETWORKS[this.network];
+  }
+
+  decodeTable(address: PublicKey, data: Buffer): TableState {
+    return toTableState(address, this.program.coder.accounts.decode("table", data));
+  }
+
+  decodeHand(data: Buffer): { handNumber: number; cards: number[]; player: PublicKey } {
+    const h = this.program.coder.accounts.decode("playerHand", data);
+    return { handNumber: h.handNumber, cards: Array.from(h.cards as number[]), player: h.player };
+  }
+
+  async fetchTable(connection: Connection, tableId: BN): Promise<TableState | null> {
+    const address = tablePda(tableId);
+    const info = await connection.getAccountInfo(address, "confirmed");
+    if (!info) return null;
+    return this.decodeTable(address, info.data);
+  }
+
+  // ---- base layer -------------------------------------------------------
+
+  createTableIx(creator: PublicKey, tableId: BN, params: TableParams) {
+    return this.program.methods
+      .createTable(tableId, params)
+      .accountsPartial({
+        creator,
+        table: tablePda(tableId),
+        deck: deckPda(tableId),
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+  }
+
+  joinTableIx(player: PublicKey, tableId: BN, sessionKey: PublicKey) {
+    return this.program.methods
+      .joinTable(sessionKey, randomSalt())
+      .accountsPartial({
+        player,
+        table: tablePda(tableId),
+        deck: deckPda(tableId),
+        hand: handPda(tableId, player),
+        vault: vaultPda(tableId),
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+  }
+
+  leaveTableIx(player: PublicKey, tableId: BN) {
+    return this.program.methods
+      .leaveTable()
+      .accountsPartial({
+        player,
+        table: tablePda(tableId),
+        hand: handPda(tableId, player),
+        vault: vaultPda(tableId),
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+  }
+
+  startGameIx(signer: PublicKey, tableId: BN) {
+    return this.program.methods
+      .startGame()
+      .accountsPartial({ signer, table: tablePda(tableId) })
+      .instruction();
+  }
+
+  delegateIx(
+    payer: PublicKey,
+    tableId: BN,
+    accountType:
+      | { table: { tableId: BN } }
+      | { deck: { tableId: BN } }
+      | { hand: { tableId: BN; player: PublicKey } },
+  ) {
+    const pda =
+      "table" in accountType
+        ? tablePda(tableId)
+        : "deck" in accountType
+          ? deckPda(tableId)
+          : handPda(tableId, accountType.hand.player);
+    return this.program.methods
+      .delegatePda(accountType)
+      .accountsPartial({
+        bufferPda: delegateBufferPdaFromDelegatedAccountAndOwnerProgram(pda, PROGRAM_ID),
+        delegationRecordPda: delegationRecordPdaFromDelegatedAccount(pda),
+        delegationMetadataPda: delegationMetadataPdaFromDelegatedAccount(pda),
+        pda,
+        table: tablePda(tableId),
+        payer,
+        validator: this.net.validator,
+        ownerProgram: PROGRAM_ID,
+        delegationProgram: DELEGATION_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+  }
+
+  /** Delegation instructions for table, deck and every seated hand. */
+  async delegateAllIxs(payer: PublicKey, table: TableState) {
+    const tableId = table.tableId;
+    const ixs = [
+      await this.delegateIx(payer, tableId, { table: { tableId } }),
+      await this.delegateIx(payer, tableId, { deck: { tableId } }),
+    ];
+    for (const s of table.seats) {
+      if (s.status === "empty") continue;
+      ixs.push(await this.delegateIx(payer, tableId, { hand: { tableId, player: s.player } }));
+    }
+    return ixs;
+  }
+
+  settleIx(payer: PublicKey, table: TableState) {
+    const paid = table.maxPlayers > 0 && table.seated >= 4 ? 2 : 1;
+    const winners: AccountMeta[] = [];
+    for (let place = 1; place <= paid; place++) {
+      const seat = table.seats.find((s) => s.place === place && s.status !== "empty");
+      if (seat) winners.push({ pubkey: seat.player, isSigner: false, isWritable: true });
+    }
+    return this.program.methods
+      .settle()
+      .accountsPartial({
+        payer,
+        table: table.address,
+        vault: vaultPda(table.tableId),
+        treasury: TREASURY,
+        systemProgram: SystemProgram.programId,
+      })
+      .remainingAccounts(winners)
+      .instruction();
+  }
+
+  // ---- ephemeral rollup ------------------------------------------------
+
+  private handPairs(table: TableState, filter: (s: SeatState) => boolean): AccountMeta[] {
+    const metas: AccountMeta[] = [];
+    for (const s of table.seats) {
+      if (!filter(s)) continue;
+      const hand = handPda(table.tableId, s.player);
+      metas.push({ pubkey: hand, isSigner: false, isWritable: true });
+      metas.push({ pubkey: permissionPdaFromAccount(hand), isSigner: false, isWritable: true });
+    }
+    return metas;
+  }
+
+  private shuffleAccounts(payer: PublicKey, table: TableState) {
+    return {
+      payer,
+      table: table.address,
+      deck: deckPda(table.tableId),
+      deckPermission: permissionPdaFromAccount(deckPda(table.tableId)),
+      oracleQueue: this.net.vrfQueue,
+      permissionProgram: PERMISSION_PROGRAM_ID,
+      ephemeralVault: EPHEMERAL_VAULT_ID,
+      magicProgram: MAGIC_PROGRAM_ID,
+      programIdentity: vrfIdentityPda(),
+      vrfProgram: VRF_PROGRAM_ID,
+      slotHashes: SYSVAR_SLOT_HASHES_PUBKEY,
+      systemProgram: SystemProgram.programId,
+    };
+  }
+
+  startHandIx(payer: PublicKey, table: TableState) {
+    return this.program.methods
+      .startHand()
+      .accountsPartial(this.shuffleAccounts(payer, table))
+      .remainingAccounts(this.handPairs(table, isAlive))
+      .instruction();
+  }
+
+  retryShuffleIx(payer: PublicKey, table: TableState) {
+    return this.program.methods
+      .retryShuffle()
+      .accountsPartial(this.shuffleAccounts(payer, table))
+      .instruction();
+  }
+
+  actIx(signer: PublicKey, tableId: BN, action: PlayerAction) {
+    return this.program.methods
+      .act(action, randomSalt())
+      .accountsPartial({ signer, table: tablePda(tableId), deck: deckPda(tableId) })
+      .instruction();
+  }
+
+  timeoutIx(signer: PublicKey, tableId: BN) {
+    return this.program.methods
+      .timeout()
+      .accountsPartial({ signer, table: tablePda(tableId), deck: deckPda(tableId) })
+      .instruction();
+  }
+
+  sitInIx(signer: PublicKey, tableId: BN) {
+    return this.program.methods
+      .sitIn()
+      .accountsPartial({ signer, table: tablePda(tableId) })
+      .instruction();
+  }
+
+  showdownIx(payer: PublicKey, table: TableState) {
+    return this.program.methods
+      .showdown()
+      .accountsPartial({
+        payer,
+        table: table.address,
+        permissionProgram: PERMISSION_PROGRAM_ID,
+        ephemeralVault: EPHEMERAL_VAULT_ID,
+        magicProgram: MAGIC_PROGRAM_ID,
+      })
+      .remainingAccounts(this.handPairs(table, inHand))
+      .instruction();
+  }
+
+  finishGameIx(payer: PublicKey, table: TableState) {
+    const hands: AccountMeta[] = table.seats
+      .filter((s) => s.status !== "empty")
+      .map((s) => ({ pubkey: handPda(table.tableId, s.player), isSigner: false, isWritable: true }));
+    return this.program.methods
+      .finishGame()
+      .accountsPartial({
+        payer,
+        table: table.address,
+        deck: deckPda(table.tableId),
+        magicProgram: MAGIC_PROGRAM_ID,
+        magicContext: MAGIC_CONTEXT_ID,
+      })
+      .remainingAccounts(hands)
+      .instruction();
+  }
+}
+
+/** Sign with `signers` and send, without preflight (ER simulation quirks). */
+export async function sendIxs(
+  connection: Connection,
+  ixs: TransactionInstruction[],
+  signers: Keypair[],
+  feePayer = signers[0].publicKey,
+): Promise<string> {
+  const tx = new Transaction().add(...ixs);
+  tx.feePayer = feePayer;
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+  tx.recentBlockhash = blockhash;
+  tx.sign(...signers);
+  const sig = await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true });
+  const res = await connection.confirmTransaction(
+    { signature: sig, blockhash, lastValidBlockHeight },
+    "confirmed",
+  );
+  if (res.value.err) {
+    const logs = (await connection.getTransaction(sig, { maxSupportedTransactionVersion: 0 }))?.meta
+      ?.logMessages;
+    throw new Error(`tx ${sig} failed: ${JSON.stringify(res.value.err)}\n${logs?.join("\n") ?? ""}`);
+  }
+  return sig;
+}
