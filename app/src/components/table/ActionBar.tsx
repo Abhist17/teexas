@@ -1,0 +1,175 @@
+"use client";
+
+import { Actions, isBetting, type PlayerAction, type TableState } from "@teexas/sdk";
+import { motion } from "motion/react";
+import { useEffect, useMemo, useState } from "react";
+import { chips } from "@/lib/format";
+
+export function ActionBar({
+  table,
+  mySeat,
+  busy,
+  onAct,
+  onSitIn,
+  waitingFor,
+}: {
+  table: TableState;
+  mySeat: number;
+  busy: boolean;
+  onAct: (a: PlayerAction) => void;
+  onSitIn: () => void;
+  waitingFor: string | null;
+}) {
+  const me = table.seats[mySeat];
+  const myTurn = table.turn === mySeat && isBetting(table.phase) && me.status === "active";
+  const toCall = Math.max(0, table.currentBet - me.streetBet);
+  const maxTo = me.streetBet + me.stack;
+  const minTo = Math.min(maxTo, table.currentBet === 0 ? table.bigBlind : table.currentBet + table.minRaise);
+  const canRaise = maxTo > table.currentBet;
+  const [to, setTo] = useState(minTo);
+
+  useEffect(() => setTo(minTo), [minTo, table.seq]);
+
+  const presets = useMemo(() => {
+    const potAfterCall = table.pot + toCall;
+    const at = (frac: number) => Math.min(maxTo, Math.max(minTo, Math.round(table.currentBet + potAfterCall * frac)));
+    return [
+      { label: "Min", v: minTo },
+      { label: "½ Pot", v: at(0.5) },
+      { label: "¾ Pot", v: at(0.75) },
+      { label: "Pot", v: at(1) },
+      { label: "All-in", v: maxTo },
+    ];
+  }, [table.pot, table.currentBet, toCall, minTo, maxTo]);
+
+  useEffect(() => {
+    if (!myTurn) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      const k = e.key.toLowerCase();
+      if (k === "f") onAct(Actions.fold());
+      if (k === "c") onAct(toCall ? Actions.call() : Actions.check());
+      if (k === "r" && canRaise) onAct(to >= maxTo ? Actions.allIn() : Actions.raise(to));
+      if (k === "a") onAct(Actions.allIn());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [myTurn, toCall, to, maxTo, canRaise, onAct]);
+
+  if (me.sittingOut) {
+    return (
+      <Shell>
+        <p className="font-serif italic text-[18px] text-paper/80">You were sitting out after timing out.</p>
+        <button className="btn btn-seal" onClick={onSitIn}>
+          I&apos;m back
+        </button>
+      </Shell>
+    );
+  }
+
+  if (!myTurn) {
+    const inHand = me.status === "active" || me.status === "allIn";
+    return (
+      <Shell>
+        <div className="flex items-center gap-3 text-paper/70">
+          <span className="w-2 h-2 rounded-full bg-brass-light animate-pulse" />
+          <span className="t-label !text-[11px]">
+            {me.status === "busted"
+              ? "You're out — watching the rest of the tournament"
+              : me.status === "folded"
+                ? "Folded · your cards stay sealed forever"
+                : me.status === "allIn"
+                  ? "You're all-in · running it out"
+                  : waitingFor
+                    ? `Waiting for ${waitingFor}…`
+                    : table.phase === "shuffling"
+                      ? "VRF shuffle in progress"
+                      : inHand
+                        ? "Waiting…"
+                        : "Next hand starting shortly"}
+          </span>
+        </div>
+        <span className="t-label !text-[10px] text-paper/40 hidden sm:block">Keys · F fold · C check/call · R raise · A all-in</span>
+      </Shell>
+    );
+  }
+
+  const raiseLabel = to >= maxTo ? "All-in" : table.currentBet === 0 ? "Bet" : "Raise to";
+  return (
+    <Shell active>
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3 w-full">
+        <div className="flex gap-2 sm:gap-3 shrink-0">
+          <button disabled={busy} onClick={() => onAct(Actions.fold())} className="btn btn-ghost text-paper !border-paper/60 hover:!border-seal hover:text-seal flex-1">
+            Fold <kbd className="t-label !text-[9px] opacity-50">F</kbd>
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => onAct(toCall ? (toCall >= me.stack ? Actions.allIn() : Actions.call()) : Actions.check())}
+            className="btn btn-paper flex-1 min-w-[150px]"
+          >
+            {toCall ? `Call ${chips(Math.min(toCall, me.stack))}` : "Check"} <kbd className="t-label !text-[9px] opacity-50">C</kbd>
+          </button>
+        </div>
+        {canRaise && (
+          <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-3 min-w-0">
+            <div className="flex-1 min-w-0">
+              <div className="flex gap-1.5 flex-wrap">
+                {presets.map((p) => (
+                  <button
+                    key={p.label}
+                    onClick={() => setTo(p.v)}
+                    className={`t-label !text-[10px] px-2 py-1 border transition-colors ${
+                      to === p.v ? "border-brass-light text-brass-light" : "border-paper/30 text-paper/70 hover:border-paper"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              {maxTo > minTo && (
+                <input
+                  type="range"
+                  min={minTo}
+                  max={maxTo}
+                  step={1}
+                  value={to}
+                  onChange={(e) => setTo(Number(e.target.value))}
+                  className="w-full mt-2 accent-[var(--color-seal)]"
+                  aria-label="Raise amount"
+                />
+              )}
+            </div>
+            <button
+              disabled={busy}
+              onClick={() => onAct(to >= maxTo ? Actions.allIn() : Actions.raise(to))}
+              className="btn btn-seal min-w-[190px]"
+            >
+              {raiseLabel} {to < maxTo && <span className="t-num">{chips(to)}</span>}
+              <kbd className="t-label !text-[9px] opacity-60">R</kbd>
+            </button>
+          </div>
+        )}
+      </div>
+    </Shell>
+  );
+}
+
+function Shell({ children, active }: { children: React.ReactNode; active?: boolean }) {
+  return (
+    <motion.div
+      layout
+      className={`relative border-t-2 ${active ? "border-brass-light bg-[#0b1d16]" : "border-paper/15 bg-felt-night/90"} backdrop-blur px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 min-h-[76px]`}
+    >
+      {active && (
+        <motion.span
+          className="absolute -top-[13px] left-6 bg-brass-light text-ink t-label !text-[10px] px-2 py-0.5"
+          initial={{ y: 6, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+        >
+          Your move
+        </motion.span>
+      )}
+      {children}
+    </motion.div>
+  );
+}

@@ -1,0 +1,2241 @@
+{
+  "address": "6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme",
+  "metadata": {
+    "name": "teexas",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Trustless Texas Hold'em on MagicBlock Private Ephemeral Rollups"
+  },
+  "instructions": [
+    {
+      "name": "act",
+      "docs": [
+        "Fold, check, call, bet/raise or shove. Signed by the player or their",
+        "session key. `salt` is fresh client randomness stirred into the pool."
+      ],
+      "discriminator": [
+        114,
+        158,
+        229,
+        112,
+        242,
+        50,
+        227,
+        5
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "action",
+          "type": {
+            "defined": {
+              "name": "PlayerAction"
+            }
+          }
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "create_table",
+      "discriminator": [
+        214,
+        142,
+        131,
+        250,
+        242,
+        83,
+        135,
+        185
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "table_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "table_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "table_id",
+          "type": "u64"
+        },
+        {
+          "name": "params",
+          "type": {
+            "defined": {
+              "name": "TableParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "deal",
+      "docs": [
+        "VRF callback: shuffle and deal hole cards into the private hands."
+      ],
+      "discriminator": [
+        128,
+        0,
+        138,
+        208,
+        72,
+        249,
+        203,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "vrf_program_identity",
+          "docs": [
+            "Scoped VRF identity PDA, bound to this program. Its presence as a signer proves",
+            "the callback was issued by the VRF program for this program."
+          ],
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "randomness",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "hand_number",
+          "type": "u32"
+        },
+        {
+          "name": "nonce",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "delegate_pda",
+      "docs": [
+        "Delegate a table PDA to the ephemeral rollup. Only allowed once the",
+        "game has started, so nobody can freeze a lobby by delegating it."
+      ],
+      "discriminator": [
+        248,
+        217,
+        193,
+        46,
+        124,
+        191,
+        64,
+        135
+      ],
+      "accounts": [
+        {
+          "name": "buffer_pda",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pda"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                78,
+                170,
+                164,
+                183,
+                97,
+                60,
+                62,
+                109,
+                64,
+                17,
+                16,
+                234,
+                246,
+                97,
+                82,
+                116,
+                115,
+                161,
+                141,
+                111,
+                133,
+                113,
+                191,
+                22,
+                182,
+                27,
+                54,
+                67,
+                102,
+                68,
+                50,
+                253
+              ]
+            }
+          }
+        },
+        {
+          "name": "delegation_record_pda",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pda"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "delegation_metadata_pda",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  105,
+                  111,
+                  110,
+                  45,
+                  109,
+                  101,
+                  116,
+                  97,
+                  100,
+                  97,
+                  116,
+                  97
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pda"
+              }
+            ],
+            "program": {
+              "kind": "account",
+              "path": "delegation_program"
+            }
+          }
+        },
+        {
+          "name": "pda",
+          "writable": true
+        },
+        {
+          "name": "table",
+          "docs": [
+            "May be the same account as `pda`."
+          ]
+        },
+        {
+          "name": "payer",
+          "signer": true
+        },
+        {
+          "name": "validator",
+          "optional": true
+        },
+        {
+          "name": "owner_program",
+          "address": "6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme"
+        },
+        {
+          "name": "delegation_program",
+          "address": "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "account_type",
+          "type": {
+            "defined": {
+              "name": "AccountType"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "finish_game",
+      "docs": [
+        "Game over: wipe every secret, then commit and return table, deck and",
+        "hands to Solana so the prize pool can be settled.",
+        "",
+        "Remaining accounts: the hand of every seated player."
+      ],
+      "discriminator": [
+        168,
+        120,
+        86,
+        113,
+        64,
+        116,
+        2,
+        146
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magic_context",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "join_table",
+      "discriminator": [
+        14,
+        117,
+        84,
+        51,
+        95,
+        146,
+        171,
+        70
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  97,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "session_key",
+          "type": "pubkey"
+        },
+        {
+          "name": "salt",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "leave_table",
+      "docs": [
+        "Leave before the game starts: refund the buy-in and close the hand."
+      ],
+      "discriminator": [
+        163,
+        153,
+        94,
+        194,
+        19,
+        106,
+        113,
+        32
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  97,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "process_undelegation",
+      "discriminator": [
+        196,
+        28,
+        41,
+        206,
+        48,
+        37,
+        51,
+        167
+      ],
+      "accounts": [
+        {
+          "name": "base_account",
+          "writable": true
+        },
+        {
+          "name": "buffer",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  110,
+                  100,
+                  101,
+                  108,
+                  101,
+                  103,
+                  97,
+                  116,
+                  101,
+                  45,
+                  98,
+                  117,
+                  102,
+                  102,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "base_account"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                181,
+                183,
+                0,
+                225,
+                242,
+                87,
+                58,
+                192,
+                204,
+                6,
+                34,
+                1,
+                52,
+                74,
+                207,
+                151,
+                184,
+                53,
+                6,
+                235,
+                140,
+                229,
+                25,
+                152,
+                204,
+                98,
+                126,
+                24,
+                147,
+                128,
+                167,
+                62
+              ]
+            }
+          }
+        },
+        {
+          "name": "payer",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "account_seeds",
+          "type": {
+            "vec": "bytes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "retry_shuffle",
+      "docs": [
+        "Re-request randomness if the VRF callback never arrived."
+      ],
+      "discriminator": [
+        195,
+        207,
+        178,
+        172,
+        82,
+        135,
+        119,
+        117
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck_permission",
+          "writable": true
+        },
+        {
+          "name": "oracle_queue",
+          "writable": true
+        },
+        {
+          "name": "permission_program",
+          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "program_identity",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  100,
+                  101,
+                  110,
+                  116,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vrf_program",
+          "address": "Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz"
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settle",
+      "docs": [
+        "Pay the prize pool by finishing place. Anyone can trigger it; funds",
+        "only go to the recorded winners and the treasury.",
+        "",
+        "Remaining accounts: the wallets of the paid places, 1st first."
+      ],
+      "discriminator": [
+        175,
+        42,
+        185,
+        87,
+        144,
+        131,
+        102,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "treasury",
+          "writable": true,
+          "address": "4u8ckM2U1GBpizKKDVdnb6wfGtenUECDZCbcLMiBHpFc"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "showdown",
+      "docs": [
+        "Award the pot(s) and reveal the hands that reached showdown.",
+        "",
+        "Remaining accounts: `[hand, hand_permission]` for every seat still in",
+        "the hand, in seat order."
+      ],
+      "discriminator": [
+        42,
+        62,
+        227,
+        166,
+        247,
+        144,
+        182,
+        162
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "permission_program",
+          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "sit_in",
+      "docs": [
+        "Come back after being marked as sitting out."
+      ],
+      "discriminator": [
+        218,
+        106,
+        130,
+        189,
+        169,
+        100,
+        65,
+        72
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "start_game",
+      "docs": [
+        "Lock the seats. The client then delegates table, deck and hands to the",
+        "TEE validator with `delegate_pda`."
+      ],
+      "discriminator": [
+        249,
+        47,
+        252,
+        172,
+        184,
+        162,
+        245,
+        14
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "start_hand",
+      "docs": [
+        "Post blinds and request VRF randomness for the next hand. Also makes",
+        "sure the deck and every hand are private before any card is dealt.",
+        "",
+        "Remaining accounts: `[hand, hand_permission]` for every seat still in",
+        "the tournament, in seat order."
+      ],
+      "discriminator": [
+        50,
+        173,
+        164,
+        52,
+        65,
+        42,
+        197,
+        135
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck_permission",
+          "writable": true
+        },
+        {
+          "name": "oracle_queue",
+          "writable": true
+        },
+        {
+          "name": "permission_program",
+          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "program_identity",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  105,
+                  100,
+                  101,
+                  110,
+                  116,
+                  105,
+                  116,
+                  121
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vrf_program",
+          "address": "Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz"
+        },
+        {
+          "name": "slot_hashes",
+          "address": "SysvarS1otHashes111111111111111111111111111"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "timeout",
+      "docs": [
+        "Anyone may force the player on turn to check/fold once time is up."
+      ],
+      "discriminator": [
+        9,
+        54,
+        46,
+        169,
+        156,
+        189,
+        80,
+        247
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Deck",
+      "discriminator": [
+        192,
+        215,
+        78,
+        133,
+        216,
+        161,
+        59,
+        154
+      ]
+    },
+    {
+      "name": "PlayerHand",
+      "discriminator": [
+        16,
+        240,
+        39,
+        61,
+        10,
+        73,
+        250,
+        160
+      ]
+    },
+    {
+      "name": "Table",
+      "discriminator": [
+        34,
+        100,
+        138,
+        97,
+        236,
+        129,
+        230,
+        112
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "BadSeatCount",
+      "msg": "Table needs between 2 and 6 seats."
+    },
+    {
+      "code": 6001,
+      "name": "BadParams",
+      "msg": "Invalid table parameters."
+    },
+    {
+      "code": 6002,
+      "name": "NotInLobby",
+      "msg": "Table is not in the lobby."
+    },
+    {
+      "code": 6003,
+      "name": "TableFull",
+      "msg": "Table is full."
+    },
+    {
+      "code": 6004,
+      "name": "AlreadySeated",
+      "msg": "Already seated at this table."
+    },
+    {
+      "code": 6005,
+      "name": "NotSeated",
+      "msg": "Not seated at this table."
+    },
+    {
+      "code": 6006,
+      "name": "NotEnoughPlayers",
+      "msg": "Need at least two players."
+    },
+    {
+      "code": 6007,
+      "name": "NotCreator",
+      "msg": "Only the creator can start before the table is full."
+    },
+    {
+      "code": 6008,
+      "name": "NotPlaying",
+      "msg": "Game is not running."
+    },
+    {
+      "code": 6009,
+      "name": "HandInProgress",
+      "msg": "A hand is already in progress."
+    },
+    {
+      "code": 6010,
+      "name": "TooEarly",
+      "msg": "Too early to start the next hand."
+    },
+    {
+      "code": 6011,
+      "name": "NotYourTurn",
+      "msg": "Not your turn."
+    },
+    {
+      "code": 6012,
+      "name": "NotBetting",
+      "msg": "No betting round in progress."
+    },
+    {
+      "code": 6013,
+      "name": "CannotAct",
+      "msg": "This seat cannot act."
+    },
+    {
+      "code": 6014,
+      "name": "CannotCheck",
+      "msg": "Cannot check facing a bet."
+    },
+    {
+      "code": 6015,
+      "name": "RaiseTooSmall",
+      "msg": "Raise is below the minimum."
+    },
+    {
+      "code": 6016,
+      "name": "InsufficientChips",
+      "msg": "Not enough chips."
+    },
+    {
+      "code": 6017,
+      "name": "NotTimedOut",
+      "msg": "The player still has time to act."
+    },
+    {
+      "code": 6018,
+      "name": "NotShowdown",
+      "msg": "Not at showdown."
+    },
+    {
+      "code": 6019,
+      "name": "MissingHand",
+      "msg": "Missing a hand account for a player in the hand."
+    },
+    {
+      "code": 6020,
+      "name": "WrongAccount",
+      "msg": "Account does not match the expected PDA."
+    },
+    {
+      "code": 6021,
+      "name": "Unauthorized",
+      "msg": "Signer is neither the player nor their session key."
+    },
+    {
+      "code": 6022,
+      "name": "StaleRandomness",
+      "msg": "Randomness callback does not match the pending shuffle."
+    },
+    {
+      "code": 6023,
+      "name": "NotShuffling",
+      "msg": "Not waiting for randomness."
+    },
+    {
+      "code": 6024,
+      "name": "NotFinished",
+      "msg": "Game is not finished."
+    },
+    {
+      "code": 6025,
+      "name": "AlreadyPaid",
+      "msg": "Prizes already paid."
+    },
+    {
+      "code": 6026,
+      "name": "StillDelegated",
+      "msg": "Table must be back on the base layer to settle."
+    },
+    {
+      "code": 6027,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow."
+    }
+  ],
+  "types": [
+    {
+      "name": "AccountType",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Table",
+            "fields": [
+              {
+                "name": "table_id",
+                "type": "u64"
+              }
+            ]
+          },
+          {
+            "name": "Deck",
+            "fields": [
+              {
+                "name": "table_id",
+                "type": "u64"
+              }
+            ]
+          },
+          {
+            "name": "Hand",
+            "fields": [
+              {
+                "name": "table_id",
+                "type": "u64"
+              },
+              {
+                "name": "player",
+                "type": "pubkey"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ActionKind",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "None"
+          },
+          {
+            "name": "Fold"
+          },
+          {
+            "name": "Check"
+          },
+          {
+            "name": "Call"
+          },
+          {
+            "name": "Bet"
+          },
+          {
+            "name": "Raise"
+          },
+          {
+            "name": "AllIn"
+          },
+          {
+            "name": "SmallBlind"
+          },
+          {
+            "name": "BigBlind"
+          },
+          {
+            "name": "Timeout"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Deck",
+      "docs": [
+        "The shuffled deck. Its ephemeral permission is private with NO members, so",
+        "not even the players or the table creator can read it — only the program,",
+        "running inside the TEE, ever sees the card order."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "table_id",
+            "type": "u64"
+          },
+          {
+            "name": "hand_number",
+            "type": "u32"
+          },
+          {
+            "name": "cards",
+            "type": {
+              "array": [
+                "u8",
+                52
+              ]
+            }
+          },
+          {
+            "name": "next",
+            "docs": [
+              "Index of the next card to deal."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "entropy",
+            "docs": [
+              "Secret entropy pool, stirred by every player action. Mixed with the",
+              "VRF output so that neither the oracle nor any player can predict a deal."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LastAction",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "seat",
+            "type": "u8"
+          },
+          {
+            "name": "kind",
+            "type": {
+              "defined": {
+                "name": "ActionKind"
+              }
+            }
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Phase",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Idle"
+          },
+          {
+            "name": "Shuffling"
+          },
+          {
+            "name": "Preflop"
+          },
+          {
+            "name": "Flop"
+          },
+          {
+            "name": "Turn"
+          },
+          {
+            "name": "River"
+          },
+          {
+            "name": "Showdown"
+          },
+          {
+            "name": "HandOver"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlayerAction",
+      "docs": [
+        "What a player wants to do on their turn."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Fold"
+          },
+          {
+            "name": "Check"
+          },
+          {
+            "name": "Call"
+          },
+          {
+            "name": "Raise",
+            "fields": [
+              {
+                "name": "to",
+                "type": "u64"
+              }
+            ]
+          },
+          {
+            "name": "AllIn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PlayerHand",
+      "docs": [
+        "A player's hole cards. Private to the player and their session key until a",
+        "showdown reveals them; folded hands are never revealed."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "table_id",
+            "type": "u64"
+          },
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "hand_number",
+            "type": "u32"
+          },
+          {
+            "name": "cards",
+            "type": {
+              "array": [
+                "u8",
+                2
+              ]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Seat",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "session_key",
+            "docs": [
+              "Burner key allowed to act for `player` at this table (no wallet popups)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "stack",
+            "type": "u64"
+          },
+          {
+            "name": "street_bet",
+            "docs": [
+              "Chips committed on the current street."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_bet",
+            "docs": [
+              "Chips committed over the whole hand (drives side pots)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "SeatStatus"
+              }
+            }
+          },
+          {
+            "name": "acted",
+            "docs": [
+              "Has acted since the last full bet/raise on this street."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "sitting_out",
+            "type": "bool"
+          },
+          {
+            "name": "timeouts",
+            "type": "u8"
+          },
+          {
+            "name": "place",
+            "docs": [
+              "Finishing position once busted (1 = winner). 0 = still alive."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "revealed",
+            "docs": [
+              "Hole cards were revealed at the last showdown."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "permission_ready",
+            "docs": [
+              "The hand account's ephemeral permission exists on the ER."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "last_won",
+            "docs": [
+              "Chips won in the last completed hand (for the UI)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "last_score",
+            "docs": [
+              "Hand score at the last showdown (0 when not shown)."
+            ],
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SeatStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Empty"
+          },
+          {
+            "name": "Active"
+          },
+          {
+            "name": "Folded"
+          },
+          {
+            "name": "AllIn"
+          },
+          {
+            "name": "Waiting"
+          },
+          {
+            "name": "Busted"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Table",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "table_id",
+            "type": "u64"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "buy_in",
+            "docs": [
+              "Lamports each player pays into the vault."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "starting_stack",
+            "type": "u64"
+          },
+          {
+            "name": "small_blind",
+            "type": "u64"
+          },
+          {
+            "name": "big_blind",
+            "type": "u64"
+          },
+          {
+            "name": "blind_increase_hands",
+            "docs": [
+              "Blinds double every N hands (0 = fixed blinds)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "turn_time",
+            "docs": [
+              "Seconds a player has to act."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "rake_bps",
+            "docs": [
+              "Protocol fee taken from the prize pool, in basis points."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_players",
+            "type": "u8"
+          },
+          {
+            "name": "seated",
+            "type": "u8"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "TableStatus"
+              }
+            }
+          },
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "Phase"
+              }
+            }
+          },
+          {
+            "name": "hand_number",
+            "type": "u32"
+          },
+          {
+            "name": "dealer",
+            "type": "u8"
+          },
+          {
+            "name": "sb_seat",
+            "type": "u8"
+          },
+          {
+            "name": "bb_seat",
+            "type": "u8"
+          },
+          {
+            "name": "turn",
+            "docs": [
+              "Seat whose turn it is (NO_SEAT when nobody can act)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "current_bet",
+            "docs": [
+              "Highest street bet that must be matched."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "min_raise",
+            "docs": [
+              "Minimum raise increment."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "pot",
+            "docs": [
+              "Total chips in the middle, including the current street."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "community",
+            "type": {
+              "array": [
+                "u8",
+                5
+              ]
+            }
+          },
+          {
+            "name": "action_deadline",
+            "type": "i64"
+          },
+          {
+            "name": "next_hand_at",
+            "type": "i64"
+          },
+          {
+            "name": "seq",
+            "docs": [
+              "Bumped on every state change so clients can order updates."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "vrf_nonce",
+            "type": "u8"
+          },
+          {
+            "name": "entropy_stirs",
+            "docs": [
+              "How many player salts were stirred into the private entropy pool this",
+              "hand (public count only; the pool itself never leaves the TEE)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "deck_permission_ready",
+            "type": "bool"
+          },
+          {
+            "name": "paid",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "last_action",
+            "type": {
+              "defined": {
+                "name": "LastAction"
+              }
+            }
+          },
+          {
+            "name": "seats",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Seat"
+                  }
+                },
+                6
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "TableParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "buy_in",
+            "type": "u64"
+          },
+          {
+            "name": "starting_stack",
+            "type": "u64"
+          },
+          {
+            "name": "small_blind",
+            "type": "u64"
+          },
+          {
+            "name": "blind_increase_hands",
+            "type": "u16"
+          },
+          {
+            "name": "turn_time",
+            "type": "u16"
+          },
+          {
+            "name": "max_players",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TableStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Lobby"
+          },
+          {
+            "name": "Playing"
+          },
+          {
+            "name": "Finished"
+          },
+          {
+            "name": "Settled"
+          },
+          {
+            "name": "Cancelled"
+          }
+        ]
+      }
+    }
+  ]
+}

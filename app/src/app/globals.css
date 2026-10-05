@@ -1,0 +1,285 @@
+@import "tailwindcss";
+
+/*
+ * Teexas art direction: "security printing at the 1939 World's Fair".
+ * Cream banknote paper, engraved guilloché line work, vermilion seals,
+ * Art-Deco display type, and a felt card room lit like a pavilion at night.
+ */
+
+@theme {
+  --color-paper: #eee6d3;
+  --color-paper-deep: #e3d7bd;
+  --color-paper-edge: #cdbd99;
+  --color-ink: #17140f;
+  --color-ink-soft: #3d362b;
+  --color-ink-faint: #7a705f;
+  --color-felt: #0f3a2c;
+  --color-felt-deep: #08261d;
+  --color-felt-night: #04170f;
+  --color-felt-line: #3f7a63;
+  --color-note: #24503f;
+  --color-seal: #c2412d;
+  --color-seal-deep: #8e2a1c;
+  --color-brass: #b48a3c;
+  --color-brass-light: #e0bf74;
+  --color-navy: #1b2a44;
+  --color-mint: #a9cdbb;
+
+  --font-display: var(--font-shoulders), "Arial Narrow", sans-serif;
+  --font-inline: var(--font-shoulders-inline), var(--font-shoulders), sans-serif;
+  --font-stencil: var(--font-shoulders-stencil), var(--font-shoulders), sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.1, 1);
+  --ease-deal: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  --paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.16 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --felt-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0.05 0 0 0 0 0.03 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-serif);
+  background-color: var(--color-paper);
+  background-image: var(--paper-noise);
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--color-seal);
+  color: var(--color-paper);
+}
+
+/* ---------- Typography helpers ---------- */
+
+.t-display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 0.86;
+  text-transform: uppercase;
+  font-variation-settings: "opsz" 72;
+}
+.t-inline {
+  font-family: var(--font-inline);
+  font-weight: 800;
+  line-height: 0.86;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+.t-stencil {
+  font-family: var(--font-stencil);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.t-label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.t-serial {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--color-seal);
+  font-variant-numeric: tabular-nums;
+}
+.t-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Surfaces ---------- */
+
+.paper {
+  background-color: var(--color-paper);
+  background-image: var(--paper-noise);
+}
+.paper-deep {
+  background-color: var(--color-paper-deep);
+  background-image: var(--paper-noise);
+}
+.felt {
+  background-color: var(--color-felt);
+  background-image: var(--felt-noise),
+    radial-gradient(120% 90% at 50% 40%, #145140 0%, var(--color-felt) 45%, var(--color-felt-deep) 100%);
+}
+.night {
+  background-color: var(--color-felt-night);
+  background-image: var(--felt-noise),
+    radial-gradient(80% 60% at 50% 0%, rgba(224, 191, 116, 0.08), transparent 70%);
+}
+
+/* Engraved hairline frame, like the border of a certificate. */
+.frame {
+  position: relative;
+  border: 1px solid var(--color-ink);
+  box-shadow:
+    inset 0 0 0 4px var(--color-paper),
+    inset 0 0 0 5px var(--color-ink);
+}
+.frame-light {
+  border: 1px solid rgba(238, 230, 211, 0.55);
+  box-shadow:
+    inset 0 0 0 4px transparent,
+    inset 0 0 0 5px rgba(238, 230, 211, 0.25);
+}
+
+/* Perforated ticket edge. */
+.perforated {
+  background-image: radial-gradient(circle at 0 50%, var(--color-paper) 5px, transparent 5.5px);
+  background-size: 100% 14px;
+}
+.rule-dots {
+  background-image: radial-gradient(var(--color-ink) 1px, transparent 1.2px);
+  background-size: 6px 6px;
+  height: 6px;
+  opacity: 0.35;
+}
+
+/* ---------- Controls ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 1.05rem;
+  line-height: 1;
+  padding: 0.95rem 1.4rem 0.85rem;
+  border: 1.5px solid var(--color-ink);
+  transition:
+    transform 160ms var(--ease-snap),
+    box-shadow 160ms var(--ease-snap),
+    background-color 160ms;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-ink {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  box-shadow: 4px 4px 0 var(--color-seal);
+}
+.btn-ink:not(:disabled):hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--color-seal);
+}
+.btn-ink:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--color-seal);
+}
+.btn-paper {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 4px 4px 0 var(--color-ink);
+}
+.btn-paper:not(:disabled):hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--color-ink);
+}
+.btn-paper:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--color-ink);
+}
+.btn-seal {
+  background: var(--color-seal);
+  color: var(--color-paper);
+  border-color: var(--color-seal-deep);
+  box-shadow: 4px 4px 0 var(--color-ink);
+}
+.btn-seal:not(:disabled):hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--color-ink);
+}
+.btn-ghost {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+  box-shadow: none;
+}
+
+:focus-visible {
+  outline: 2px dashed var(--color-seal);
+  outline-offset: 3px;
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin-slow {
+  animation: spin-slow 120s linear infinite;
+}
+.spin-slower {
+  animation: spin-slow 240s linear infinite reverse;
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee {
+  animation: marquee 40s linear infinite;
+}
+
+@keyframes stamp-in {
+  0% {
+    transform: scale(2.4) rotate(-14deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.94) rotate(-9deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(-9deg);
+    opacity: 1;
+  }
+}
+.stamp-in {
+  animation: stamp-in 420ms var(--ease-snap) both;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(224, 191, 116, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgba(224, 191, 116, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin-slow,
+  .spin-slower,
+  .marquee {
+    animation: none;
+  }
+}

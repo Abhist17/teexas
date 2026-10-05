@@ -26,8 +26,11 @@ import {
   permissionPdaFromAccount,
 } from "@magicblock-labs/ephemeral-rollups-sdk";
 import nacl from "tweetnacl";
-import idlJson from "../target/idl/teexas.json";
-import type { Teexas } from "../target/types/teexas";
+import { utils } from "@coral-xyz/anchor";
+
+const bs58Encode = (b: Uint8Array) => utils.bytes.bs58.encode(b);
+import idlJson from "./idl/teexas.json";
+import type { Teexas } from "./idl/teexas";
 
 export const IDL = idlJson as Idl;
 export const PROGRAM_ID = new PublicKey((idlJson as { address: string }).address);
@@ -338,6 +341,26 @@ export class TeexasClient {
   decodeHand(data: Buffer): { handNumber: number; cards: number[]; player: PublicKey } {
     const h = this.program.coder.accounts.decode("playerHand", data);
     return { handNumber: h.handNumber, cards: Array.from(h.cards as number[]), player: h.player };
+  }
+
+  /** Every Table account the given connection serves (base: lobby/settled, TEE: live games). */
+  async listTables(connection: Connection): Promise<TableState[]> {
+    const disc = (idlJson as { accounts: { name: string; discriminator: number[] }[] }).accounts.find(
+      (a) => a.name === "Table",
+    )!.discriminator;
+    const accounts = await connection.getProgramAccounts(PROGRAM_ID, {
+      commitment: "confirmed",
+      filters: [{ memcmp: { offset: 0, bytes: bs58Encode(Uint8Array.from(disc)) } }],
+    });
+    const out: TableState[] = [];
+    for (const { pubkey, account } of accounts) {
+      try {
+        out.push(this.decodeTable(pubkey, account.data));
+      } catch {
+        /* skip accounts from older layouts */
+      }
+    }
+    return out;
   }
 
   async fetchTable(connection: Connection, tableId: BN): Promise<TableState | null> {

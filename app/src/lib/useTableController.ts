@@ -1,0 +1,377 @@
+"use client";
+
+import { BN } from "@coral-xyz/anchor";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import {
+  Keypair,
+  LAMPORTS_PER_SOL,
+  SystemProgram,
+  Transaction,
+  type Connection,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import {
+  Actions,
+  handPda,
+  isAlive,
+  isBetting,
+  sendIxs,
+  type PlayerAction,
+  type TableState,
+} from "@teexas/sdk";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { SESSION_FUNDING } from "./config";
+import { equity } from "./poker";
+import { getOrCreateSessionKey, rememberTable } from "./storage";
+import { teeForKeypair } from "./tee";
+import { useClient, type TableView } from "./useTable";
+
+export interface Bot {
+  name: string;
+  keypair: Keypair;
+}
+
+export type ActivityKind = "info" | "tx" | "error";
+export interface Activity {
+  id: number;
+  at: number;
+  kind: ActivityKind;
+  text: string;
+  sig?: string;
+  layer?: "base" | "er";
+}
+
+let activityId = 0;
+
+/** Seconds of chain time, estimated from the table's own deadlines. */
+export function useChainClock(table: TableState | null) {
+  const offset = useRef(0);
+  const lastSeq = useRef(-1);
+  if (table && table.seq !== lastSeq.current && isBetting(table.phase)) {
+    lastSeq.current = table.seq;
+    // A fresh deadline was set at most a moment ago, so this is a lower bound.
+    const candidate = table.actionDeadline - table.turnTime - Date.now() / 1000;
+    if (candidate > offset.current || Math.abs(candidate - offset.current) > 30) offset.current = candidate;
+  }
+  return useCallback(() => Date.now() / 1000 + offset.current, []);
+}
+
+export function useTableController(
+  tableId: string | null,
+  view: TableView,
+  opts: { session: Keypair | null; bots: Bot[]; onActivity?: (a: Activity) => void },
+) {
+  const { connection: base } = useConnection();
+  const wallet = useWallet();
+  const client = useClient();
+  const [busy, setBusy] = useState<string | null>(null);
+  const chainNow = useChainClock(view.table);
+  const log = useRef(opts.onActivity);
+  log.current = opts.onActivity;
+
+  const emit = useCallback((kind: ActivityKind, text: string, sig?: string, layer?: "base" | "er") => {
+    log.current?.({ id: ++activityId, at: Date.now(), kind, text, sig, layer });
+  }, []);
+
+  const id = tableId ? new BN(tableId) : null;
+
+  /** Send a base-layer transaction through the connected wallet (one popup). */
+  const sendWithWallet = useCallback(
+    async (ixs: TransactionInstruction[], label: string) => {
+      if (!wallet.publicKey || !wallet.sendTransaction) throw new Error("Connect a wallet first");
+      const tx = new Transaction().add(...ixs);
+      tx.feePayer = wallet.publicKey;
+      const { blockhash, lastValidBlockHeight } = await base.getLatestBlockhash("confirmed");
+      tx.recentBlockhash = blockhash;
+      const sig = await wallet.sendTransaction(tx, base);
+      const res = await base.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+      if (res.value.err) throw new Error(`${label} failed: ${JSON.stringify(res.value.err)}`);
+      emit("tx", label, sig, "base");
+      return sig;
+    },
+    [wallet, base, emit],
+  );
+
+  // ---- player actions --------------------------------------------------
+
+  const join = useCallback(async () => {
+    if (!id || !wallet.publicKey) throw new Error("Connect a wallet first");
+    setBusy("join");
+    try {
+      const session = getOrCreateSessionKey(tableId!, wallet.publicKey);
+      await sendWithWallet(
+        [
+          await client.joinTableIx(wallet.publicKey, id, session.publicKey),
+          SystemProgram.transfer({
+            fromPubkey: wallet.publicKey,
+            toPubkey: session.publicKey,
+            lamports: SESSION_FUNDING,
+          }),
+        ],
+        "Took a seat · buy-in sent to the vault",
+      );
+      rememberTable(tableId!);
+      return session;
+    } finally {
+      setBusy(null);
+    }
+  }, [id, tableId, wallet.publicKey, client, sendWithWallet]);
+
+  const leave = useCallback(async () => {
+    if (!id || !wallet.publicKey) return;
+    setBusy("leave");
+    try {
+      await sendWithWallet([await client.leaveTableIx(wallet.publicKey, id)], "Left the table · buy-in refunded");
+    } finally {
+      setBusy(null);
+    }
+  }, [id, wallet.publicKey, client, sendWithWallet]);
+
+  const act = useCallback(
+    async (action: PlayerAction) => {
+      const t = view.table;
+      const signer = opts.session;
+      if (!t || !signer || !id) return;
+      setBusy("act");
+      try {
+        const conn = await teeForKeypair(signer);
+        const sig = await sendIxs(conn, [await client.actIx(signer.publicKey, id, action)], [signer]);
+        emit("tx", `You: ${Object.keys(action)[0]}`, sig, "er");
+      } catch (e) {
+        emit("error", (e as Error).message.split("\n")[0]);
+        throw e;
+      } finally {
+        setBusy(null);
+      }
+    },
+    [view.table, opts.session, id, client, emit],
+  );
+
+  const sitIn = useCallback(async () => {
+    const signer = opts.session;
+    if (!signer || !id) return;
+    const conn = await teeForKeypair(signer);
+    await sendIxs(conn, [await client.sitInIx(signer.publicKey, id)], [signer]);
+  }, [opts.session, id, client]);
+
+  /** Creator starts before the table is full (session key signs, no popup). */
+  const startNow = useCallback(async () => {
+    const t = view.table;
+    const signer = opts.session;
+    if (!t || !signer) return;
+    setBusy("start");
+    try {
+      await startAndDelegate(base, client, t, signer, emit);
+    } finally {
+      setBusy(null);
+    }
+  }, [view.table, opts.session, base, client, emit]);
+
+  // ---- croupier: keeps the game moving -------------------------------
+
+  const actors = [opts.session, ...opts.bots.map((b) => b.keypair)].filter(Boolean) as Keypair[];
+  const actorsKey = actors.map((a) => a.publicKey.toBase58()).join(",");
+  const working = useRef(false);
+  const since = useRef<{ key: string; at: number }>({ key: "", at: 0 });
+
+  useEffect(() => {
+    if (!id) return;
+    const timer = setInterval(async () => {
+      const t = view.table;
+      if (!t || working.current || actors.length === 0) return;
+      const seated = actors.filter((a) =>
+        t.seats.some((s) => s.status !== "empty" && (s.sessionKey.equals(a.publicKey) || s.player.equals(a.publicKey))),
+      );
+      const signer = seated[0];
+      if (!signer) return;
+      // Stagger maintenance across clients: the lowest seat goes first.
+      const mySeat = t.seats.find((s) => s.sessionKey.equals(signer.publicKey) || s.player.equals(signer.publicKey))!;
+      const rank = t.seats.filter((s) => isAlive(s) && s.index < mySeat.index).length;
+      const now = chainNow();
+
+      let task: { key: string; label: string; run: () => Promise<unknown> } | null = null;
+      if (view.layer === "base") {
+        if (t.status === "lobby" && t.seated === t.maxPlayers) {
+          task = { key: `start-${t.seq}`, label: "Delegating the table to the TEE", run: () => startAndDelegate(base, client, t, signer, emit) };
+        } else if (t.status === "finished" && !t.paid) {
+          task = {
+            key: `settle-${t.seq}`,
+            label: "Paying the winners from the vault",
+            run: async () => emit("tx", "Prize pool settled on Solana", await sendIxs(base, [await client.settleIx(signer.publicKey, t)], [signer]), "base"),
+          };
+        } else if (t.status === "settled") {
+          task = { key: `sweep-${t.tableId}`, label: "", run: () => sweep(base, actors, wallet.publicKey, emit) };
+        }
+      } else if (view.layer === "er") {
+        const conn = () => teeForKeypair(signer);
+        const er = async (label: string, ix: Promise<TransactionInstruction>) => {
+          const sig = await sendIxs(await conn(), [await ix], [signer]);
+          if (label) emit("tx", label, sig, "er");
+        };
+        if (t.status === "playing") {
+          if ((t.phase === "idle" || t.phase === "handOver") && now >= t.nextHandAt) {
+            task = {
+              key: `deal-${t.handNumber}`,
+              label: "",
+              run: async () => {
+                if (t.handNumber === 0) await delegateMissingHands(base, client, t, signer, emit);
+                await er(`Hand #${t.handNumber + 1}: blinds posted, VRF shuffle requested`, client.startHandIx(signer.publicKey, t));
+              },
+            };
+          } else if (t.phase === "shuffling" && now > t.actionDeadline + 1) {
+            task = { key: `retry-${t.seq}`, label: "", run: () => er("VRF retry requested", client.retryShuffleIx(signer.publicKey, t)) };
+          } else if (t.phase === "showdown") {
+            task = { key: `showdown-${t.handNumber}`, label: "", run: () => er(`Hand #${t.handNumber}: showdown`, client.showdownIx(signer.publicKey, t)) };
+          } else if (isBetting(t.phase) && now > t.actionDeadline + 1.5) {
+            task = { key: `timeout-${t.seq}`, label: "", run: () => er("", client.timeoutIx(signer.publicKey, id)) };
+          }
+        } else if (t.status === "finished") {
+          task = { key: `finish-${t.seq}`, label: "", run: () => er("Game over · committing back to Solana", client.finishGameIx(signer.publicKey, t)) };
+        }
+      }
+      if (!task) return;
+      if (since.current.key !== task.key) since.current = { key: task.key, at: Date.now() };
+      if (Date.now() - since.current.at < rank * 900) return;
+      working.current = true;
+      try {
+        await task.run();
+      } catch {
+        // Lost a race with another client, or the state moved on; retry next tick.
+        since.current.at = Date.now() + 1500;
+      } finally {
+        working.current = false;
+      }
+    }, 450);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.table, view.layer, actorsKey, tableId]);
+
+  // ---- practice bots -----------------------------------------------------
+
+  const botHands = useRef<Record<string, { hand: number; cards: number[] }>>({});
+  const thinking = useRef<string | null>(null);
+  useEffect(() => {
+    const t = view.table;
+    if (!t || !id || view.layer !== "er" || !isBetting(t.phase) || t.turn === 255) return;
+    const seat = t.seats[t.turn];
+    const bot = opts.bots.find((b) => b.keypair.publicKey.equals(seat.player));
+    const key = `${t.handNumber}-${t.seq}`;
+    if (!bot || thinking.current === key) return;
+    thinking.current = key;
+    (async () => {
+      try {
+        const conn = await teeForKeypair(bot.keypair);
+        const pk = bot.keypair.publicKey.toBase58();
+        if (botHands.current[pk]?.hand !== t.handNumber) {
+          const info = await conn.getAccountInfo(handPda(id, bot.keypair.publicKey));
+          if (info) botHands.current[pk] = { hand: t.handNumber, cards: client.decodeHand(info.data).cards };
+        }
+        const cards = botHands.current[pk]?.cards;
+        const action = cards ? decideBot(t, seat.index, cards, bot.name) : Actions.fold();
+        // Think like a human while a human is still in; play fast once only robots remain.
+        const humansAlive = t.seats.some(
+          (s) => s.status !== "empty" && s.status !== "busted" && !opts.bots.some((b) => b.keypair.publicKey.equals(s.player)),
+        );
+        await new Promise((r) => setTimeout(r, humansAlive ? 700 + Math.random() * 1500 : 120));
+        const sig = await sendIxs(conn, [await client.actIx(bot.keypair.publicKey, id, action)], [bot.keypair]);
+        void sig;
+      } catch {
+        thinking.current = null;
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.table?.seq, view.table?.turn, view.layer]);
+
+  return { join, leave, act, sitIn, startNow, busy, chainNow };
+}
+
+/** start_game + delegate table, deck and every hand to the TEE validator. */
+async function startAndDelegate(
+  base: Connection,
+  client: ReturnType<typeof useClient>,
+  t: TableState,
+  signer: Keypair,
+  emit: (k: ActivityKind, text: string, sig?: string, layer?: "base" | "er") => void,
+) {
+  const [delTable, delDeck, ...delHands] = await client.delegateAllIxs(signer.publicKey, { ...t, status: "playing" });
+  const sig = await sendIxs(base, [await client.startGameIx(signer.publicKey, t.tableId), delTable, delDeck], [signer]);
+  emit("tx", "Seats locked · table and deck delegated to the TEE", sig, "base");
+  for (let i = 0; i < delHands.length; i += 3) {
+    const s = await sendIxs(base, delHands.slice(i, i + 3), [signer]);
+    emit("tx", "Player hands delegated to the TEE", s, "base");
+  }
+}
+
+/** Recover a start whose hand delegations never landed (e.g. a closed tab). */
+async function delegateMissingHands(
+  base: Connection,
+  client: ReturnType<typeof useClient>,
+  t: TableState,
+  signer: Keypair,
+  emit: (k: ActivityKind, text: string, sig?: string, layer?: "base" | "er") => void,
+) {
+  const seats = t.seats.filter((s) => s.status !== "empty");
+  const infos = await base.getMultipleAccountsInfo(seats.map((s) => handPda(t.tableId, s.player)));
+  const missing = seats.filter((_, i) => infos[i]?.owner.equals(client.program.programId));
+  for (let i = 0; i < missing.length; i += 3) {
+    const ixs = await Promise.all(
+      missing.slice(i, i + 3).map((s) => client.delegateIx(signer.publicKey, t.tableId, { hand: { tableId: t.tableId, player: s.player } })),
+    );
+    emit("tx", "Recovered a missing hand delegation", await sendIxs(base, ixs, [signer]), "base");
+  }
+  if (missing.length) await new Promise((r) => setTimeout(r, 1500));
+}
+
+/** Return leftover session/bot lamports to the player's wallet after settlement. */
+async function sweep(
+  base: Connection,
+  actors: Keypair[],
+  to: import("@solana/web3.js").PublicKey | null,
+  emit: (k: ActivityKind, text: string, sig?: string, layer?: "base" | "er") => void,
+) {
+  if (!to) return;
+  for (const kp of actors) {
+    const bal = await base.getBalance(kp.publicKey);
+    if (bal < 0.002 * LAMPORTS_PER_SOL) continue;
+    const sig = await sendIxs(
+      base,
+      [SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: to, lamports: bal - 5000 })],
+      [kp],
+    );
+    emit("tx", "Unused session funds returned to your wallet", sig, "base");
+  }
+}
+
+const PERSONALITY: Record<string, { tight: number; aggro: number; bluff: number }> = {
+  Elektro: { tight: 0.05, aggro: 0.6, bluff: 0.06 },
+  Sparko: { tight: -0.05, aggro: 0.8, bluff: 0.14 },
+  Trylon: { tight: 0.12, aggro: 0.4, bluff: 0.03 },
+  Perisphere: { tight: 0.0, aggro: 0.5, bluff: 0.08 },
+  Futurama: { tight: -0.08, aggro: 0.7, bluff: 0.1 },
+};
+
+/** Simple equity-vs-pot-odds bot with a little personality. */
+export function decideBot(t: TableState, seatIndex: number, cards: number[], name: string): PlayerAction {
+  const p = PERSONALITY[name] ?? PERSONALITY.Perisphere;
+  const seat = t.seats[seatIndex];
+  const opponents = Math.max(1, t.seats.filter((s) => (s.status === "active" || s.status === "allIn") && s.index !== seatIndex).length);
+  const eq = equity(cards, t.community, opponents, 350);
+  const toCall = Math.max(0, t.currentBet - seat.streetBet);
+  const pot = t.pot;
+  const potOdds = toCall / Math.max(1, pot + toCall);
+  const strong = eq > 0.62 + p.tight;
+  const bluff = Math.random() < p.bluff;
+  const raiseTo = (frac: number) => {
+    const target = t.currentBet + Math.max(t.minRaise, Math.round((pot + toCall) * frac));
+    return target >= seat.streetBet + seat.stack ? Actions.allIn() : Actions.raise(target);
+  };
+  if (toCall === 0) {
+    if ((strong && Math.random() < p.aggro) || bluff) return raiseTo(0.5 + Math.random() * 0.4);
+    return Actions.check();
+  }
+  if (eq > 0.75 + p.tight && Math.random() < p.aggro) return raiseTo(0.7);
+  if (eq + 0.04 >= potOdds + p.tight * 0.5 || (bluff && toCall < seat.stack * 0.2)) {
+    return toCall >= seat.stack ? Actions.allIn() : Actions.call();
+  }
+  return Actions.fold();
+}

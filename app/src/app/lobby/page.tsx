@@ -1,0 +1,108 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
+import { GuillocheBand } from "@/components/brand/Rosette";
+import { CreateTable, PracticeTable } from "@/components/lobby/CreateTable";
+import { TableTicket } from "@/components/lobby/TableTicket";
+import { Footer } from "@/components/landing/Sections";
+import { Nav } from "@/components/ui/Nav";
+import { useTables } from "@/lib/useTables";
+
+type Filter = "open" | "playing" | "closed";
+
+function LobbyInner() {
+  const params = useSearchParams();
+  const practice = params.get("practice") === "1";
+  const { tables, error } = useTables();
+  const [filter, setFilter] = useState<Filter>("open");
+
+  const groups = useMemo(() => {
+    const all = tables ?? [];
+    return {
+      open: all.filter((t) => t.status === "lobby"),
+      playing: all.filter((t) => t.status === "playing" || t.status === "finished"),
+      closed: all.filter((t) => t.status === "settled" || t.status === "cancelled"),
+    };
+  }, [tables]);
+  const shown = groups[filter];
+
+  return (
+    <>
+      <Nav />
+      <main className="mx-auto max-w-[1360px] px-4 sm:px-8 pb-24">
+        <section className="pt-6 sm:pt-10 pb-10 grid grid-cols-12 gap-8 items-end">
+          <div className="col-span-12 lg:col-span-8">
+            <div className="t-label text-seal">Departures · live from Solana &amp; the TEE</div>
+            <h1 className="t-inline text-[clamp(64px,10vw,140px)] mt-3">The card room</h1>
+          </div>
+          <p className="col-span-12 lg:col-span-4 text-[18px] text-ink-soft leading-snug">
+            Every table here is an account on Solana. Boarding tables wait on the base layer; once seated, a table
+            moves into the private rollup and plays at 50 ms a move.
+          </p>
+        </section>
+        <GuillocheBand className="w-full h-7 text-note/50" waves={40} lines={6} />
+
+        <div className="mt-10 grid grid-cols-12 gap-8 items-start">
+          <section className="col-span-12 lg:col-span-8 order-2 lg:order-1">
+            <div className="flex items-center gap-1 border-b-2 border-ink" role="tablist">
+              {(
+                [
+                  ["open", "Boarding", groups.open.length],
+                  ["playing", "In play", groups.playing.length],
+                  ["closed", "Closed", groups.closed.length],
+                ] as const
+              ).map(([k, label, n]) => (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={filter === k}
+                  onClick={() => setFilter(k)}
+                  className={`relative px-4 py-3 font-display font-extrabold uppercase text-[20px] tracking-wide transition-colors ${
+                    filter === k ? "bg-ink text-paper" : "hover:bg-paper-deep"
+                  }`}
+                >
+                  {label}
+                  <span className={`ml-2 t-num text-[13px] ${filter === k ? "text-brass-light" : "text-ink-faint"}`}>{n}</span>
+                </button>
+              ))}
+            </div>
+            {error && <p className="mt-4 text-seal text-[15px]">Couldn&apos;t reach the cluster: {error}</p>}
+            {tables === null ? (
+              <ul className="mt-6 space-y-3" aria-busy>
+                {[0, 1, 2].map((i) => (
+                  <li key={i} className="h-[132px] border border-ink/30 bg-paper-deep/60 animate-pulse" />
+                ))}
+              </ul>
+            ) : shown.length === 0 ? (
+              <div className="mt-6 border border-dashed border-ink/50 p-10 text-center">
+                <p className="font-serif italic text-[24px]">
+                  {filter === "open" ? "No tables boarding. Open one — or deal yourself in against the robots." : "Nothing here yet."}
+                </p>
+              </div>
+            ) : (
+              <ul className="mt-6 space-y-3">
+                {shown.map((t, i) => (
+                  <TableTicket key={t.address.toBase58()} t={t} index={i} />
+                ))}
+              </ul>
+            )}
+          </section>
+          <aside className="col-span-12 lg:col-span-4 order-1 lg:order-2 space-y-6 lg:sticky lg:top-6">
+            <PracticeTable highlight={practice} />
+            <CreateTable />
+          </aside>
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+export default function LobbyPage() {
+  return (
+    <Suspense>
+      <LobbyInner />
+    </Suspense>
+  );
+}

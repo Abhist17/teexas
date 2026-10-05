@@ -141,15 +141,17 @@ pub fn begin_hand(t: &mut Table) -> Result<()> {
     }
     t.hand_number += 1;
 
+    // Reset every seat, including busted ones, so stale bets from a player's
+    // last hand can never leak into this hand's pots.
     for s in t.seats.iter_mut() {
+        s.street_bet = 0;
+        s.total_bet = 0;
+        s.acted = false;
+        s.revealed = false;
+        s.last_won = 0;
+        s.last_score = 0;
         if s.is_alive() {
             s.status = SeatStatus::Active;
-            s.street_bet = 0;
-            s.total_bet = 0;
-            s.acted = false;
-            s.revealed = false;
-            s.last_won = 0;
-            s.last_score = 0;
         }
     }
     t.community = [NO_CARD; 5];
@@ -582,6 +584,10 @@ fn finish_hand(t: &mut Table, now: i64, delay: i64) {
         t.seats[i].place = place;
         place -= 1;
     }
+    // Chips are in stacks now; nothing stays in front of anyone.
+    for s in t.seats.iter_mut() {
+        s.street_bet = 0;
+    }
     if t.alive_count() == 1 {
         let w = t.seats.iter().position(|s| s.is_alive()).unwrap();
         t.seats[w].place = 1;
@@ -793,6 +799,106 @@ mod tests {
         apply_timeout(&mut t, &mut d, 31).unwrap();
         assert_eq!(t.phase, Phase::HandOver);
         assert_eq!(t.seats[0].timeouts, 1);
+    }
+
+    /// Tiny deterministic PRNG for the fuzz test.
+    struct Lcg(u64);
+    impl Lcg {
+        fn next(&mut self) -> u64 {
+            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 >> 33
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            self.next() % n
+        }
+    }
+
+    /// Play thousands of random tournaments and check the invariants that
+    /// matter for money: chips are conserved, busted seats hold nothing, and
+    /// every game ends with exactly one winner.
+    #[test]
+    fn fuzz_random_tournaments_conserve_chips() {
+        let mut rng = Lcg(0xC0FFEE);
+        for game in 0..400 {
+            let players = 2 + (game % 5) as usize;
+            let stacks: Vec<u64> = (0..players).map(|_| 200 + rng.below(800)).collect();
+            let total: u64 = stacks.iter().sum();
+            let mut t = table(&stacks);
+            t.blind_increase_hands = 1 + (rng.below(4) as u16);
+            let mut d = deck();
+            let mut now = 0i64;
+            for _hand in 0..500 {
+                if t.status == TableStatus::Finished {
+                    break;
+                }
+                begin_hand(&mut t).unwrap();
+                let mut randomness = [0u8; 32];
+                for b in randomness.iter_mut() {
+                    *b = rng.below(256) as u8;
+                }
+                let dealt = deal_hand(&mut t, &mut d, &randomness, now);
+                for _ in 0..200 {
+                    assert_eq!(total_chips(&t), total, "chips not conserved in game {game}");
+                    if !matches!(t.phase, Phase::Preflop | Phase::Flop | Phase::Turn | Phase::River) {
+                        break;
+                    }
+                    now += 1;
+                    let seat = t.turn;
+                    let s = t.seats[seat as usize];
+                    let action = match rng.below(10) {
+                        0 => PlayerAction::Fold,
+                        1 | 2 => PlayerAction::AllIn,
+                        3 | 4 => {
+                            let min_to = t.current_bet + t.min_raise.max(t.big_blind);
+                            PlayerAction::Raise { to: min_to + rng.below(3) * t.big_blind }
+                        }
+                        5 => {
+                            now += 100;
+                            apply_timeout(&mut t, &mut d, now).unwrap();
+                            continue;
+                        }
+                        _ => {
+                            if s.street_bet == t.current_bet {
+                                PlayerAction::Check
+                            } else {
+                                PlayerAction::Call
+                            }
+                        }
+                    };
+                    // Invalid raises are rejected and must leave state untouched.
+                    let before = t.clone();
+                    if apply_action(&mut t, &mut d, seat, action, now).is_err() {
+                        assert_eq!(t.pot, before.pot);
+                        apply_action(&mut t, &mut d, seat, PlayerAction::Call, now).unwrap();
+                    }
+                }
+                if t.phase == Phase::Showdown {
+                    let holes: Vec<(u8, [u8; 2])> =
+                        dealt.iter().copied().filter(|(i, _)| t.seats[*i as usize].in_hand()).collect();
+                    let mut seen = std::collections::HashSet::new();
+                    for c in t.community.iter().chain(holes.iter().flat_map(|(_, c)| c.iter())) {
+                        assert!(seen.insert(*c), "duplicate card {c} dealt");
+                    }
+                    resolve_showdown(&mut t, &holes, now).unwrap();
+                }
+                assert_eq!(t.phase, Phase::HandOver);
+                assert_eq!(total_chips(&t), total, "chips not conserved at hand end, game {game}");
+                for s in t.seats.iter() {
+                    if s.status == SeatStatus::Busted {
+                        assert_eq!(s.stack, 0, "busted seat holds chips");
+                    }
+                    assert_eq!(s.street_bet, 0);
+                }
+                now += 10;
+            }
+            assert_eq!(t.status, TableStatus::Finished, "game {game} never finished");
+            let winners: Vec<_> = t.seats.iter().filter(|s| s.place == 1).collect();
+            assert_eq!(winners.len(), 1);
+            assert_eq!(winners[0].stack, total);
+            let mut places: Vec<u8> = t.seats.iter().filter(|s| s.status != SeatStatus::Empty).map(|s| s.place).collect();
+            places.sort();
+            assert_eq!(places, (1..=players as u8).collect::<Vec<_>>());
+        }
     }
 
     #[test]

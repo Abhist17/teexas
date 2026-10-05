@@ -1,0 +1,215 @@
+"use client";
+
+import { inHand, type TableState } from "@teexas/sdk";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { chips } from "@/lib/format";
+import { Rosette } from "../brand/Rosette";
+import { Chip } from "../cards/Chip";
+import { PlayingCard } from "../cards/PlayingCard";
+import { EmptySeat, SeatBadge } from "./Seat";
+
+export interface SceneProps {
+  table: TableState;
+  mySeat: number | null;
+  myHand: number[] | null;
+  revealed: Record<number, number[]>;
+  nameOf: (seat: number) => string;
+  isBot: (seat: number) => boolean;
+  chainNow: () => number;
+  onSit?: () => void;
+  canSit: boolean;
+}
+
+function useCompact() {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 760px)");
+    const set = () => setCompact(mq.matches);
+    set();
+    mq.addEventListener("change", set);
+    return () => mq.removeEventListener("change", set);
+  }, []);
+  return compact;
+}
+
+/** Animated number that counts toward its value. */
+function Counter({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / 450);
+      const v = Math.round(a + (value - a) * (1 - Math.pow(1 - k, 3)));
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(step);
+      else from.current = value;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{chips(shown)}</>;
+}
+
+const PHASE_LABEL: Record<TableState["phase"], string> = {
+  idle: "Waiting for the first deal",
+  shuffling: "Shuffling inside the TEE…",
+  preflop: "Pre-flop",
+  flop: "Flop",
+  turn: "Turn",
+  river: "River",
+  showdown: "Showdown",
+  handOver: "Hand complete",
+};
+
+export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, chainNow, onSit, canSit }: SceneProps) {
+  const compact = useCompact();
+  const n = table.maxPlayers;
+  const anchor = mySeat ?? 0;
+  // Ellipse radii (percent of the scene box) for badges and for bets.
+  const rx = compact ? 40 : 45;
+  const ry = compact ? 44 : 41;
+
+  const pos = (index: number, scale = 1) => {
+    const slot = (index - anchor + n) % n;
+    const angle = Math.PI / 2 + (slot * 2 * Math.PI) / n;
+    return {
+      left: `${50 + Math.cos(angle) * rx * scale}%`,
+      top: `${50 + Math.sin(angle) * ry * scale}%`,
+    };
+  };
+
+  const board = table.community;
+  const visibleBoard = board.filter((c) => c !== 255).length;
+  const streetBets = table.seats.reduce((s, x) => s + x.streetBet, 0);
+  const middle = table.pot - streetBets;
+
+  return (
+    <div className={`relative w-full ${compact ? "aspect-[3/4]" : "aspect-[16/10]"} max-h-[calc(100dvh-210px)] mx-auto`}>
+      {/* Rail + felt */}
+      <div
+        className="absolute rounded-[50%] border-[10px] sm:border-[14px] border-[#3a2615]"
+        style={{
+          inset: compact ? "10% 8%" : "11% 8%",
+          boxShadow:
+            "0 0 0 2px #b48a3c, 0 0 0 5px #1b120a, 0 40px 80px -30px rgba(0,0,0,.9), inset 0 0 0 2px #b48a3c",
+        }}
+      >
+        <div className="absolute inset-0 rounded-[50%] felt overflow-hidden">
+          <div className="absolute inset-[6%] rounded-[50%] border border-mint/15" />
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Rosette seed={`felt-${table.address.toBase58()}`} variant="lace" lines={18} className="w-[62%] aspect-square text-mint/[0.09]" />
+          </div>
+          <svg viewBox="0 0 400 250" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden>
+            <defs>
+              <path id="felt-ring" d="M 60 125 a 140 92 0 1 1 280 0 a 140 92 0 1 1 -280 0" />
+            </defs>
+            <text fill="rgba(169,205,187,.22)" fontSize="6.2" fontFamily="var(--font-plex-mono)" letterSpacing="2.2">
+              <textPath href="#felt-ring">
+                TEEXAS · PRIVATE TABLE · DEALT INSIDE A TRUSTED EXECUTION ENVIRONMENT · SHUFFLED BY VRF · SETTLED ON SOLANA ·
+              </textPath>
+            </text>
+          </svg>
+        </div>
+      </div>
+
+      {/* Centre: pot, board, phase */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+        <AnimatePresence>
+          {table.pot > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              className="mb-3 flex items-center gap-2 bg-paper text-ink border border-ink px-3 py-1.5 shadow-[3px_3px_0_var(--color-ink)]"
+            >
+              <Chip amount={table.pot} size={18} />
+              <span className="t-label !text-[10px] text-ink-faint">Pot</span>
+              <span className="t-num font-semibold text-[15px]">
+                <Counter value={table.pot} />
+              </span>
+              {middle > 0 && streetBets > 0 && <span className="t-num text-[11px] text-ink-faint">({chips(middle)} in)</span>}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <div className="flex gap-1.5 sm:gap-2.5">
+          {board.map((c, i) => (
+            <div key={i} className={compact ? "w-11 h-[62px]" : "w-[62px] h-[87px]"}>
+              {c !== 255 ? (
+                <PlayingCard card={c} size={compact ? "sm" : "md"} delay={(i < 3 && visibleBoard === 3 ? i : 0) * 0.12} />
+              ) : (
+                <div className="w-full h-full rounded-[7%/5%] border border-dashed border-mint/25" />
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 t-label !text-[10px] text-mint/70 flex items-center gap-2">
+          {table.phase === "shuffling" && <span className="w-1.5 h-1.5 rounded-full bg-brass-light animate-pulse" />}
+          {PHASE_LABEL[table.phase]}
+          {table.handNumber > 0 && table.entropyStirs > 0 && table.phase !== "shuffling" && (
+            <span className="text-mint/45">· entropy stirred {table.entropyStirs}×</span>
+          )}
+        </div>
+      </div>
+
+      {/* Street bets */}
+      {table.seats.map((s) =>
+        s.streetBet > 0 && s.index < n ? (
+          <motion.div
+            key={`bet-${s.index}-${table.handNumber}`}
+            className="absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 bg-felt-night/80 border border-brass/40 rounded-full pl-1 pr-2.5 py-0.5"
+            style={pos(s.index, 0.56)}
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+          >
+            <Chip amount={s.streetBet} size={18} />
+            <span className="t-num text-[12px] text-paper">{chips(s.streetBet)}</span>
+          </motion.div>
+        ) : null,
+      )}
+
+      {/* Seats */}
+      {Array.from({ length: n }).map((_, i) => {
+        const s = table.seats[i];
+        const cards = i === mySeat ? myHand : revealed[i] ?? null;
+        return (
+          <div key={i} className="absolute -translate-x-1/2 -translate-y-1/2" style={pos(i)}>
+            {s.status === "empty" ? (
+              <EmptySeat onSit={onSit} canSit={canSit} compact={compact} />
+            ) : (
+              <SeatBadge
+                seat={s}
+                table={table}
+                name={nameOf(i)}
+                isMe={i === mySeat}
+                isBot={isBot(i)}
+                cards={cards}
+                chainNow={chainNow}
+                compact={compact}
+              />
+            )}
+          </div>
+        );
+      })}
+
+      {/* Showdown banner */}
+      <AnimatePresence>
+        {table.phase === "handOver" && table.seats.some((s) => s.lastWon > 0 && s.lastScore > 0) && (
+          <motion.div
+            className="absolute left-1/2 top-[66%] -translate-x-1/2 pointer-events-none"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+          >
+            <div className="t-label !text-[10px] text-brass-light text-center">
+              {table.seats.filter((s) => inHand(s)).length} hands shown · folded hands stay sealed
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

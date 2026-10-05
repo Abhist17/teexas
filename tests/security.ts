@@ -10,7 +10,7 @@ import {
 } from "@magicblock-labs/ephemeral-rollups-sdk";
 import { Connection, Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import { expect } from "chai";
-import rogueIdl from "../target/idl/rogue.json";
+import rogueIdl from "../sdk/idl/rogue.json";
 import { NETWORKS, deckPda, handPda, keypairSigner, sendIxs, teeConnection } from "../sdk";
 import { airdrop, base, client, dealtTable, network, sleep, type Player } from "./helpers";
 

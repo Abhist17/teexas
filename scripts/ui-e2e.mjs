@@ -1,0 +1,64 @@
+// Drive a full practice Sit & Go through the real UI with headless Chrome.
+// usage: node scripts/ui-e2e.mjs [baseUrl] [outDir]
+import { chromium } from "playwright-core";
+import fs from "fs";
+
+const BASE = process.argv[2] ?? "http://localhost:3100";
+const OUT = process.argv[3] ?? ".localnet/ui";
+fs.mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text().slice(0, 300)}`));
+const shot = async (name) => page.screenshot({ path: `${OUT}/${name}.png` });
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+await page.goto(`${BASE}/lobby?practice=1`);
+await page.getByRole("button", { name: "Connect", exact: true }).click();
+await page.getByRole("button", { name: /Guest pass/ }).click();
+await page.waitForTimeout(800);
+// Fund the guest wallet from the local faucet.
+await page.locator("header button").filter({ hasText: "SOL" }).first().click();
+await page.getByRole("button", { name: "Get test SOL" }).click();
+await page.getByText("Airdrop received").waitFor({ timeout: 30000 });
+await page.keyboard.press("Escape");
+await page.mouse.click(10, 400);
+log("guest wallet funded");
+await shot("01-lobby");
+
+await page.getByRole("button", { name: /Deal me in vs\./ }).click();
+await page.waitForURL(/\/table\?id=/, { timeout: 60000 });
+log("table created:", page.url());
+await page.waitForTimeout(1500);
+await shot("02-table-boarding");
+
+const start = Date.now();
+let shots = 0;
+let moves = 0;
+while (Date.now() - start < 240_000) {
+  if (await page.getByText(/Tournament over|You won\./).isVisible().catch(() => false)) break;
+  if (await page.getByText("Your move").isVisible().catch(() => false)) {
+    if (moves === 0) await shot("03-my-first-turn");
+    // Play the first hand passively so the UI shows a full board, then shove.
+    if (moves < 4) await page.keyboard.press("c");
+    else await page.keyboard.press("a");
+    moves++;
+    log("moved", moves);
+    await page.waitForTimeout(900);
+  }
+  if ((Date.now() - start) / 8000 > shots) {
+    await shot(`10-progress-${String(shots).padStart(2, "0")}`);
+    shots++;
+  }
+  await page.waitForTimeout(400);
+}
+await page.waitForTimeout(2500);
+await shot("90-results");
+// Wait for settlement on Solana.
+await page.getByText(/vault paid the winners/).waitFor({ timeout: 90000 }).catch(() => log("settlement not observed"));
+await shot("99-settled");
+log("errors:", errors.length);
+for (const e of errors.slice(0, 20)) console.log("  ", e);
+await browser.close();

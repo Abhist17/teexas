@@ -1,0 +1,176 @@
+"use client";
+
+import { type SeatState, type TableState } from "@teexas/sdk";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useState } from "react";
+import { chips } from "@/lib/format";
+import { describeFull } from "@/lib/poker";
+import { Rosette } from "../brand/Rosette";
+import { PlayingCard } from "../cards/PlayingCard";
+
+export interface SeatProps {
+  seat: SeatState;
+  table: TableState;
+  name: string;
+  isMe: boolean;
+  isBot: boolean;
+  cards: number[] | null;
+  chainNow: () => number;
+  compact?: boolean;
+}
+
+/** Ring that drains as the shot clock runs out. */
+function TurnRing({ deadline, total, chainNow }: { deadline: number; total: number; chainNow: () => number }) {
+  const [left, setLeft] = useState(1);
+  useEffect(() => {
+    let raf = 0;
+    const loop = () => {
+      setLeft(Math.max(0, Math.min(1, (deadline - chainNow()) / total)));
+      raf = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => cancelAnimationFrame(raf);
+  }, [deadline, total, chainNow]);
+  return (
+    <svg viewBox="0 0 100 100" className="absolute -inset-[6px] w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none" preserveAspectRatio="none" aria-hidden>
+      <rect x="3" y="3" width="94" height="94" rx="10" fill="none" stroke="rgba(224,191,116,.18)" strokeWidth="3" pathLength={1} />
+      <rect
+        x="3"
+        y="3"
+        width="94"
+        height="94"
+        rx="10"
+        fill="none"
+        stroke={left < 0.25 ? "var(--color-seal)" : "var(--color-brass-light)"}
+        strokeWidth="3"
+        pathLength={1}
+        strokeDasharray={`${left} 1`}
+        style={{ transition: "stroke .3s" }}
+      />
+      <title>{Math.ceil(left * total)}s</title>
+    </svg>
+  );
+}
+
+export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, compact }: SeatProps) {
+  const onTurn = table.turn === seat.index && table.phase !== "showdown" && table.phase !== "handOver";
+  const folded = seat.status === "folded";
+  const busted = seat.status === "busted";
+  const allIn = seat.status === "allIn";
+  const won = table.phase === "handOver" && seat.lastWon > 0;
+  const shown = cards && cards[0] !== 255;
+  const handNo = table.handNumber;
+  const dealt = handNo > 0 && table.phase !== "shuffling" && (seat.status === "active" || seat.status === "allIn" || seat.status === "folded");
+
+  const ribbon = busted
+    ? `Out · ${seat.place}${["th", "st", "nd", "rd"][seat.place] ?? "th"}`
+    : seat.sittingOut
+      ? "Sitting out"
+      : allIn
+        ? "All-in"
+        : folded
+          ? "Folded"
+          : null;
+
+  return (
+    <div className={`relative flex flex-col items-center ${busted ? "opacity-45 grayscale" : ""}`}>
+      {/* Hole cards */}
+      <div
+        className={`flex relative z-0 ${
+          isMe ? "-space-x-4 mb-[-22px]" : shown ? "-space-x-3 mb-[-10px]" : "-space-x-6 mb-[-16px]"
+        }`}
+      >
+        {dealt &&
+          [0, 1].map((i) => (
+            <div key={`${handNo}-${i}`} style={{ transform: `rotate(${i === 0 ? -6 : 6}deg)` }}>
+              <PlayingCard
+                card={shown ? cards![i] : null}
+                size={isMe ? (compact ? "md" : "lg") : shown ? (compact ? "sm" : "md") : compact ? "xs" : "sm"}
+                backSeed={`${table.address.toBase58()}-${handNo}-${seat.index}`}
+                dim={folded && !isMe}
+                delay={i * 0.08 + seat.index * 0.05}
+              />
+            </div>
+          ))}
+      </div>
+
+      {/* Badge */}
+      <motion.div
+        layout
+        className={`relative z-10 ${compact ? "w-[124px]" : "w-[164px]"} paper text-ink border ${
+          onTurn ? "border-brass-light" : "border-ink"
+        } shadow-[0_10px_24px_-10px_rgba(0,0,0,.7)]`}
+        animate={won ? { scale: [1, 1.06, 1] } : { scale: 1 }}
+        transition={{ duration: 0.6 }}
+      >
+        {onTurn && <TurnRing deadline={table.actionDeadline} total={table.turnTime} chainNow={chainNow} />}
+        <div className={`flex items-center gap-2.5 ${compact ? "px-2 py-1.5" : "px-3 py-2"}`}>
+          <div className="relative shrink-0">
+            <Rosette
+              seed={seat.player.toBase58()}
+              variant="medallion"
+              lines={7}
+              className={`${compact ? "w-7 h-7" : "w-9 h-9"} ${isMe ? "text-seal" : isBot ? "text-navy" : "text-note"}`}
+            />
+            {table.dealer === seat.index && table.handNumber > 0 && (
+              <span
+                className="absolute -right-2 -bottom-1.5 w-[18px] h-[18px] rounded-full bg-paper border border-ink flex items-center justify-center font-display font-black text-[10px]"
+                title="Dealer button"
+              >
+                D
+              </span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className={`truncate font-display font-extrabold uppercase leading-none ${compact ? "text-[14px]" : "text-[17px]"}`}>
+                {name}
+              </span>
+              {isBot && <span className="t-label !text-[8px] text-ink-faint">bot</span>}
+            </div>
+            <div className={`t-num font-semibold leading-none mt-1 ${compact ? "text-[12px]" : "text-[14px]"}`}>
+              {chips(seat.stack)}
+            </div>
+          </div>
+        </div>
+        <AnimatePresence>
+          {ribbon && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className={`t-label !text-[9px] text-center py-0.5 ${allIn ? "bg-seal text-paper" : "bg-ink text-paper"}`}
+            >
+              {ribbon}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {won && (
+            <motion.div
+              initial={{ opacity: 0, y: 6, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute left-1/2 -translate-x-1/2 -bottom-9 whitespace-nowrap bg-brass-light text-ink border border-ink px-2 py-1 t-label !text-[10px] z-20"
+            >
+              +{chips(seat.lastWon)}
+              {seat.lastScore ? ` · ${describeFull(seat.lastScore)}` : ""}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+    </div>
+  );
+}
+
+export function EmptySeat({ onSit, canSit, compact }: { onSit?: () => void; canSit: boolean; compact?: boolean }) {
+  return (
+    <button
+      onClick={onSit}
+      disabled={!canSit}
+      className={`${compact ? "w-[124px] h-[52px]" : "w-[164px] h-[60px]"} border border-dashed border-paper/40 text-paper/70 hover:border-brass-light hover:text-brass-light disabled:hover:border-paper/40 disabled:hover:text-paper/70 disabled:cursor-default transition-colors flex items-center justify-center t-label !text-[11px]`}
+    >
+      {canSit ? "Take this seat" : "Open seat"}
+    </button>
+  );
+}

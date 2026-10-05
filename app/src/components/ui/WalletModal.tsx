@@ -1,0 +1,203 @@
+"use client";
+
+import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
+import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { LAMPORTS_PER_SOL } from "@solana/web3.js";
+import { AnimatePresence, motion } from "motion/react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { NETWORK } from "@/lib/config";
+import { GuestWalletName } from "@/lib/guest-wallet";
+import { short, sol } from "@/lib/format";
+import { Rosette } from "../brand/Rosette";
+
+const Ctx = createContext<{ open: () => void }>({ open: () => {} });
+export const useWalletModal = () => useContext(Ctx);
+
+export function WalletModalProvider({ children }: { children: React.ReactNode }) {
+  const [visible, setVisible] = useState(false);
+  const { wallets, select, wallet, connected, connecting } = useWallet();
+  const pending = useRef<WalletName | null>(null);
+
+  // Connect through the adapter itself once the selection has propagated, so we
+  // never call a `connect` closure captured before the wallet was selected.
+  useEffect(() => {
+    if (wallet && pending.current === wallet.adapter.name && !connected && !connecting) {
+      pending.current = null;
+      wallet.adapter.connect().catch((e) => console.warn("wallet connect failed", e));
+    }
+  }, [wallet, connected, connecting]);
+
+  const choose = useCallback(
+    (name: WalletName) => {
+      pending.current = name;
+      select(name);
+      setVisible(false);
+    },
+    [select],
+  );
+
+  const installed = wallets.filter(
+    (w) => w.adapter.name !== GuestWalletName && w.readyState === WalletReadyState.Installed,
+  );
+  const guest = wallets.find((w) => w.adapter.name === GuestWalletName);
+
+  return (
+    <Ctx.Provider value={{ open: () => setVisible(true) }}>
+      {children}
+      <AnimatePresence>
+        {visible && (
+          <motion.div
+            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4 bg-ink/60 backdrop-blur-[2px]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setVisible(false)}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal
+              aria-label="Choose a wallet"
+              className="paper frame relative w-full max-w-[460px] p-7 sm:p-8 overflow-hidden"
+              initial={{ y: 40, rotate: -1.5, opacity: 0 }}
+              animate={{ y: 0, rotate: 0, opacity: 1 }}
+              exit={{ y: 30, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 260, damping: 24 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Rosette seed="wallet" variant="ring" className="absolute -right-24 -top-24 w-64 h-64 text-note/25 pointer-events-none" />
+              <div className="t-label text-ink-faint">Admission · {NETWORK}</div>
+              <h2 className="t-display text-[44px] mt-2">Show your pass</h2>
+              <p className="mt-3 text-[17px] text-ink-soft leading-snug">
+                Your wallet signs once to buy in. After that a table-only session key plays for you — no more popups.
+              </p>
+              <div className="mt-6 space-y-2.5">
+                {installed.map((w) => (
+                  <button
+                    key={w.adapter.name}
+                    onClick={() => choose(w.adapter.name)}
+                    className="w-full flex items-center gap-4 border border-ink bg-paper hover:bg-paper-deep px-4 py-3 text-left transition-colors"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={w.adapter.icon} alt="" className="w-8 h-8" />
+                    <span className="font-display text-xl font-bold uppercase tracking-wide">{w.adapter.name}</span>
+                    <span className="ml-auto t-label text-note">Detected</span>
+                  </button>
+                ))}
+                {installed.length === 0 && (
+                  <div className="border border-dashed border-ink/40 px-4 py-3 text-[15px] text-ink-soft">
+                    No wallet extension found. Install{" "}
+                    <a className="underline decoration-seal" href="https://phantom.com" target="_blank" rel="noreferrer">
+                      Phantom
+                    </a>{" "}
+                    or take a guest pass below.
+                  </div>
+                )}
+                {guest && (
+                  <button
+                    onClick={() => choose(guest.adapter.name)}
+                    className="w-full flex items-center gap-4 border border-ink bg-ink text-paper hover:bg-ink-soft px-4 py-3 text-left transition-colors"
+                  >
+                    <span className="w-8 h-8 rounded-full border-2 border-seal flex items-center justify-center t-stencil text-seal text-sm">G</span>
+                    <span>
+                      <span className="block font-display text-xl font-bold uppercase tracking-wide">Guest pass</span>
+                      <span className="block text-[13px] opacity-75 -mt-0.5">A burner wallet kept in this browser</span>
+                    </span>
+                    <span className="ml-auto t-label text-brass-light">Instant</span>
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </Ctx.Provider>
+  );
+}
+
+export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
+  const { publicKey, disconnect, wallet } = useWallet();
+  const { connection } = useConnection();
+  const { open } = useWalletModal();
+  const [balance, setBalance] = useState<number | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!publicKey) return;
+    let live = true;
+    const load = () => connection.getBalance(publicKey).then((b) => live && setBalance(b)).catch(() => {});
+    load();
+    const t = setInterval(load, 6000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [publicKey, connection]);
+
+  const airdrop = async () => {
+    if (!publicKey) return;
+    setNote("Requesting devnet SOL…");
+    try {
+      const sig = await connection.requestAirdrop(publicKey, 2 * LAMPORTS_PER_SOL);
+      await connection.confirmTransaction(sig, "confirmed");
+      setNote("Airdrop received");
+      setBalance(await connection.getBalance(publicKey));
+    } catch {
+      setNote("Faucet is rate-limited — use faucet.solana.com");
+    }
+  };
+
+  const night = tone === "night";
+  if (!publicKey) {
+    return (
+      <button onClick={open} className={`btn ${night ? "btn-paper" : "btn-ink"} !py-2.5 !px-4 !text-[15px]`}>
+        Connect
+      </button>
+    );
+  }
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setMenu((m) => !m)}
+        className={`flex items-center gap-3 border px-3 py-2 ${night ? "border-paper/40 text-paper hover:border-paper" : "border-ink hover:bg-paper-deep"} transition-colors`}
+      >
+        <Rosette seed={publicKey.toBase58()} variant="medallion" lines={6} className={`w-7 h-7 ${night ? "text-brass-light" : "text-note"}`} />
+        <span className="text-left leading-tight">
+          <span className="block t-num text-[13px] font-semibold">{short(publicKey)}</span>
+          <span className="block t-label !text-[10px] opacity-70">{balance === null ? "…" : sol(balance)}</span>
+        </span>
+      </button>
+      <AnimatePresence>
+        {menu && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            className="absolute right-0 mt-2 w-64 paper frame p-4 z-50 text-ink"
+          >
+            <div className="t-label text-ink-faint">{wallet?.adapter.name}</div>
+            <button
+              className="mt-2 block w-full text-left t-num text-[12px] break-all hover:text-seal"
+              onClick={() => navigator.clipboard.writeText(publicKey.toBase58())}
+            >
+              {publicKey.toBase58()}
+            </button>
+            <button onClick={airdrop} className="btn btn-paper w-full mt-4 !text-sm !py-2.5">
+              Get test SOL
+            </button>
+            {note && <p className="mt-2 text-[13px] text-ink-soft">{note}</p>}
+            <button
+              onClick={() => {
+                setMenu(false);
+                disconnect();
+              }}
+              className="mt-3 w-full text-left t-label text-seal hover:underline"
+            >
+              Disconnect
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

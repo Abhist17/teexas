@@ -9,5 +9,5 @@
     "resolveJsonModule": true,
     "skipLibCheck": true
   },
-  "include": ["tests/**/*.ts", "target/types/**/*.ts"]
+  "include": ["tests/**/*.ts", "sdk/**/*.ts"]
 }

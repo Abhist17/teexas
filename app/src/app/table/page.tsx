@@ -1,0 +1,370 @@
+"use client";
+
+import { useWallet } from "@solana/wallet-adapter-react";
+import { isBetting, type TableState } from "@teexas/sdk";
+import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Rosette } from "@/components/brand/Rosette";
+import { Seal } from "@/components/brand/Seal";
+import { ActionBar } from "@/components/table/ActionBar";
+import { SidePanel } from "@/components/table/SidePanel";
+import { TableScene } from "@/components/table/TableScene";
+import { Nav } from "@/components/ui/Nav";
+import { useWalletModal } from "@/components/ui/WalletModal";
+import { chips, ordinal, serial, short, sol } from "@/lib/format";
+import { isMuted, setMuted, sfx } from "@/lib/sounds";
+import { getSessionKey, loadBots } from "@/lib/storage";
+import { useLedger } from "@/lib/useLedger";
+import { useTable } from "@/lib/useTable";
+import { useTableController, type Activity, type Bot } from "@/lib/useTableController";
+
+function TableInner() {
+  const id = useSearchParams().get("id");
+  const { publicKey } = useWallet();
+  const { open: openWallet } = useWalletModal();
+  const [sessionNonce, setSessionNonce] = useState(0);
+  const session = useMemo(
+    () => (id && publicKey ? getSessionKey(id, publicKey) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [id, publicKey?.toBase58(), sessionNonce],
+  );
+  const [bots, setBots] = useState<Bot[]>([]);
+  useEffect(() => setBots(id ? loadBots(id) : []), [id]);
+
+  const view = useTable(id, { wallet: publicKey, session });
+  const [activity, setActivity] = useState<Activity[]>([]);
+  const onActivity = useCallback((a: Activity) => setActivity((xs) => [...xs, a].slice(-80)), []);
+  const ctl = useTableController(id, view, { session, bots, onActivity });
+  const t = view.table;
+
+  const mySeat = useMemo(() => {
+    if (!t || !publicKey) return null;
+    const s = t.seats.find((x) => x.status !== "empty" && x.player.equals(publicKey));
+    return s ? s.index : null;
+  }, [t, publicKey]);
+
+  const botAt = useCallback(
+    (seat: number) => (t ? bots.find((b) => b.keypair.publicKey.equals(t.seats[seat].player)) : undefined),
+    [t, bots],
+  );
+  const nameOf = useCallback(
+    (seat: number) => {
+      if (!t) return "";
+      if (seat === mySeat) return "You";
+      return botAt(seat)?.name ?? short(t.seats[seat].player, 4);
+    },
+    [t, mySeat, botAt],
+  );
+
+  const [muted, setMutedState] = useState(false);
+  useEffect(() => setMutedState(isMuted()), []);
+  const entries = useLedger(t, nameOf, !muted);
+
+  // Audio cues for the player's own turn and wins.
+  const lastTurn = useRef<string>("");
+  useEffect(() => {
+    if (!t || mySeat === null || muted) return;
+    const key = `${t.handNumber}-${t.phase}-${t.turn}`;
+    if (t.turn === mySeat && isBetting(t.phase) && lastTurn.current !== key) sfx.turn();
+    lastTurn.current = key;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t?.turn, t?.phase, t?.handNumber]);
+  useEffect(() => {
+    if (t && mySeat !== null && t.phase === "handOver" && t.seats[mySeat].lastWon > 0 && !muted) sfx.win();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t?.phase === "handOver" && t?.handNumber]);
+
+  const [panel, setPanel] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const join = async () => {
+    if (!publicKey) return openWallet();
+    setError(null);
+    try {
+      await ctl.join();
+      setSessionNonce((n) => n + 1);
+      view.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  if (!id) return <Missing text="No table id in the link." />;
+  if (view.layer === "missing") return <Missing text="This table doesn't exist on this cluster." />;
+  if (!t) return <Loading />;
+
+  const canSit = t.status === "lobby" && mySeat === null && t.seated < t.maxPlayers;
+  const turnName = t.turn !== 255 && t.turn !== mySeat ? nameOf(t.turn) : null;
+
+  return (
+    <div className="min-h-dvh night text-paper flex flex-col">
+      <Nav tone="night" />
+      <header className="border-y border-paper/15 bg-felt-night/60">
+        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-x-6 gap-y-1.5">
+          <span className="t-serial !text-[12px]">Table {serial(t.tableId.toString())}</span>
+          <span className="t-label !text-[11px] text-paper/70">Sit &amp; Go · {t.maxPlayers} seats</span>
+          <span className="t-label !text-[11px] text-paper/70">
+            Blinds {t.smallBlind}/{t.bigBlind}
+          </span>
+          {t.handNumber > 0 && <span className="t-label !text-[11px] text-paper/70">Hand #{t.handNumber}</span>}
+          <span className="t-label !text-[11px] text-paper/70">{t.buyIn ? `Buy-in ${sol(t.buyIn)}` : "Free roll"}</span>
+          <span className="ml-auto flex items-center gap-2 t-label !text-[10px]">
+            <span className={`w-1.5 h-1.5 rounded-full ${view.layer === "er" ? "bg-[#4caf7d]" : "bg-brass-light"}`} />
+            <span className="text-paper/70">{view.layer === "er" ? "Private rollup · TEE" : "Solana base layer"}</span>
+          </span>
+          <button
+            onClick={() => {
+              setMuted(!muted);
+              setMutedState(!muted);
+            }}
+            className="t-label !text-[10px] text-paper/60 hover:text-paper border border-paper/25 px-2 py-1"
+            aria-pressed={!muted}
+          >
+            Sound {muted ? "off" : "on"}
+          </button>
+          <button onClick={() => setPanel(true)} className="lg:hidden t-label !text-[10px] border border-paper/40 px-2 py-1">
+            Ledger &amp; proof
+          </button>
+        </div>
+      </header>
+
+      <div className="flex-1 grid lg:grid-cols-[1fr_380px] min-h-0">
+        <main className="relative flex flex-col min-h-0">
+          <div className="flex-1 flex items-center justify-center px-3 sm:px-8 py-6 sm:py-10 min-h-[520px]">
+            <TableScene
+              table={t}
+              mySeat={mySeat}
+              myHand={view.myHand}
+              revealed={view.revealed}
+              nameOf={nameOf}
+              isBot={(s) => !!botAt(s)}
+              chainNow={ctl.chainNow}
+              onSit={join}
+              canSit={canSit}
+            />
+          </div>
+          {t.status === "playing" && mySeat !== null && view.layer === "er" && (
+            <div className="sticky bottom-0 z-20">
+              <ActionBar
+                table={t}
+                mySeat={mySeat}
+                busy={ctl.busy === "act"}
+                onAct={(a) => ctl.act(a).catch(() => {})}
+                onSitIn={() => ctl.sitIn().catch(() => {})}
+                waitingFor={turnName}
+              />
+            </div>
+          )}
+          <AnimatePresence>
+            {t.status === "lobby" && (
+              <Boarding
+                t={t}
+                mySeat={mySeat}
+                isCreator={!!publicKey && t.creator.equals(publicKey)}
+                busy={ctl.busy}
+                onJoin={join}
+                onLeave={() => ctl.leave().catch((e) => setError((e as Error).message))}
+                onStart={() => ctl.startNow().catch((e) => setError((e as Error).message))}
+                error={error}
+                connected={!!publicKey}
+              />
+            )}
+            {(t.status === "finished" || t.status === "settled") && (
+              <Results t={t} nameOf={nameOf} layer={view.layer} mySeat={mySeat} />
+            )}
+          </AnimatePresence>
+        </main>
+        <aside className="hidden lg:block min-h-0 h-[calc(100dvh-125px)] sticky top-0">
+          <SidePanel table={t} entries={entries} activity={activity} nameOf={nameOf} mySeat={mySeat} layer={view.layer === "er" ? "er" : "base"} />
+        </aside>
+      </div>
+
+      <AnimatePresence>
+        {panel && (
+          <motion.div className="lg:hidden fixed inset-0 z-50 bg-ink/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPanel(false)}>
+            <motion.div
+              className="absolute bottom-0 left-0 right-0 h-[78dvh]"
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 260 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <SidePanel table={t} entries={entries} activity={activity} nameOf={nameOf} mySeat={mySeat} layer={view.layer === "er" ? "er" : "base"} />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function Boarding({
+  t,
+  mySeat,
+  isCreator,
+  busy,
+  onJoin,
+  onLeave,
+  onStart,
+  error,
+  connected,
+}: {
+  t: TableState;
+  mySeat: number | null;
+  isCreator: boolean;
+  busy: string | null;
+  onJoin: () => void;
+  onLeave: () => void;
+  onStart: () => void;
+  error: string | null;
+  connected: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  const full = t.seated === t.maxPlayers;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 12 }}
+      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[min(92vw,420px)] paper text-ink frame p-6 text-center shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)]"
+    >
+      <div className="t-label text-ink-faint">Boarding · {serial(t.tableId.toString())}</div>
+      <div className="t-display text-[54px] mt-1">
+        {t.seated}/{t.maxPlayers} seated
+      </div>
+      <p className="mt-2 text-[16px] text-ink-soft leading-snug">
+        {full
+          ? "Table full — delegating to the private rollup…"
+          : "The game moves into the TEE and deals automatically as soon as every seat is taken."}
+      </p>
+      <div className="mt-5 flex flex-col gap-2.5">
+        {mySeat === null ? (
+          <button className="btn btn-ink" onClick={onJoin} disabled={busy === "join" || full}>
+            {busy === "join" ? "Signing…" : !connected ? "Connect to take a seat" : `Take a seat${t.buyIn ? ` · ${sol(t.buyIn)}` : ""}`}
+          </button>
+        ) : (
+          <>
+            {isCreator && t.seated >= 2 && !full && (
+              <button className="btn btn-seal" onClick={onStart} disabled={!!busy}>
+                {busy === "start" ? "Delegating…" : `Start now with ${t.seated} players`}
+              </button>
+            )}
+            <button className="btn btn-paper !text-[14px]" onClick={onLeave} disabled={!!busy}>
+              {busy === "leave" ? "Refunding…" : "Leave & refund buy-in"}
+            </button>
+          </>
+        )}
+        <button
+          className="t-label !text-[11px] underline decoration-seal underline-offset-4 mt-1"
+          onClick={() => {
+            navigator.clipboard.writeText(window.location.href);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1600);
+          }}
+        >
+          {copied ? "Invite link copied" : "Copy invite link"}
+        </button>
+      </div>
+      {error && <p className="mt-3 text-[13px] text-seal break-words">{error}</p>}
+    </motion.div>
+  );
+}
+
+function Results({ t, nameOf, layer, mySeat }: { t: TableState; nameOf: (s: number) => string; layer: string; mySeat: number | null }) {
+  const pool = t.buyIn * t.seated;
+  const prize = pool - (pool * t.rakeBps) / 10_000;
+  const splits = t.seated >= 4 ? [0.65, 0.35] : [1];
+  const ranked = t.seats.filter((s) => s.status !== "empty" && s.place > 0).sort((a, b) => a.place - b.place);
+  const settled = t.status === "settled";
+  const iWon = mySeat !== null && t.seats[mySeat].place === 1;
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="absolute inset-0 z-30 flex items-center justify-center bg-felt-night/75 backdrop-blur-[3px] p-4"
+    >
+      <motion.div
+        initial={{ y: 24, rotate: -1 }}
+        animate={{ y: 0, rotate: 0 }}
+        className="relative w-[min(94vw,560px)] paper frame text-ink p-7 sm:p-9 overflow-hidden"
+      >
+        <Rosette seed={`result-${t.address.toBase58()}`} variant="lace" className="absolute -right-32 -top-32 w-80 h-80 text-note/20" />
+        <div className="relative">
+          <div className="t-label text-ink-faint">Final standings · {serial(t.tableId.toString())}</div>
+          <h2 className="t-inline text-[64px] mt-2">{iWon ? "You won." : "Tournament over"}</h2>
+          <ol className="mt-6 space-y-2">
+            {ranked.map((s) => (
+              <li key={s.index} className={`flex items-center gap-4 border border-ink px-4 py-3 ${s.place === 1 ? "bg-ink text-paper" : ""}`}>
+                <span className="font-display font-black text-[30px] w-14">{ordinal(s.place)}</span>
+                <span className="font-display font-bold uppercase text-[20px] flex-1 truncate">{nameOf(s.index)}</span>
+                <span className="t-num text-[14px]">
+                  {pool && splits[s.place - 1] ? sol(prize * splits[s.place - 1]) : s.place === 1 ? `${chips(s.stack)} chips` : "—"}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-6 flex items-center gap-4">
+            {settled ? (
+              <Seal word="PAID" rim="SETTLED ON SOLANA · PRIZE VAULT · " className="w-24 h-24 stamp-in" />
+            ) : (
+              <span className="w-3 h-3 rounded-full bg-brass animate-pulse" />
+            )}
+            <p className="text-[15px] text-ink-soft leading-snug flex-1">
+              {settled
+                ? "The table returned to Solana, every secret was wiped, and the vault paid the winners."
+                : layer === "er"
+                  ? "Committing the final state from the private rollup back to Solana…"
+                  : "Back on Solana · paying the winners from the vault…"}
+            </p>
+          </div>
+          <div className="mt-6 flex gap-3">
+            <Link href="/lobby" className="btn btn-ink flex-1">
+              Card room
+            </Link>
+            <Link href="/lobby?practice=1" className="btn btn-paper flex-1">
+              Play again
+            </Link>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="min-h-dvh night text-paper flex flex-col">
+      <Nav tone="night" />
+      <div className="flex-1 flex flex-col items-center justify-center gap-6">
+        <Rosette seed="loading" variant="lace" className="w-48 h-48 text-brass-light/60 spin-slow" />
+        <p className="t-label text-paper/60">Finding the table on Solana and the TEE…</p>
+      </div>
+    </div>
+  );
+}
+
+function Missing({ text }: { text: string }) {
+  return (
+    <div className="min-h-dvh night text-paper flex flex-col">
+      <Nav tone="night" />
+      <div className="flex-1 flex flex-col items-center justify-center gap-6 text-center px-6">
+        <div className="t-display text-[64px]">No such table</div>
+        <p className="text-paper/70 text-[18px]">{text}</p>
+        <Link href="/lobby" className="btn btn-paper">
+          Back to the card room
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+export default function TablePage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <TableInner />
+    </Suspense>
+  );
+}

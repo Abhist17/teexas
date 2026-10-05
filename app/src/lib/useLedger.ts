@@ -1,0 +1,118 @@
+"use client";
+
+import { isBetting, type TableState } from "@teexas/sdk";
+import { useEffect, useRef, useState } from "react";
+import { cardLabel } from "@/components/cards/PlayingCard";
+import { describeFull } from "./poker";
+import { sfx } from "./sounds";
+
+export interface LedgerEntry {
+  id: number;
+  at: number;
+  hand: number;
+  kind: "action" | "street" | "result" | "system";
+  text: string;
+  seat?: number;
+}
+
+const YOU_VERB: Record<string, string> = {
+  fold: "fold",
+  check: "check",
+  call: "call",
+  bet: "bet",
+  raise: "raise to",
+  allIn: "are all-in",
+  smallBlind: "post the small blind",
+  bigBlind: "post the big blind",
+  timeout: "ran out of time",
+};
+
+const VERB: Record<string, string> = {
+  fold: "folds",
+  check: "checks",
+  call: "calls",
+  bet: "bets",
+  raise: "raises to",
+  allIn: "is all-in",
+  smallBlind: "posts small blind",
+  bigBlind: "posts big blind",
+  timeout: "ran out of time",
+};
+
+let nextId = 0;
+
+/** Builds a running hand history from successive table states. */
+export function useLedger(table: TableState | null, nameOf: (seat: number) => string, sounds = true) {
+  const [entries, setEntries] = useState<LedgerEntry[]>([]);
+  const prev = useRef<TableState | null>(null);
+
+  useEffect(() => {
+    const t = table;
+    const p = prev.current;
+    prev.current = t;
+    if (!t || !p || t.address.toBase58() !== p.address.toBase58()) return;
+    if (t.seq === p.seq && t.status === p.status && t.phase === p.phase) return;
+    const add: LedgerEntry[] = [];
+    const push = (kind: LedgerEntry["kind"], text: string, seat?: number) =>
+      add.push({ id: ++nextId, at: Date.now(), hand: t.handNumber, kind, text, seat });
+
+    if (t.handNumber !== p.handNumber && t.handNumber > 0) {
+      push("system", `Hand #${t.handNumber} · blinds ${t.smallBlind}/${t.bigBlind}`);
+    }
+    const la = t.lastAction;
+    const pa = p.lastAction;
+    // A new action always changes (seat, kind, amount) or starts a new hand; a
+    // phase change alone (deal, showdown) re-broadcasts the previous action.
+    const changed =
+      t.seq !== p.seq &&
+      (la.seat !== pa.seat || la.kind !== pa.kind || la.amount !== pa.amount || t.handNumber !== p.handNumber);
+    if (changed && la.kind !== "none" && la.seat !== 255) {
+      const seat = t.seats[la.seat];
+      const amount =
+        la.kind === "raise" || la.kind === "bet" || la.kind === "allIn" ? seat.streetBet || la.amount : la.amount;
+      const name = nameOf(la.seat);
+      const verb = (name === "You" ? YOU_VERB : VERB)[la.kind] ?? la.kind;
+      const tail = la.kind === "fold" || la.kind === "check" || la.kind === "timeout" ? "" : ` ${amount}`;
+      push("action", `${name} ${verb}${tail}`, la.seat);
+      if (sounds) {
+        if (la.kind === "fold") sfx.fold();
+        else if (la.kind === "check") sfx.check();
+        else sfx.chip();
+      }
+    }
+    if (t.phase !== p.phase) {
+      const board = t.community.filter((c) => c !== 255);
+      if (t.phase === "preflop" && sounds) sfx.deal();
+      if (t.phase === "flop") push("street", `Flop · ${board.slice(0, 3).map(cardLabel).join(" ")}`);
+      if (t.phase === "turn") push("street", `Turn · ${cardLabel(board[3])}`);
+      if (t.phase === "river") push("street", `River · ${cardLabel(board[4])}`);
+      if (t.phase === "showdown" && isBetting(p.phase) && board.length === 5 && p.community.filter((c) => c !== 255).length < 5) {
+        push("street", `Board runs out · ${board.map(cardLabel).join(" ")}`);
+      }
+      if (t.phase === "handOver") {
+        for (const s of t.seats) {
+          if (s.lastWon > 0) {
+            const how = s.lastScore ? ` with ${describeFull(s.lastScore)}` : "";
+            const who = nameOf(s.index);
+            push("result", `${who} ${who === "You" ? "win" : "wins"} ${s.lastWon}${how}`, s.index);
+          }
+        }
+        for (const s of t.seats) {
+          if (s.status === "busted" && p.seats[s.index].status !== "busted") {
+            const who = nameOf(s.index);
+            push("result", `${who} ${who === "You" ? "are" : "is"} out in ${s.place}${["th", "st", "nd", "rd"][s.place] ?? "th"} place`, s.index);
+          }
+        }
+      }
+    }
+    if (t.status !== p.status) {
+      if (t.status === "playing") push("system", "Table delegated to the private rollup · cards will be dealt inside the TEE");
+      if (t.status === "finished") push("system", "Tournament over · returning the table to Solana");
+      if (t.status === "settled") push("system", "Prize pool paid out from the vault");
+    }
+    if (add.length) setEntries((e) => [...e, ...add].slice(-200));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table?.seq, table?.phase, table?.status, table?.handNumber]);
+
+  return entries;
+}

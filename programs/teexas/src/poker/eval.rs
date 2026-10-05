@@ -61,6 +61,11 @@ fn ranks_desc(mask: u16) -> impl Iterator<Item = u8> {
     (0..13u8).rev().filter(move |r| mask & (1 << r) != 0)
 }
 
+/// Kicker at `i`, or 0 if there are fewer cards (never panics on-chain).
+fn at(v: &[u8], i: usize) -> u8 {
+    v.get(i).copied().unwrap_or(0)
+}
+
 /// Evaluate the best 5-card hand out of 5 to 7 cards.
 pub fn evaluate(cards: &[u8]) -> u32 {
     let mut counts = [0u8; 13];
@@ -133,8 +138,8 @@ pub fn evaluate(cards: &[u8]) -> u32 {
     }
 
     if trips_n == 1 {
-        let kickers: Vec<u8> = ranks_desc(rank_mask & !(1 << trips[0])).take(2).collect();
-        return pack(TRIPS, &[trips[0], kickers[0], kickers[1]]);
+        let k: Vec<u8> = ranks_desc(rank_mask & !(1 << trips[0])).take(2).collect();
+        return pack(TRIPS, &[trips[0], at(&k, 0), at(&k, 1)]);
     }
 
     if pairs_n >= 2 {
@@ -148,7 +153,7 @@ pub fn evaluate(cards: &[u8]) -> u32 {
     if pairs_n == 1 {
         let p = pairs[0];
         let k: Vec<u8> = ranks_desc(rank_mask & !(1 << p)).take(3).collect();
-        return pack(ONE_PAIR, &[p, k[0], k[1], k[2]]);
+        return pack(ONE_PAIR, &[p, at(&k, 0), at(&k, 1), at(&k, 2)]);
     }
 
     let top: Vec<u8> = ranks_desc(rank_mask).take(5).collect();
