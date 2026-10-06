@@ -19,13 +19,29 @@ await page.goto(`${BASE}/lobby?practice=1`);
 await page.getByRole("button", { name: "Connect", exact: true }).click();
 await page.getByRole("button", { name: /Guest pass/ }).click();
 await page.waitForTimeout(800);
-// Fund the guest wallet from the local faucet.
-await page.locator("header button").filter({ hasText: "SOL" }).first().click();
-await page.getByRole("button", { name: "Get test SOL" }).click();
-await page.getByText("Airdrop received").waitFor({ timeout: 30000 });
-await page.keyboard.press("Escape");
-await page.mouse.click(10, 400);
-log("guest wallet funded");
+if (process.env.FUND_FROM) {
+  // Devnet: faucets are rate-limited, so fund the guest from a local keypair.
+  const { Connection, Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } = await import("@solana/web3.js");
+  const secret = JSON.parse(fs.readFileSync(process.env.FUND_FROM, "utf8"));
+  const funder = Keypair.fromSecretKey(Uint8Array.from(secret));
+  const guest = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith(":guest-wallet"));
+    return JSON.parse(localStorage.getItem(key));
+  });
+  const guestPk = Keypair.fromSecretKey(Uint8Array.from(guest)).publicKey;
+  const conn = new Connection(process.env.RPC ?? "https://rpc.magicblock.app/devnet", "confirmed");
+  const tx = new Transaction().add(SystemProgram.transfer({ fromPubkey: funder.publicKey, toPubkey: new PublicKey(guestPk), lamports: 150_000_000 }));
+  await sendAndConfirmTransaction(conn, tx, [funder]);
+  log("guest funded from", funder.publicKey.toBase58());
+} else {
+  // Localnet: fund the guest wallet from the faucet button.
+  await page.locator("header button").filter({ hasText: "SOL" }).first().click();
+  await page.getByRole("button", { name: "Get test SOL" }).click();
+  await page.getByText("Airdrop received").waitFor({ timeout: 30000 });
+  await page.keyboard.press("Escape");
+  await page.mouse.click(10, 400);
+  log("guest wallet funded");
+}
 await shot("01-lobby");
 
 await page.getByRole("button", { name: /Deal me in vs\./ }).click();
@@ -37,7 +53,7 @@ await shot("02-table-boarding");
 const start = Date.now();
 let shots = 0;
 let moves = 0;
-while (Date.now() - start < 240_000) {
+while (Date.now() - start < Number(process.env.GAME_MS ?? 240_000)) {
   if (await page.getByText(/Tournament over|You won\./).isVisible().catch(() => false)) break;
   if (await page.getByText("Your move").isVisible().catch(() => false)) {
     if (moves === 0) await shot("03-my-first-turn");

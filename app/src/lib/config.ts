@@ -1,7 +1,9 @@
 import { NETWORKS, type Network } from "@teexas/sdk";
 
+/** Production builds talk to devnet unless told otherwise; `next dev` defaults to the local stack. */
 export const NETWORK: Network =
-  (process.env.NEXT_PUBLIC_NETWORK as Network | undefined) ?? "localnet";
+  (process.env.NEXT_PUBLIC_NETWORK as Network | undefined) ??
+  (process.env.NODE_ENV === "production" ? "devnet" : "localnet");
 
 export const NET = NETWORKS[NETWORK];
 

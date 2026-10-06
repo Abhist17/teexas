@@ -22,7 +22,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SESSION_FUNDING } from "./config";
 import { equity } from "./poker";
-import { getOrCreateSessionKey, rememberTable } from "./storage";
+import { getOrCreateSessionKey, rememberTable, viewerKey } from "./storage";
 import { teeForKeypair } from "./tee";
 import { useClient, type TableView } from "./useTable";
 
@@ -178,19 +178,22 @@ export function useTableController(
     if (!id) return;
     const timer = setInterval(async () => {
       const t = view.table;
-      if (!t || working.current || actors.length === 0) return;
+      if (!t || working.current) return;
       const seated = actors.filter((a) =>
         t.seats.some((s) => s.status !== "empty" && (s.sessionKey.equals(a.publicKey) || s.player.equals(a.publicKey))),
       );
-      const signer = seated[0];
-      if (!signer) return;
-      // Stagger maintenance across clients: the lowest seat goes first.
-      const mySeat = t.seats.find((s) => s.sessionKey.equals(signer.publicKey) || s.player.equals(signer.publicKey))!;
-      const rank = t.seats.filter((s) => isAlive(s) && s.index < mySeat.index).length;
+      // Seated clients drive the game; spectators help too (rollup steps are
+      // permissionless and free), after a longer grace period.
+      const signer = seated[0] ?? viewerKey();
+      const spectator = !seated[0];
+      const mySeat = spectator
+        ? null
+        : t.seats.find((s) => s.sessionKey.equals(signer.publicKey) || s.player.equals(signer.publicKey))!;
+      const rank = mySeat ? t.seats.filter((s) => isAlive(s) && s.index < mySeat.index).length : 8;
       const now = chainNow();
 
       let task: { key: string; label: string; run: () => Promise<unknown> } | null = null;
-      if (view.layer === "base") {
+      if (view.layer === "base" && !spectator) {
         if (t.status === "lobby" && t.seated === t.maxPlayers) {
           task = { key: `start-${t.seq}`, label: "Delegating the table to the TEE", run: () => startAndDelegate(base, client, t, signer, emit) };
         } else if (t.status === "finished" && !t.paid) {

@@ -12,6 +12,7 @@ import {
   type TableState,
 } from "@teexas/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { NETWORK } from "./config";
 import { teeForKeypair } from "./tee";
 import { viewerKey } from "./storage";
 
@@ -29,11 +30,7 @@ export interface TableView {
 
 export function useClient() {
   const { connection } = useConnection();
-  return useMemo(() => new TeexasClient(readonlyProgram(connection), currentNetwork()), [connection]);
-}
-
-function currentNetwork() {
-  return (process.env.NEXT_PUBLIC_NETWORK as "localnet" | "devnet" | undefined) ?? "localnet";
+  return useMemo(() => new TeexasClient(readonlyProgram(connection), NETWORK), [connection]);
 }
 
 /**

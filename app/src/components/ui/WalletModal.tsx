@@ -138,7 +138,7 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
     if (!publicKey) return;
     setNote("Requesting devnet SOL…");
     try {
-      const sig = await connection.requestAirdrop(publicKey, 2 * LAMPORTS_PER_SOL);
+      const sig = await connection.requestAirdrop(publicKey, 1 * LAMPORTS_PER_SOL);
       await connection.confirmTransaction(sig, "confirmed");
       setNote("Airdrop received");
       setBalance(await connection.getBalance(publicKey));

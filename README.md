@@ -1,0 +1,170 @@
+<div align="center">
+
+# Teexas Hold'em
+
+### Nobody sees your cards. Not even the house.
+
+Trustless No-Limit Hold'em on Solana. Cards are dealt inside a **MagicBlock Private Ephemeral Rollup** running on Intel TDX, shuffled by **MagicBlock VRF** mixed with player entropy, and paid out by a Solana vault.
+
+**Live on devnet** · program [`6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme`](https://explorer.solana.com/address/6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme?cluster=devnet)
+
+Solana Blitz v9 · Crypto World's Fair
+
+<img src="docs/media/table-proof.jpg" alt="A five-seat Teexas table on devnet. The Proof panel shows the TEE denying requests for the deck and every opponent's cards." width="100%" />
+
+</div>
+
+---
+
+## Why this exists
+
+Online poker has one unsolved trust problem: **the dealer is a server, and the server sees every card.** In 2007 an Absolute Poker insider used a "superuser" account to watch players' hole cards; in 2008 the same scheme surfaced at UltimateBet. Players still have to trust the site's database, its random number generator, and its withdrawal desk.
+
+Putting poker on a public blockchain makes it worse: every account is readable by anyone. Cryptographic "mental poker" fixes secrecy but costs seconds and many round-trips per action.
+
+Teexas removes the trusted dealer without giving up speed:
+
+| | Online card room | "Mental poker" (ZK / MPC) | **Teexas** |
+|---|---|---|---|
+| Who can see your cards | The operator | Nobody | **Nobody** |
+| Shuffle you can verify | No | Yes | **Yes, VRF** |
+| Time per action | Instant | Seconds, many round-trips | **~50 ms** |
+| Gas per action | — | Every move | **Zero** |
+| Payout | Withdrawal request | On-chain | **On-chain, automatic** |
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Solana["Solana (base layer)"]
+        L[create_table / join_table<br/>buy-in → vault PDA]
+        S[settle<br/>vault pays places 1-2]
+    end
+    subgraph PER["MagicBlock Private Ephemeral Rollup · Intel TDX"]
+        T[(Table<br/>public)]
+        D[(Deck<br/>no readers)]
+        H[(Hand ×n<br/>player + session key only)]
+        V{{VRF oracle}}
+    end
+    L -- "start_game + delegate" --> T & D & H
+    T -- "start_hand: blinds, request randomness" --> V
+    V -- "deal(randomness)" --> D
+    D -- "hole cards" --> H
+    T -- "finish_game: wipe secrets,<br/>commit + undelegate" --> S
+```
+
+1. **Sit down on Solana.** Creating or joining a table is one wallet signature: the buy-in goes into a program-owned vault, and you register a **session key** that can act only at this table and can never move your funds.
+2. **The table moves into the TEE.** When the seats fill, the table, the deck and every hand are delegated to MagicBlock's TEE validator. From then on, every action is an ephemeral-rollup transaction: about 50 ms, no gas, no wallet popups.
+3. **Private by construction.** Each account gets an ephemeral permission:
+   - **Table:** public. Bets, the board and the pot are visible to everyone, including spectators.
+   - **Your hand:** readable by your wallet and your session key only.
+   - **The deck:** private with **no members at all**. Only the program, running inside the enclave, ever sees the card order.
+4. **Showdown reveals only what poker reveals.** Hands that reach showdown flip to public. Folded hands are never revealed.
+5. **Settle on Solana.** When one player holds every chip, the program wipes the deck and every hand, then commits and undelegates. The vault pays the winners: 100% for 2–3 players, 65/35 for 4–6, minus a 2.5% protocol fee on paid tables.
+
+### The shuffle nobody can predict
+
+```
+seed = SHA-256( VRF output ‖ entropy pool ‖ hand number )
+```
+
+- **MagicBlock VRF** is requested inside the rollup and delivered to the `deal` callback. The callback is authenticated by the VRF program's scoped identity, so the result can't be spoofed.
+- **The entropy pool** lives in the private deck account. **Every player action stirs in 32 fresh random bytes** from that player's browser. The VRF oracle never learns the pool; players never learn the VRF output. Neither side alone can predict a deal.
+- The pool is ratcheted with each hand's randomness, so no seed is ever reused. The table shows a public counter of how many times the pool was stirred.
+
+### Anyone can keep a game alive
+
+Every step that advances a game (deal, timeout, showdown, finish) is permissionless and free on the rollup. In the app, every player's browser *and every spectator's* acts as a croupier. For headless operation there's a keeper:
+
+```bash
+npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.config/solana/id.json
+```
+
+## MagicBlock features used
+
+| Feature | Where |
+|---|---|
+| **Private Ephemeral Rollup (TEE)** | Table, deck and hands are delegated to the TEE validator. `CreateEphemeralPermissionCpi` and `UpdateEphemeralPermissionCpi` make the deck member-less, each hand owner-only, and showdown hands public. |
+| **Ephemeral Rollup** | Every betting action, ~50 ms and gasless. |
+| **VRF** | `create_request_scoped_randomness_ix` from inside the rollup; the `#[vrf_callback]` `deal` instruction shuffles and deals. |
+| **Delegation lifecycle** | `#[delegate]` on base; `MagicIntentBundleBuilder::commit_and_undelegate` returns everything to Solana for settlement. Commits are disabled during play (`commit_frequency_ms = u32::MAX`), so hidden state never reaches the base layer. |
+| **TEE auth & attestation** | `getAuthToken` lets session keys read their own hands without popups. `verifyTeeRpcIntegrity` checks the Intel TDX quote in the browser. |
+| **Session keys** | A table-scoped burner key registered on-chain at `join_table`. The program accepts it for gameplay only; payouts always go to the wallet. |
+
+## We attacked our own tables
+
+[`tests/security.ts`](tests/security.ts) attacks a live table from every angle we could think of. **On devnet, against MagicBlock's production TEE:**
+
+| Attack | Result |
+|---|---|
+| An opponent requests your hand from the rollup | `null`, not served |
+| A stranger with their own valid auth token | `null`, not served |
+| A request with no token at all | Refused |
+| [A rogue on-chain program](programs/rogue/src/lib.rs) takes your hand as input and copies it into a public account and the logs | **`403 Forbidden: Access denied`** at the TEE gate |
+| Read the deck after the game ends | Wiped before anything is committed back to Solana |
+
+## Tests
+
+| Suite | What it covers |
+|---|---|
+| `cargo test -p teexas` | 11 Rust tests. Hand evaluator categories and ordering; heads-up and 3-way side pots; uncalled-bet refunds; min-raise rules; timeouts and sit-out; blind levels. Plus a **fuzz test: 400 random tournaments of 2–6 players** (random folds, raises, all-ins and timeouts) asserting chip conservation, empty busted seats, unique cards and a single winner. |
+| `yarn test:local` / `yarn test:devnet` | 10 integration tests on a real rollup: a full heads-up Sit & Go from lobby to payout, plus the security suite. **All pass on devnet against the real TEE.** |
+| `node scripts/ui-e2e.mjs` | Headless Chrome plays a full practice tournament through the UI: guest wallet, robots, delegation, play, settlement. |
+
+The fuzz test earns its keep: it caught a bug where a busted player's stale bets leaked into later side pots. Without the fix it fails on game 1.
+
+## Screens
+
+| Landing · live peek demo | Card room |
+|---|---|
+| <img src="docs/media/landing-proof.jpg" alt="Landing page live proof: real requests to the TEE for a deck return null"> | <img src="docs/media/lobby.jpg" alt="Card room lobby with boarding and in-play tables"> |
+| **Mid-hand, your cards only** | **Final standings, settled on Solana** |
+| <img src="docs/media/table-midhand.jpg" alt="Five-seat table mid-hand"> | <img src="docs/media/results.jpg" alt="Final standings with the PAID seal"> |
+
+The art direction is **security printing at the 1939 World's Fair**: banknote guilloché generated procedurally from layered polar waves (every player and every hand gets its own rosette), vermilion seals, Art Deco *Big Shoulders* type from Chicago (home of two World's Fairs), and a felt card room. The practice robots are named after the stars of the 1939 fair: Elektro, Sparko, Trylon, Perisphere and Futurama.
+
+## Run it
+
+**Prerequisites:** Rust, Solana CLI 3.x, Anchor 1.0.2, Node 20+, Yarn 1, and `npm i -g @magicblock-labs/ephemeral-validator`.
+
+```bash
+yarn install
+yarn build                 # anchor build + copy IDL into sdk/
+yarn localnet              # base validator + ephemeral rollup + TEE emulator + VRF oracles
+yarn test:local            # integration + security suites
+cargo test -p teexas       # engine unit tests + fuzz
+yarn dev                   # app on http://localhost:3000 against the local stack
+```
+
+Against devnet:
+
+```bash
+TEEXAS_NETWORK=devnet yarn test:devnet
+cd app && NEXT_PUBLIC_NETWORK=devnet yarn dev
+cd app && yarn build       # static export in app/out (defaults to devnet)
+```
+
+## Repository
+
+```
+programs/teexas/        Anchor program
+  src/lib.rs            instructions: lobby, delegation, start_hand/deal (VRF), act, timeout, showdown, finish, settle
+  src/poker/engine.rs   pure NLHE state machine: blinds, betting rounds, side pots, busting, places (+ fuzz test)
+  src/poker/eval.rs     7-card hand evaluator
+programs/rogue/         adversarial program used by the security suite
+sdk/                    TypeScript client shared by tests, app and keeper
+app/                    Next.js 16 static app (landing, card room, table)
+tests/                  integration + security suites (localnet or devnet)
+scripts/                localnet stack, keeper, UI e2e and screenshot capture
+```
+
+## Roadmap
+
+- **Tournaments with more seats:** multi-table Sit & Gos that rebalance between rollups.
+- **SPL buy-ins:** USDC via MagicBlock's Ephemeral SPL Token, with private balances.
+- **Cash games:** join and leave mid-session, with Magic Actions paying out on exit.
+- **A private-game SDK:** the "member-less deck + owner-only hands" pattern generalises to any hidden-information game (Blackjack, Liar's Dice, Mahjong, trading-card games).
+
+## License
+
+MIT
