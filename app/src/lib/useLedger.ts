@@ -51,6 +51,8 @@ export function useLedger(table: TableState | null, nameOf: (seat: number) => st
     const p = prev.current;
     prev.current = t;
     if (!t || !p || t.address.toBase58() !== p.address.toBase58()) return;
+    // Jumping several hands (e.g. a stale snapshot replaced by the live rollup state) is a resync, not play.
+    if (t.handNumber > p.handNumber + 1 || t.seq < p.seq) return;
     if (t.seq === p.seq && t.status === p.status && t.phase === p.phase) return;
     const add: LedgerEntry[] = [];
     const push = (kind: LedgerEntry["kind"], text: string, seat?: number) =>

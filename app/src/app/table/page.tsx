@@ -9,13 +9,15 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Rosette } from "@/components/brand/Rosette";
 import { Seal } from "@/components/brand/Seal";
 import { ActionBar } from "@/components/table/ActionBar";
+import { HowToPlay } from "@/components/table/HowToPlay";
 import { SidePanel } from "@/components/table/SidePanel";
 import { TableScene } from "@/components/table/TableScene";
 import { Nav } from "@/components/ui/Nav";
 import { ErrorNote } from "@/components/ui/ErrorNote";
 import { useWalletModal } from "@/components/ui/WalletModal";
 import { PAID_TABLES } from "@/lib/config";
-import { chips, ordinal, serial, short, sol } from "@/lib/format";
+import { alias, chips, ordinal, serial, sol } from "@/lib/format";
+import { BOT_NAMES } from "@/lib/useTables";
 import { isMuted, setMuted, sfx } from "@/lib/sounds";
 import { getSessionKey, loadBots } from "@/lib/storage";
 import { useLedger } from "@/lib/useLedger";
@@ -55,9 +57,18 @@ function TableInner() {
     (seat: number) => {
       if (!t) return "";
       if (seat === mySeat) return "You";
-      return botAt(seat)?.name ?? short(t.seats[seat].player, 4);
+      const local = botAt(seat)?.name;
+      if (local) return local;
+      // Robots act with their own wallet; practice tables seat them right after the creator.
+      const s = t.seats[seat];
+      if (s.player.equals(s.sessionKey)) return BOT_NAMES[(seat - 1 + BOT_NAMES.length) % BOT_NAMES.length];
+      return alias(s.player);
     },
     [t, mySeat, botAt],
+  );
+  const isBotSeat = useCallback(
+    (seat: number) => !!t && (!!botAt(seat) || t.seats[seat].player.equals(t.seats[seat].sessionKey)),
+    [t, botAt],
   );
 
   const [muted, setMutedState] = useState(false);
@@ -79,6 +90,7 @@ function TableInner() {
   }, [t?.phase === "handOver" && t?.handNumber]);
 
   const [panel, setPanel] = useState(false);
+  const [help, setHelp] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   const join = async () => {
@@ -117,6 +129,12 @@ function TableInner() {
             <span className="text-paper/70">{view.layer === "er" ? "Private rollup · TEE" : "Solana base layer"}</span>
           </span>
           <button
+            onClick={() => setHelp(true)}
+            className="t-label !text-[10px] text-paper/80 hover:text-paper border border-paper/40 px-2 py-1"
+          >
+            How to play
+          </button>
+          <button
             onClick={() => {
               setMuted(!muted);
               setMutedState(!muted);
@@ -141,7 +159,7 @@ function TableInner() {
               myHand={view.myHand}
               revealed={view.revealed}
               nameOf={nameOf}
-              isBot={(s) => !!botAt(s)}
+              isBot={isBotSeat}
               chainNow={ctl.chainNow}
               onSit={join}
               canSit={canSit}
@@ -183,6 +201,7 @@ function TableInner() {
         </aside>
       </div>
 
+      <HowToPlay open={help} onClose={() => setHelp(false)} />
       <AnimatePresence>
         {panel && (
           <motion.div className="lg:hidden fixed inset-0 z-50 bg-ink/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPanel(false)}>

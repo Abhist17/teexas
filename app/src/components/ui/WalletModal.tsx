@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NETWORK } from "@/lib/config";
 import { GuestWalletName } from "@/lib/guest-wallet";
-import { short, sol } from "@/lib/format";
+import { alias, short, sol } from "@/lib/format";
 import { airdrop as requestTestSol } from "@/lib/send";
 import { useAutoFaucet } from "@/lib/useAutoFaucet";
 import { Rosette } from "../brand/Rosette";
@@ -185,6 +185,8 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
             className="absolute right-0 mt-2 w-64 paper frame p-4 z-50 text-ink"
           >
             <div className="t-label text-ink-faint">{wallet?.adapter.name}</div>
+            <div className="font-display font-extrabold uppercase text-[22px] leading-none mt-2">{alias(publicKey)}</div>
+            <div className="text-[12px] text-ink-faint">Your table name, the same on every device</div>
             <button
               className="mt-2 block w-full text-left t-num text-[12px] break-all hover:text-seal"
               onClick={() => navigator.clipboard.writeText(publicKey.toBase58())}
