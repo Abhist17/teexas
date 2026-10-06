@@ -86,7 +86,7 @@ export async function signAndSend(
 }
 
 /**
- * Get test SOL: our faucet first (instant, 0.2 SOL), then the cluster airdrop.
+ * Get test SOL: our faucet first (instant, 0.1 SOL), then the cluster airdrop.
  * Throws a FriendlyError when both are unavailable.
  */
 export async function airdrop(connection: Connection, wallet: WalletContextState, sol = 1) {

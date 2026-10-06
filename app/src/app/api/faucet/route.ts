@@ -1,7 +1,7 @@
 /**
  * Test-SOL faucet so first-time players can sit down instantly.
  *
- * Devnet/localnet only. Sends DRIP to wallets holding less than LOW, at most
+ * Devnet/localnet only. Sends DRIP (0.1 SOL) to wallets holding less than LOW, at most
  * once per wallet per 12 hours and a few times per IP per hour. The paying key
  * comes from FAUCET_SECRET_KEY (JSON byte array or base58) and never reaches
  * the browser.
@@ -13,7 +13,8 @@ import { BASE_RPC, NETWORK } from "@/lib/config";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DRIP = 0.2 * LAMPORTS_PER_SOL;
+const DRIP = 0.1 * LAMPORTS_PER_SOL;
+const REFILL_BELOW = 2 * LAMPORTS_PER_SOL;
 const LOW = 0.05 * LAMPORTS_PER_SOL;
 const WALLET_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 const IP_WINDOW_MS = 60 * 60 * 1000;
@@ -74,6 +75,13 @@ export async function POST(request: Request) {
     }
     byWallet.set(address.toBase58(), now);
     byIp.set(ip, [...recent, now]);
+    // Keep the faucet itself topped up from the cluster airdrop (best effort, not awaited by the player).
+    if (payer) {
+      connection
+        .getBalance(payer.publicKey)
+        .then((b) => (b < REFILL_BELOW ? connection.requestAirdrop(payer.publicKey, LAMPORTS_PER_SOL) : null))
+        .catch(() => {});
+    }
     return reply(200, { signature, lamports: DRIP });
   } catch (e) {
     return reply(503, { error: "The faucet is busy right now. Use faucet.solana.com instead.", detail: (e as Error).message.slice(0, 200) });
