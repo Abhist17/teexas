@@ -249,6 +249,12 @@ export function Footer() {
           <Link className="block hover:text-seal" href="/#proof">
             Proof of fairness
           </Link>
+          <Link className="block hover:text-seal" href="/pitch">
+            Pitch deck
+          </Link>
+          <a className="block hover:text-seal" href="https://github.com/Abhist17/teexas" target="_blank" rel="noreferrer">
+            Source on GitHub
+          </a>
         </div>
       </div>
     </footer>
