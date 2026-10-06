@@ -588,6 +588,21 @@ export class TeexasClient {
     return ixs;
   }
 
+  /** Refund all rent after settlement (hands must already be back on Solana). */
+  closeTableIx(payer: PublicKey, table: TableState) {
+    const pairs: AccountMeta[] = [];
+    for (const s of table.seats) {
+      if (s.status === "empty") continue;
+      pairs.push({ pubkey: handPda(table.tableId, s.player), isSigner: false, isWritable: true });
+      pairs.push({ pubkey: s.player, isSigner: false, isWritable: true });
+    }
+    return this.program.methods
+      .closeTable()
+      .accountsPartial({ payer, table: table.address, deck: deckPda(table.tableId), creator: table.creator })
+      .remainingAccounts(pairs)
+      .instruction();
+  }
+
   finishGameIx(payer: PublicKey, table: TableState) {
     const hands: AccountMeta[] = table.seats
       .filter((s) => s.status !== "empty")

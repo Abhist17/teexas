@@ -9,6 +9,12 @@ export const NET = NETWORKS[NETWORK];
 
 export const BASE_RPC = process.env.NEXT_PUBLIC_BASE_RPC ?? NET.base;
 
+/**
+ * Paid buy-ins move real money on mainnet, which is regulated in most places.
+ * Mainnet builds run free rolls only unless NEXT_PUBLIC_REAL_MONEY=1.
+ */
+export const PAID_TABLES = NETWORK !== "mainnet" || process.env.NEXT_PUBLIC_REAL_MONEY === "1";
+
 /** Lamports each player sends to their session key at join (fees + delegation deposits). */
 export const SESSION_FUNDING = 30_000_000;
 /** Lamports given to each practice bot (rent for its hand + session). */

@@ -238,5 +238,13 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     expect(after - before).to.eq(prize);
     const settled = (await client.fetchTable(base, tableId))!;
     expect(settled.status).to.eq("settled");
+
+    // Every lamport of rent goes back: table + deck to the creator, hands to players.
+    const creatorBefore = await base.getBalance(settled.creator);
+    await sendIxs(base, [await client.closeTableIx(s1.publicKey, settled)], [s1]);
+    for (const addr of [tablePda(tableId), deckPda(tableId), ...players.map((p) => handPda(tableId, p))]) {
+      expect(await base.getAccountInfo(addr), `${addr.toBase58()} closed`).to.be.null;
+    }
+    expect(await base.getBalance(settled.creator)).to.be.greaterThan(creatorBefore);
   });
 });

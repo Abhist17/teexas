@@ -176,6 +176,7 @@ export function useTableController(
   const actorsKey = actors.map((a) => a.publicKey.toBase58()).join(",");
   const working = useRef(false);
   const released = useRef(new Set<string>());
+  const closed = useRef(new Set<string>());
   const since = useRef<{ key: string; at: number }>({ key: "", at: 0 });
 
   useEffect(() => {
@@ -226,6 +227,19 @@ export function useTableController(
             key: `settle-${t.seq}`,
             label: "Paying the winners from the vault",
             run: async () => emit("tx", "Prize pool settled on Solana", await sendIxs(base, [await client.settleIx(signer.publicKey, t)], [signer]), "base"),
+          };
+        } else if (t.status === "settled" && !closed.current.has(t.tableId.toString())) {
+          task = {
+            key: `close-${t.tableId}`,
+            label: "",
+            run: async () => {
+              const players = t.seats.filter((s) => s.status !== "empty").map((s) => s.player);
+              const hands = await base.getMultipleAccountsInfo(players.map((p) => handPda(t.tableId, p)));
+              if (hands.some((h) => h && !h.owner.equals(PROGRAM_ID))) return; // hands still coming home
+              const sig = await sendIxs(base, [await client.closeTableIx(signer.publicKey, t)], [signer]);
+              emit("tx", "Table closed · every lamport of rent refunded", sig, "base");
+              closed.current.add(t.tableId.toString());
+            },
           };
         } else if (t.status === "settled") {
           task = { key: `sweep-${t.tableId}`, label: "", run: () => sweep(base, actors, wallet.publicKey, emit) };

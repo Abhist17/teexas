@@ -62,6 +62,11 @@ describe("six-max: a full six-player tournament", () => {
     }
     const infos = await base.getMultipleAccountsInfo(keys.map((k) => handPda(tableId, k)));
     expect(infos.every((a) => a?.owner.equals(PROGRAM_ID))).to.eq(true);
-    expect((await client.fetchTable(base, tableId))!.status).to.eq("settled");
+    const settled = (await client.fetchTable(base, tableId))!;
+    expect(settled.status).to.eq("settled");
+    await sendIxs(base, [await client.closeTableIx(signer.publicKey, settled)], [signer]);
+    expect(await base.getAccountInfo(tablePda(tableId))).to.be.null;
+    const closed = await base.getMultipleAccountsInfo(keys.map((k) => handPda(tableId, k)));
+    expect(closed.every((a) => a === null)).to.eq(true);
   });
 });

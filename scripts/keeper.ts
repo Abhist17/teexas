@@ -87,6 +87,12 @@ async function main() {
               .catch((e) => log(`table ${onBase.tableId}: release failed ${(e as Error).message.split("\n")[0].slice(0, 100)}`));
           }
         }
+        // Refund rent once the table is settled and every hand is home.
+        if (onBase.status === "settled" && delegated.length === 0 && payer) {
+          await sendIxs(base, [await client.closeTableIx(payer.publicKey, onBase)], [payer])
+            .then(() => log(`table ${onBase.tableId}: closed, rent refunded`))
+            .catch(() => {});
+        }
         continue;
       }
       // Pre-upgrade tables with fixed blinds and nobody acting can loop forever.

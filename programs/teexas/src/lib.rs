@@ -496,6 +496,33 @@ pub mod teexas {
     // Base layer: settlement
     // ------------------------------------------------------------------
 
+    /// Return all rent after a game: the table and deck to the creator, each
+    /// hand to its player. Permissionless; allowed once the table is settled
+    /// (or an empty lobby). Every seated player's hand must already be back on
+    /// Solana (see `release_hands`).
+    ///
+    /// Remaining accounts: `[hand, player]` for every seated player.
+    pub fn close_table<'info>(ctx: Context<'info, CloseTable<'info>>) -> Result<()> {
+        let t = &ctx.accounts.table;
+        require!(
+            t.status == TableStatus::Settled || (t.status == TableStatus::Lobby && t.seated == 0),
+            PokerError::NotFinished
+        );
+        for seat in t.seats.iter().filter(|s| !s.is_empty()) {
+            let hand = find_hand(ctx.remaining_accounts, t.table_id, &seat.player)?;
+            let i = ctx.remaining_accounts.iter().position(|a| a.key() == hand.key()).unwrap();
+            let player = ctx.remaining_accounts.get(i + 1).ok_or(PokerError::WrongAccount)?;
+            require_keys_eq!(player.key(), seat.player, PokerError::WrongAccount);
+            if hand.lamports() == 0 {
+                continue; // already closed
+            }
+            // Still delegated hands can't be closed yet.
+            require_keys_eq!(*hand.owner, crate::ID, PokerError::HandInProgress);
+            close_account(hand, player)?;
+        }
+        Ok(())
+    }
+
     /// Pay the prize pool by finishing place. Anyone can trigger it; funds
     /// only go to the recorded winners and the treasury.
     ///
@@ -609,6 +636,16 @@ fn write_hand(info: &AccountInfo, hand: &PlayerHand) -> Result<()> {
     let mut data = info.try_borrow_mut_data()?;
     let mut cursor: &mut [u8] = &mut data;
     hand.try_serialize(&mut cursor)
+}
+
+/// Move all lamports to `to` and hand the account back to the system program.
+fn close_account<'info>(account: &AccountInfo<'info>, to: &AccountInfo<'info>) -> Result<()> {
+    let lamports = account.lamports();
+    **to.try_borrow_mut_lamports()? = to.lamports().checked_add(lamports).ok_or(PokerError::MathOverflow)?;
+    **account.try_borrow_mut_lamports()? = 0;
+    account.assign(&anchor_lang::solana_program::system_program::ID);
+    account.resize(0)?;
+    Ok(())
 }
 
 fn pay_from_vault<'info>(
@@ -914,6 +951,18 @@ pub struct FinishGame<'info> {
 pub struct ReleaseHands<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
+}
+
+#[derive(Accounts)]
+pub struct CloseTable<'info> {
+    pub payer: Signer<'info>,
+    #[account(mut, close = creator, seeds = [TABLE_SEED, &table.table_id.to_le_bytes()], bump = table.bump)]
+    pub table: Account<'info, Table>,
+    #[account(mut, close = creator, seeds = [DECK_SEED, &table.table_id.to_le_bytes()], bump = deck.bump)]
+    pub deck: Account<'info, Deck>,
+    /// CHECK: receives the table and deck rent it paid at creation.
+    #[account(mut, address = table.creator)]
+    pub creator: UncheckedAccount<'info>,
 }
 
 #[derive(Accounts)]

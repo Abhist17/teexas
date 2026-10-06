@@ -101,6 +101,83 @@ export type Teexas = {
       ]
     },
     {
+      "name": "closeTable",
+      "docs": [
+        "Return all rent after a game: the table and deck to the creator, each",
+        "hand to its player. Permissionless; allowed once the table is settled",
+        "(or an empty lobby). Every seated player's hand must already be back on",
+        "Solana (see `release_hands`).",
+        "",
+        "Remaining accounts: `[hand, player]` for every seated player."
+      ],
+      "discriminator": [
+        149,
+        214,
+        44,
+        14,
+        190,
+        244,
+        132,
+        48
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "creator",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "createTable",
       "discriminator": [
         214,

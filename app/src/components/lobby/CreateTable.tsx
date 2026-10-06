@@ -5,6 +5,7 @@ import { LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { NETWORK, PAID_TABLES } from "@/lib/config";
 import { BOT_NAMES, useCreateTable } from "@/lib/useTables";
 import { Rosette } from "../brand/Rosette";
 import { ErrorNote } from "../ui/ErrorNote";
@@ -51,7 +52,7 @@ export function CreateTable() {
   const { create } = useCreateTable();
   const router = useRouter();
   const [seats, setSeats] = useState(4);
-  const [buyIn, setBuyIn] = useState(0.05);
+  const [buyIn, setBuyIn] = useState(PAID_TABLES ? 0.05 : 0);
   const [speed, setSpeed] = useState(6);
   const [clock, setClock] = useState(30);
   const [state, setState] = useState<"idle" | "busy">("idle");
@@ -85,15 +86,19 @@ export function CreateTable() {
         <div className="mt-6 space-y-5">
           <Segmented label="Seats" value={seats} onChange={setSeats} options={[2, 3, 4, 5, 6].map((n) => ({ v: n, label: String(n) }))} />
           <Segmented
-            label="Buy-in"
+            label={PAID_TABLES ? `Buy-in (${NETWORK === "mainnet" ? "SOL" : "test SOL"})` : "Buy-in · free rolls only"}
             value={buyIn}
             onChange={setBuyIn}
-            options={[
-              { v: 0, label: "Free" },
-              { v: 0.01, label: "0.01" },
-              { v: 0.05, label: "0.05" },
-              { v: 0.1, label: "0.1" },
-            ]}
+            options={
+              PAID_TABLES
+                ? [
+                    { v: 0, label: "Free" },
+                    { v: 0.01, label: "0.01" },
+                    { v: 0.05, label: "0.05" },
+                    { v: 0.1, label: "0.1" },
+                  ]
+                : [{ v: 0, label: "Free roll" }]
+            }
           />
           <Segmented
             label="Blind structure"

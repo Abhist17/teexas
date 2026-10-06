@@ -14,6 +14,7 @@ import { TableScene } from "@/components/table/TableScene";
 import { Nav } from "@/components/ui/Nav";
 import { ErrorNote } from "@/components/ui/ErrorNote";
 import { useWalletModal } from "@/components/ui/WalletModal";
+import { PAID_TABLES } from "@/lib/config";
 import { chips, ordinal, serial, short, sol } from "@/lib/format";
 import { isMuted, setMuted, sfx } from "@/lib/sounds";
 import { getSessionKey, loadBots } from "@/lib/storage";
@@ -242,7 +243,9 @@ function Boarding({
           : "The game moves into the TEE and deals automatically as soon as every seat is taken."}
       </p>
       <div className="mt-5 flex flex-col gap-2.5">
-        {mySeat === null ? (
+        {mySeat === null && t.buyIn > 0 && !PAID_TABLES ? (
+          <p className="text-[14px] text-ink-soft">Paid tables are disabled on this site. Play a free roll instead.</p>
+        ) : mySeat === null ? (
           <button className="btn btn-ink" onClick={onJoin} disabled={busy === "join" || full}>
             {busy === "join" ? "Signing…" : !connected ? "Connect to take a seat" : `Take a seat${t.buyIn ? ` · ${sol(t.buyIn)}` : ""}`}
           </button>

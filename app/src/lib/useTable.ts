@@ -87,6 +87,13 @@ export function useTable(
       const info = await base.getAccountInfo(address, "confirmed");
       lastBaseCheck = Date.now();
       if (!info) {
+        // A settled table whose rent was refunded: keep showing the final state.
+        const last = latest.current.table;
+        if (last && (last.status === "settled" || last.status === "finished")) {
+          layer = "base";
+          setView((v) => ({ ...v, layer: "base", table: { ...last, status: "settled", paid: true } }));
+          return null;
+        }
         layer = "missing";
         setView((v) => ({ ...v, layer: "missing", table: null }));
         return null;
