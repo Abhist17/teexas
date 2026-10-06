@@ -73,7 +73,7 @@ export async function dealtTable(n: number, buyIn = 0) {
     buyIn: new BN(buyIn),
     startingStack: new BN(1000),
     smallBlind: new BN(10),
-    blindIncreaseHands: 0,
+    blindIncreaseHands: 50,
     turnTime: 30,
     maxPlayers: n,
   };
@@ -85,7 +85,7 @@ export async function dealtTable(n: number, buyIn = 0) {
       SystemProgram.transfer({
         fromPubkey: p.wallet.publicKey,
         toPubkey: p.session.publicKey,
-        lamports: 0.02 * LAMPORTS_PER_SOL,
+        lamports: 0.04 * LAMPORTS_PER_SOL,
       }),
     );
     await sendIxs(base, ixs, [p.wallet]);

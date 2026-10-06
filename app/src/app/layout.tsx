@@ -9,7 +9,13 @@ const shouldersStencil = Big_Shoulders_Stencil({ subsets: ["latin"], variable: "
 const newsreader = Newsreader({ subsets: ["latin"], variable: "--font-newsreader", style: ["normal", "italic"], axes: ["opsz"] });
 const plexMono = IBM_Plex_Mono({ subsets: ["latin"], variable: "--font-plex-mono", weight: ["400", "500", "600"] });
 
+// Vercel exposes the production domain at build time; social cards need absolute URLs.
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Teexas Hold'em — the dealer can't see your cards",
   description:
     "Trustless No-Limit Hold'em on Solana. Cards are dealt inside a MagicBlock Private Ephemeral Rollup: nobody — not the players, not the house — can see what they shouldn't.",
@@ -19,6 +25,7 @@ export const metadata: Metadata = {
     description: "Poker where nobody can see your cards. Not even the house.",
     images: ["/og.png"],
   },
+  twitter: { card: "summary_large_image", images: ["/og.png"] },
 };
 
 export const viewport: Viewport = {

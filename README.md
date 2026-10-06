@@ -60,7 +60,7 @@ flowchart LR
    - **Your hand:** readable by your wallet and your session key only.
    - **The deck:** private with **no members at all**. Only the program, running inside the enclave, ever sees the card order.
 4. **Showdown reveals only what poker reveals.** Hands that reach showdown flip to public. Folded hands are never revealed.
-5. **Settle on Solana.** When one player holds every chip, the program wipes the deck and every hand, then commits and undelegates. The vault pays the winners: 100% for 2–3 players, 65/35 for 4–6, minus a 2.5% protocol fee on paid tables.
+5. **Settle on Solana.** When one player holds every chip, the program wipes the deck and every hand, then commits and undelegates the table and deck. The vault pays the winners: 100% for 2–3 players, 65/35 for 4–6, minus a 2.5% protocol fee on paid tables. The wiped hands come back to Solana afterwards in small batches (`release_hands`), because one commit intent can only carry a few accounts.
 
 ### The shuffle nobody can predict
 
@@ -87,7 +87,7 @@ npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.confi
 | **Private Ephemeral Rollup (TEE)** | Table, deck and hands are delegated to the TEE validator. `CreateEphemeralPermissionCpi` and `UpdateEphemeralPermissionCpi` make the deck member-less, each hand owner-only, and showdown hands public. |
 | **Ephemeral Rollup** | Every betting action, ~50 ms and gasless. |
 | **VRF** | `create_request_scoped_randomness_ix` from inside the rollup; the `#[vrf_callback]` `deal` instruction shuffles and deals. |
-| **Delegation lifecycle** | `#[delegate]` on base; `MagicIntentBundleBuilder::commit_and_undelegate` returns everything to Solana for settlement. Commits are disabled during play (`commit_frequency_ms = u32::MAX`), so hidden state never reaches the base layer. |
+| **Delegation lifecycle** | `#[delegate]` on base; `MagicIntentBundleBuilder::commit_and_undelegate` returns the table and deck for settlement, and wiped hands in batches sized to the committor's intent limit. Commits are disabled during play (`commit_frequency_ms = u32::MAX`), so hidden state never reaches the base layer. |
 | **TEE auth & attestation** | `getAuthToken` lets session keys read their own hands without popups. `verifyTeeRpcIntegrity` checks the Intel TDX quote in the browser. |
 | **Session keys** | A table-scoped burner key registered on-chain at `join_table`. The program accepts it for gameplay only; payouts always go to the wallet. |
 
@@ -108,7 +108,7 @@ npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.confi
 | Suite | What it covers |
 |---|---|
 | `cargo test -p teexas` | 11 Rust tests. Hand evaluator categories and ordering; heads-up and 3-way side pots; uncalled-bet refunds; min-raise rules; timeouts and sit-out; blind levels. Plus a **fuzz test: 400 random tournaments of 2–6 players** (random folds, raises, all-ins and timeouts) asserting chip conservation, empty busted seats, unique cards and a single winner. |
-| `yarn test:local` / `yarn test:devnet` | 10 integration tests on a real rollup: a full heads-up Sit & Go from lobby to payout, plus the security suite. **All pass on devnet against the real TEE.** |
+| `yarn test:local` / `yarn test:devnet` | 11 integration tests on a real rollup: a full heads-up Sit & Go from lobby to payout, a **six-player tournament** (many all-ins, side pots, bust order, batched hand release), and the security suite. **All pass on devnet against the real TEE.** |
 | `node scripts/ui-e2e.mjs` | Headless Chrome plays a full practice tournament through the UI: guest wallet, robots, delegation, play, settlement. |
 
 The fuzz test earns its keep: it caught a bug where a busted player's stale bets leaked into later side pots. Without the fix it fails on game 1.

@@ -75,6 +75,22 @@ await shot("90-results");
 // Wait for settlement on Solana.
 await page.getByText(/vault paid the winners/).waitFor({ timeout: 90000 }).catch(() => log("settlement not observed"));
 await shot("99-settled");
+if (process.env.FUND_FROM) {
+  // Return whatever the guest wallet has left to the funder.
+  const { Connection, Keypair, SystemProgram, Transaction, sendAndConfirmTransaction } = await import("@solana/web3.js");
+  const funder = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(process.env.FUND_FROM, "utf8"))));
+  const guestSecret = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith(":guest-wallet"));
+    return JSON.parse(localStorage.getItem(key));
+  });
+  const guestKp = Keypair.fromSecretKey(Uint8Array.from(guestSecret));
+  const conn = new Connection(process.env.RPC ?? "https://rpc.magicblock.app/devnet", "confirmed");
+  const bal = await conn.getBalance(guestKp.publicKey);
+  if (bal > 10_000) {
+    await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: guestKp.publicKey, toPubkey: funder.publicKey, lamports: bal - 5000 })), [guestKp]);
+    log(`swept ${bal / 1e9} SOL back to the funder`);
+  }
+}
 log("errors:", errors.length);
 for (const e of errors.slice(0, 20)) console.log("  ", e);
 await browser.close();

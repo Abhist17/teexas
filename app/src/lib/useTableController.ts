@@ -12,6 +12,7 @@ import {
 } from "@solana/web3.js";
 import {
   Actions,
+  PROGRAM_ID,
   handPda,
   isAlive,
   isBetting,
@@ -154,6 +155,13 @@ export function useTableController(
     await sendIxs(conn, [await client.sitInIx(signer.publicKey, id)], [signer]);
   }, [opts.session, id, client]);
 
+  /** Anyone with a wallet can settle a finished table that is back on Solana. */
+  const settleWithWallet = useCallback(async () => {
+    const t = view.table;
+    if (!t || !wallet.publicKey) return;
+    await sendWithWallet([await client.settleIx(wallet.publicKey, t)], "Prize pool settled on Solana");
+  }, [view.table, wallet.publicKey, client, sendWithWallet]);
+
   /** Creator starts before the table is full (session key signs, no popup). */
   const startNow = useCallback(async () => {
     const t = view.table;
@@ -172,6 +180,7 @@ export function useTableController(
   const actors = [opts.session, ...opts.bots.map((b) => b.keypair)].filter(Boolean) as Keypair[];
   const actorsKey = actors.map((a) => a.publicKey.toBase58()).join(",");
   const working = useRef(false);
+  const released = useRef(new Set<string>());
   const since = useRef<{ key: string; at: number }>({ key: "", at: 0 });
 
   useEffect(() => {
@@ -193,7 +202,25 @@ export function useTableController(
       const now = chainNow();
 
       let task: { key: string; label: string; run: () => Promise<unknown> } | null = null;
-      if (view.layer === "base" && !spectator) {
+      if (view.layer === "base" && (t.status === "finished" || t.status === "settled") && !released.current.has(t.tableId.toString()) && (spectator || t.paid || t.status === "settled")) {
+        // Return the wiped hands to Solana (free on the rollup; anyone can do it).
+        task = {
+          key: `release-${t.tableId}`,
+          label: "",
+          run: async () => {
+            const players = t.seats.filter((s) => s.status !== "empty").map((s) => s.player);
+            const infos = await base.getMultipleAccountsInfo(players.map((p) => handPda(t.tableId, p)));
+            const delegated = players.filter((_, i) => infos[i] && !infos[i]!.owner.equals(PROGRAM_ID));
+            if (delegated.length) {
+              const conn = await teeForKeypair(signer);
+              for (const ix of await client.releaseHandsIxs(signer.publicKey, t.tableId, delegated)) {
+                emit("tx", "Wiped hands returned to Solana", await sendIxs(conn, [ix], [signer]), "er");
+              }
+            }
+            released.current.add(t.tableId.toString());
+          },
+        };
+      } else if (view.layer === "base" && !spectator) {
         if (t.status === "lobby" && t.seated === t.maxPlayers) {
           task = { key: `start-${t.seq}`, label: "Delegating the table to the TEE", run: () => startAndDelegate(base, client, t, signer, emit) };
         } else if (t.status === "finished" && !t.paid) {
@@ -285,7 +312,7 @@ export function useTableController(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.table?.seq, view.table?.turn, view.layer]);
 
-  return { join, leave, act, sitIn, startNow, busy, chainNow };
+  return { join, leave, act, sitIn, startNow, settleWithWallet, busy, chainNow };
 }
 
 /** start_game + delegate table, deck and every hand to the TEE validator. */
@@ -333,16 +360,19 @@ async function sweep(
   emit: (k: ActivityKind, text: string, sig?: string, layer?: "base" | "er") => void,
 ) {
   if (!to) return;
+  let total = 0;
+  let last: string | undefined;
   for (const kp of actors) {
     const bal = await base.getBalance(kp.publicKey);
     if (bal < 0.002 * LAMPORTS_PER_SOL) continue;
-    const sig = await sendIxs(
+    last = await sendIxs(
       base,
       [SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: to, lamports: bal - 5000 })],
       [kp],
     );
-    emit("tx", "Unused session funds returned to your wallet", sig, "base");
+    total += bal - 5000;
   }
+  if (total) emit("tx", `Returned ${(total / LAMPORTS_PER_SOL).toFixed(4)} SOL of unused session funds to your wallet`, last, "base");
 }
 
 const PERSONALITY: Record<string, { tight: number; aggro: number; bluff: number }> = {

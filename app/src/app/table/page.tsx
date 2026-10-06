@@ -172,7 +172,7 @@ function TableInner() {
               />
             )}
             {(t.status === "finished" || t.status === "settled") && (
-              <Results t={t} nameOf={nameOf} layer={view.layer} mySeat={mySeat} />
+              <Results t={t} nameOf={nameOf} layer={view.layer} mySeat={mySeat} onSettle={publicKey ? ctl.settleWithWallet : undefined} />
             )}
           </AnimatePresence>
         </main>
@@ -273,7 +273,27 @@ function Boarding({
   );
 }
 
-function Results({ t, nameOf, layer, mySeat }: { t: TableState; nameOf: (s: number) => string; layer: string; mySeat: number | null }) {
+function Results({
+  t,
+  nameOf,
+  layer,
+  mySeat,
+  onSettle,
+}: {
+  t: TableState;
+  nameOf: (s: number) => string;
+  layer: string;
+  mySeat: number | null;
+  onSettle?: () => Promise<unknown>;
+}) {
+  const [settling, setSettling] = useState(false);
+  // Anyone may settle; offer it if the table has been waiting on Solana for a while.
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (layer !== "base" || t.status !== "finished") return;
+    const timer = setTimeout(() => setStuck(true), 8000);
+    return () => clearTimeout(timer);
+  }, [layer, t.status]);
   const pool = t.buyIn * t.seated;
   const prize = pool - (pool * t.rakeBps) / 10_000;
   const splits = t.seated >= 4 ? [0.65, 0.35] : [1];
@@ -320,6 +340,18 @@ function Results({ t, nameOf, layer, mySeat }: { t: TableState; nameOf: (s: numb
                   : "Back on Solana · paying the winners from the vault…"}
             </p>
           </div>
+          {stuck && !settled && onSettle && (
+            <button
+              className="btn btn-seal w-full mt-5"
+              disabled={settling}
+              onClick={() => {
+                setSettling(true);
+                onSettle().finally(() => setSettling(false));
+              }}
+            >
+              {settling ? "Settling…" : "Settle now · pays the winners"}
+            </button>
+          )}
           <div className="mt-6 flex gap-3">
             <Link href="/lobby" className="btn btn-ink flex-1">
               Card room

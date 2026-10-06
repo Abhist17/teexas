@@ -139,3 +139,51 @@ export function equity(hole: number[], board: number[], opponents: number, itera
   }
   return score / iterations;
 }
+
+const RANK_NAME = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack", "Queen", "King", "Ace"];
+const RANK_PLURAL = ["Twos", "Threes", "Fours", "Fives", "Sixes", "Sevens", "Eights", "Nines", "Tens", "Jacks", "Queens", "Kings", "Aces"];
+
+/** "Pocket Sixes", "Ace-King suited", "Queen-Nine offsuit". */
+export function preflopName(hole: number[]): string {
+  if (hole.length < 2 || hole.includes(NO_CARD)) return "";
+  const [a, b] = [rank(hole[0]), rank(hole[1])].sort((x, y) => y - x);
+  if (a === b) return `Pocket ${RANK_PLURAL[a]}`;
+  return `${RANK_NAME[a]}-${RANK_NAME[b]} ${suit(hole[0]) === suit(hole[1]) ? "suited" : "offsuit"}`;
+}
+
+/** Name of the best hand the player holds right now (pre-flop or with the board). */
+export function currentHandName(hole: number[], board: number[]): string {
+  const known = board.filter((c) => c !== NO_CARD);
+  if (known.length < 3) return preflopName(hole);
+  return describeFull(evaluate([...hole, ...known]));
+}
+
+/** The five cards (out of up to seven) that make the best hand. */
+export function bestFive(cards: number[]): number[] {
+  const cs = cards.filter((c) => c !== NO_CARD);
+  if (cs.length <= 5) return cs;
+  let best: number[] = cs.slice(0, 5);
+  let bestScore = -1;
+  const n = cs.length;
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      const five = cs.filter((_, k) => k !== i && k !== j);
+      if (five.length !== 5) continue;
+      const s = evaluate(five);
+      if (s > bestScore) {
+        bestScore = s;
+        best = five;
+      }
+    }
+  if (n === 6) {
+    for (let i = 0; i < n; i++) {
+      const five = cs.filter((_, k) => k !== i);
+      const s = evaluate(five);
+      if (s > bestScore) {
+        bestScore = s;
+        best = five;
+      }
+    }
+  }
+  return best;
+}

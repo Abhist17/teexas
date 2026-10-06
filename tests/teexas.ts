@@ -62,7 +62,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
       buyIn: new BN(BUY_IN),
       startingStack: new BN(1000),
       smallBlind: new BN(10),
-      blindIncreaseHands: 0,
+      blindIncreaseHands: 50,
       turnTime: 30,
       maxPlayers: 2,
     };
@@ -209,6 +209,22 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     }
     expect(onBase, "table back on base layer").to.not.be.null;
     expect(onBase!.status).to.eq("finished");
+
+    // Hands come back separately, already wiped.
+    const players = onBase!.seats.filter((s) => s.status !== "empty").map((s) => s.player);
+    for (const ix of await client.releaseHandsIxs(s1.publicKey, tableId, players)) {
+      await sendIxs(tee1, [ix], [s1]);
+    }
+    for (let i = 0; i < (devnet ? 180 : 60); i++) {
+      const infos = await base.getMultipleAccountsInfo(players.map((p) => handPda(tableId, p)));
+      if (infos.every((a) => a?.owner.equals(PROGRAM_ID))) break;
+      await sleep(500);
+    }
+    for (const p of players) {
+      const info = await base.getAccountInfo(handPda(tableId, p));
+      expect(info!.owner.equals(PROGRAM_ID), "hand back on Solana").to.eq(true);
+      expect(client.decodeHand(info!.data).cards).to.deep.eq([255, 255]);
+    }
 
     // Secrets were wiped before anything touched the public chain.
     const deck = await base.getAccountInfo(deckPda(tableId));

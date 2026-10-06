@@ -464,8 +464,10 @@ export type Teexas = {
     {
       "name": "finishGame",
       "docs": [
-        "Game over: wipe every secret, then commit and return table, deck and",
-        "hands to Solana so the prize pool can be settled.",
+        "Game over: wipe every secret, then commit and return the table and the",
+        "deck to Solana so the prize pool can be settled. Hands are wiped here",
+        "and returned afterwards by `release_hands` (one intent can only carry a",
+        "few accounts).",
         "",
         "Remaining accounts: the hand of every seated player."
       ],
@@ -879,6 +881,42 @@ export type Teexas = {
           }
         }
       ]
+    },
+    {
+      "name": "releaseHands",
+      "docs": [
+        "Return wiped hands to Solana after a game (reclaims their rent).",
+        "Permissionless; only hands whose cards are already wiped qualify.",
+        "",
+        "Remaining accounts: up to `MAX_HANDS_PER_RELEASE` hands."
+      ],
+      "discriminator": [
+        126,
+        92,
+        72,
+        95,
+        20,
+        180,
+        69,
+        35
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "magicProgram",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magicContext",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        }
+      ],
+      "args": []
     },
     {
       "name": "retryShuffle",

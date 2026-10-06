@@ -2,8 +2,9 @@
 
 import { inHand, type TableState } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { chips } from "@/lib/format";
+import { bestFive } from "@/lib/poker";
 import { Rosette } from "../brand/Rosette";
 import { Chip } from "../cards/Chip";
 import { PlayingCard } from "../cards/PlayingCard";
@@ -83,6 +84,16 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, cha
   };
 
   const board = table.community;
+
+  // At showdown, light up the five cards that won the biggest share.
+  const winning = useMemo(() => {
+    if (table.phase !== "handOver") return new Set<number>();
+    const top = table.seats.filter((s) => s.lastWon > 0 && s.lastScore > 0).sort((a, b) => b.lastWon - a.lastWon)[0];
+    if (!top) return new Set<number>();
+    const hole = top.index === mySeat ? myHand : revealed[top.index];
+    if (!hole) return new Set<number>();
+    return new Set(bestFive([...hole, ...table.community]));
+  }, [table.phase, table.seats, table.community, mySeat, myHand, revealed]);
   const visibleBoard = board.filter((c) => c !== 255).length;
   const streetBets = table.seats.reduce((s, x) => s + x.streetBet, 0);
   const middle = table.pot - streetBets;
@@ -139,7 +150,13 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, cha
           {board.map((c, i) => (
             <div key={i} className={compact ? "w-11 h-[62px]" : "w-[62px] h-[87px]"}>
               {c !== 255 ? (
-                <PlayingCard card={c} size={compact ? "sm" : "md"} delay={(i < 3 && visibleBoard === 3 ? i : 0) * 0.12} />
+                <PlayingCard
+                  card={c}
+                  size={compact ? "sm" : "md"}
+                  delay={(i < 3 && visibleBoard === 3 ? i : 0) * 0.12}
+                  highlight={winning.has(c)}
+                  dim={winning.size > 0 && !winning.has(c)}
+                />
               ) : (
                 <div className="w-full h-full rounded-[7%/5%] border border-dashed border-mint/25" />
               )}
@@ -187,6 +204,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, cha
                 isMe={i === mySeat}
                 isBot={isBot(i)}
                 cards={cards}
+                winning={winning}
                 chainNow={chainNow}
                 compact={compact}
               />

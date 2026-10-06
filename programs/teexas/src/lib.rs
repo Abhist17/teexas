@@ -44,6 +44,8 @@ pub const TREASURY: Pubkey = pubkey!("4u8ckM2U1GBpizKKDVdnb6wfGtenUECDZCbcLMiBHp
 pub const RAKE_BPS: u16 = 250;
 /// Smallest non-zero buy-in, so the vault always clears rent exemption.
 pub const MIN_BUY_IN: u64 = 1_000_000;
+/// Hands returned to Solana per `release_hands` intent.
+pub const MAX_HANDS_PER_RELEASE: usize = 3;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug)]
 pub struct TableParams {
@@ -82,6 +84,11 @@ pub mod teexas {
             PokerError::BadParams
         );
         require!((5..=300).contains(&params.turn_time), PokerError::BadParams);
+        // Blinds must rise, or a table of sitting-out players could never end.
+        require!(
+            (1..=100).contains(&params.blind_increase_hands),
+            PokerError::BadParams
+        );
         require!(
             params.buy_in == 0 || params.buy_in >= MIN_BUY_IN,
             PokerError::BadParams
@@ -424,8 +431,10 @@ pub mod teexas {
         Ok(())
     }
 
-    /// Game over: wipe every secret, then commit and return table, deck and
-    /// hands to Solana so the prize pool can be settled.
+    /// Game over: wipe every secret, then commit and return the table and the
+    /// deck to Solana so the prize pool can be settled. Hands are wiped here
+    /// and returned afterwards by `release_hands` (one intent can only carry a
+    /// few accounts).
     ///
     /// Remaining accounts: the hand of every seated player.
     pub fn finish_game<'info>(ctx: Context<'info, FinishGame<'info>>) -> Result<()> {
@@ -439,16 +448,11 @@ pub mod teexas {
         deck.next = 0;
 
         let table_id = ctx.accounts.table.table_id;
-        let mut accounts = vec![
-            ctx.accounts.table.to_account_info(),
-            ctx.accounts.deck.to_account_info(),
-        ];
         for seat in ctx.accounts.table.seats.iter().filter(|s| !s.is_empty()) {
             let info = find_hand(ctx.remaining_accounts, table_id, &seat.player)?;
             let mut hand = read_hand(info)?;
             hand.cards = [NO_CARD; 2];
             write_hand(info, &hand)?;
-            accounts.push(info.clone());
         }
         ctx.accounts.table.exit(&crate::ID)?;
         ctx.accounts.deck.exit(&crate::ID)?;
@@ -458,7 +462,32 @@ pub mod teexas {
             ctx.accounts.magic_context.to_account_info(),
             ctx.accounts.magic_program.to_account_info(),
         )
-        .commit_and_undelegate(&accounts)
+        .commit_and_undelegate(&[ctx.accounts.table.to_account_info(), ctx.accounts.deck.to_account_info()])
+        .build_and_invoke()?;
+        Ok(())
+    }
+
+    /// Return wiped hands to Solana after a game (reclaims their rent).
+    /// Permissionless; only hands whose cards are already wiped qualify.
+    ///
+    /// Remaining accounts: up to `MAX_HANDS_PER_RELEASE` hands.
+    pub fn release_hands<'info>(ctx: Context<'info, ReleaseHands<'info>>) -> Result<()> {
+        let hands = ctx.remaining_accounts;
+        require!(
+            !hands.is_empty() && hands.len() <= MAX_HANDS_PER_RELEASE,
+            PokerError::BadParams
+        );
+        for info in hands {
+            let hand = read_hand(info)?;
+            require!(hand.cards == [NO_CARD; 2], PokerError::HandInProgress);
+            require_keys_eq!(info.key(), hand_address(hand.table_id, &hand.player), PokerError::WrongAccount);
+        }
+        MagicIntentBundleBuilder::new(
+            ctx.accounts.payer.to_account_info(),
+            ctx.accounts.magic_context.to_account_info(),
+            ctx.accounts.magic_program.to_account_info(),
+        )
+        .commit_and_undelegate(hands)
         .build_and_invoke()?;
         Ok(())
     }
@@ -878,6 +907,13 @@ pub struct FinishGame<'info> {
     pub table: Account<'info, Table>,
     #[account(mut, seeds = [DECK_SEED, &table.table_id.to_le_bytes()], bump = deck.bump)]
     pub deck: Account<'info, Deck>,
+}
+
+#[commit]
+#[derive(Accounts)]
+pub struct ReleaseHands<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
 }
 
 #[derive(Accounts)]

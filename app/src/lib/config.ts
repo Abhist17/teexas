@@ -14,13 +14,18 @@ export const SESSION_FUNDING = 30_000_000;
 /** Lamports given to each practice bot (rent for its hand + session). */
 export const BOT_FUNDING = 25_000_000;
 
-export function explorerTx(sig: string, layer: "base" | "er" = "base") {
-  if (NETWORK === "localnet") {
-    const url = layer === "base" ? NET.base : NET.tee;
-    return `https://explorer.solana.com/tx/${sig}?cluster=custom&customUrl=${encodeURIComponent(url)}`;
-  }
+/**
+ * Explorer link for a transaction. Rollup transactions live behind the TEE's
+ * token gate, so the link carries a read token (a spectator token can only
+ * see public state).
+ */
+export function explorerTx(sig: string, layer: "base" | "er" = "base", token?: string) {
   if (layer === "er") {
-    return `https://explorer.solana.com/tx/${sig}?cluster=custom&customUrl=${encodeURIComponent(NET.tee)}`;
+    const rpc = token ? `${NET.tee}?token=${token}` : NET.tee;
+    return `https://explorer.solana.com/tx/${sig}?cluster=custom&customUrl=${encodeURIComponent(rpc)}`;
+  }
+  if (NETWORK === "localnet") {
+    return `https://explorer.solana.com/tx/${sig}?cluster=custom&customUrl=${encodeURIComponent(NET.base)}`;
   }
   return `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 }

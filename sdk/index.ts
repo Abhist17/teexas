@@ -563,6 +563,23 @@ export class TeexasClient {
       .instruction();
   }
 
+  /** Return wiped hands to Solana after `finish_game`, three per instruction. */
+  async releaseHandsIxs(payer: PublicKey, tableId: BN, players: PublicKey[]) {
+    const ixs: TransactionInstruction[] = [];
+    for (let i = 0; i < players.length; i += 3) {
+      ixs.push(
+        await this.program.methods
+          .releaseHands()
+          .accountsPartial({ payer, magicProgram: MAGIC_PROGRAM_ID, magicContext: MAGIC_CONTEXT_ID })
+          .remainingAccounts(
+            players.slice(i, i + 3).map((p) => ({ pubkey: handPda(tableId, p), isSigner: false, isWritable: true })),
+          )
+          .instruction(),
+      );
+    }
+    return ixs;
+  }
+
   finishGameIx(payer: PublicKey, table: TableState) {
     const hands: AccountMeta[] = table.seats
       .filter((s) => s.status !== "empty")

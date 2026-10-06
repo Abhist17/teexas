@@ -15,6 +15,7 @@ import os from "os";
 import {
   NETWORKS,
   PROGRAM_ID,
+  handPda,
   TeexasClient,
   isBetting,
   keypairSigner,
@@ -75,8 +76,22 @@ async function main() {
             .then(() => log(`table ${onBase.tableId}: settled`))
             .catch((e) => log(`table ${onBase.tableId}: settle failed ${(e as Error).message.split("\n")[0]}`));
         }
+        // Return wiped hands still sitting on the rollup.
+        const players = onBase.seats.filter((s) => s.status !== "empty").map((s) => s.player);
+        const hands = await base.getMultipleAccountsInfo(players.map((p) => handPda(onBase.tableId, p)));
+        const delegated = players.filter((_, i) => hands[i] && !hands[i]!.owner.equals(PROGRAM_ID));
+        if (delegated.length && (onBase.status === "finished" || onBase.status === "settled")) {
+          for (const ix of await client.releaseHandsIxs(crank.publicKey, onBase.tableId, delegated)) {
+            await sendIxs(tee, [ix], [crank])
+              .then(() => log(`table ${onBase.tableId}: hands returned`))
+              .catch((e) => log(`table ${onBase.tableId}: release failed ${(e as Error).message.split("\n")[0].slice(0, 100)}`));
+          }
+        }
         continue;
       }
+      // Pre-upgrade tables with fixed blinds and nobody acting can loop forever.
+      const alive = t.seats.filter((s) => s.status !== "empty" && s.status !== "busted");
+      if (t.blindIncreaseHands === 0 && alive.every((s) => s.sittingOut)) continue;
       try {
         const did = await step(tee, t);
         if (did) log(`table ${t.tableId}: ${did}`);

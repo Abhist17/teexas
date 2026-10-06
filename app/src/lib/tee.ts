@@ -2,8 +2,11 @@ import { keypairSigner, teeConnection, type Signer } from "@teexas/sdk";
 import type { Connection, Keypair } from "@solana/web3.js";
 import { NETWORK } from "./config";
 
-type Entry = { conn: Promise<Connection>; expiresAt: number };
+type Entry = { conn: Promise<Connection>; expiresAt: number; token?: string };
 const cache = new Map<string, Entry>();
+
+/** The read token issued to `pubkey`, if one has been fetched this session. */
+export const cachedToken = (pubkey: string) => cache.get(pubkey)?.token;
 
 /** Authenticated TEE connection for `signer`, cached until the token expires. */
 export function teeFor(signer: Signer): Promise<Connection> {
@@ -12,8 +15,9 @@ export function teeFor(signer: Signer): Promise<Connection> {
   if (hit && hit.expiresAt - Date.now() > 60_000) return hit.conn;
   const entry: Entry = { conn: Promise.resolve(null as unknown as Connection), expiresAt: Infinity };
   entry.conn = teeConnection(NETWORK, signer)
-    .then(({ connection, expiresAt }) => {
+    .then(({ connection, expiresAt, token }) => {
       entry.expiresAt = expiresAt > 1e12 ? expiresAt : expiresAt * 1000;
+      entry.token = token;
       return connection;
     })
     .catch((e) => {

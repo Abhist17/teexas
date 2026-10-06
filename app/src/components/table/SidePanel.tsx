@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { NET, NETWORK, explorerAccount, explorerTx } from "@/lib/config";
 import { chips, short, sol } from "@/lib/format";
 import { viewerKey } from "@/lib/storage";
-import { teeForKeypair } from "@/lib/tee";
+import { cachedToken, teeForKeypair } from "@/lib/tee";
 import type { LedgerEntry } from "@/lib/useLedger";
 import type { Activity } from "@/lib/useTableController";
 import { speedLabel } from "../lobby/TableTicket";
@@ -105,7 +105,7 @@ function ActivityRow({ a }: { a: Activity }) {
       <span>{a.kind === "error" ? "!" : "⛓"}</span>
       <span className="flex-1 normal-case tracking-normal font-mono">{a.text}</span>
       {a.sig && (
-        <a className="underline hover:text-seal shrink-0" href={explorerTx(a.sig, a.layer)} target="_blank" rel="noreferrer">
+        <a className="underline hover:text-seal shrink-0" href={explorerTx(a.sig, a.layer, cachedToken(viewerKey().publicKey.toBase58()))} target="_blank" rel="noreferrer">
           {a.layer === "er" ? "rollup" : "solana"} tx
         </a>
       )}

@@ -4,7 +4,7 @@ import { type SeatState, type TableState } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { chips } from "@/lib/format";
-import { describeFull } from "@/lib/poker";
+import { currentHandName, describeFull } from "@/lib/poker";
 import { Rosette } from "../brand/Rosette";
 import { PlayingCard } from "../cards/PlayingCard";
 
@@ -15,6 +15,8 @@ export interface SeatProps {
   isMe: boolean;
   isBot: boolean;
   cards: number[] | null;
+  /** Cards that make up the winning hand at showdown. */
+  winning?: Set<number>;
   chainNow: () => number;
   compact?: boolean;
 }
@@ -52,7 +54,7 @@ function TurnRing({ deadline, total, chainNow }: { deadline: number; total: numb
   );
 }
 
-export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, compact }: SeatProps) {
+export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, compact, winning }: SeatProps) {
   const onTurn = table.turn === seat.index && table.phase !== "showdown" && table.phase !== "handOver";
   const folded = seat.status === "folded";
   const busted = seat.status === "busted";
@@ -89,6 +91,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
                 backSeed={`${table.address.toBase58()}-${handNo}-${seat.index}`}
                 dim={folded && !isMe}
                 delay={i * 0.08 + seat.index * 0.05}
+                highlight={!!shown && !!winning?.has(cards![i])}
               />
             </div>
           ))}
@@ -146,12 +149,25 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
           )}
         </AnimatePresence>
         <AnimatePresence>
+          {isMe && shown && !won && !folded && table.handNumber > 0 && (
+            <motion.div
+              key={currentHandName(cards!, table.community)}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="absolute left-full ml-3 top-1/2 -translate-y-1/2 whitespace-nowrap bg-felt-night text-brass-light border border-brass/50 px-2 py-1 t-label !text-[10px] z-20"
+            >
+              {currentHandName(cards!, table.community)}
+            </motion.div>
+          )}
           {won && (
             <motion.div
               initial={{ opacity: 0, y: 6, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute left-1/2 -translate-x-1/2 -bottom-9 whitespace-nowrap bg-brass-light text-ink border border-ink px-2 py-1 t-label !text-[10px] z-20"
+              className={`absolute whitespace-nowrap bg-brass-light text-ink border border-ink px-2 py-1 t-label !text-[10px] z-20 ${
+                isMe ? "left-full ml-3 top-1/2 -translate-y-1/2" : "left-1/2 -translate-x-1/2 -bottom-9"
+              }`}
             >
               +{chips(seat.lastWon)}
               {seat.lastScore ? ` · ${describeFull(seat.lastScore)}` : ""}
