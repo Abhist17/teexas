@@ -37,10 +37,17 @@ function TableInner() {
   const [bots, setBots] = useState<Bot[]>([]);
   useEffect(() => setBots(id ? loadBots(id) : []), [id]);
 
-  const view = useTable(id, { wallet: publicKey, session });
+  // Seated from another browser: optionally let the wallet stand in for the session key.
+  const { signMessage } = useWallet();
+  const [walletMode, setWalletMode] = useState(false);
+  const walletSigner = useMemo(
+    () => (walletMode && publicKey && signMessage ? { publicKey, signMessage } : null),
+    [walletMode, publicKey, signMessage],
+  );
+  const view = useTable(id, { wallet: publicKey, session, walletSigner });
   const [activity, setActivity] = useState<Activity[]>([]);
   const onActivity = useCallback((a: Activity) => setActivity((xs) => [...xs, a].slice(-80)), []);
-  const ctl = useTableController(id, view, { session, bots, onActivity });
+  const ctl = useTableController(id, view, { session, bots, onActivity, walletSigner });
   const t = view.table;
 
   const mySeat = useMemo(() => {
@@ -88,6 +95,12 @@ function TableInner() {
     if (t && mySeat !== null && t.phase === "handOver" && t.seats[mySeat].lastWon > 0 && !muted) sfx.win();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t?.phase === "handOver" && t?.handNumber]);
+
+  useEffect(() => {
+    if (!t) return;
+    const yours = mySeat !== null && t.turn === mySeat && isBetting(t.phase);
+    document.title = yours ? "● Your move · Teexas" : `Table ${serial(t.tableId.toString())} · Teexas`;
+  }, [t, mySeat]);
 
   const [panel, setPanel] = useState(false);
   const [help, setHelp] = useState(false);
@@ -165,7 +178,18 @@ function TableInner() {
               canSit={canSit}
             />
           </div>
-          {t.status === "playing" && mySeat !== null && view.layer === "er" && (
+          {t.status === "playing" && mySeat !== null && !session && !walletMode && (
+            <div className="sticky bottom-0 z-30 bg-felt-night border-t-2 border-brass-light px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[15px] text-paper/85 max-w-[60ch]">
+                You took this seat in another browser, which holds your table key. Continue there, or play here with your
+                wallet approving each move.
+              </p>
+              <button className="btn btn-paper !text-[14px] !py-2.5" onClick={() => setWalletMode(true)}>
+                Play here with my wallet
+              </button>
+            </div>
+          )}
+          {t.status === "playing" && mySeat !== null && view.layer === "er" && (session || walletMode) && (
             <div className="sticky bottom-0 z-20">
               <ActionBar
                 table={t}

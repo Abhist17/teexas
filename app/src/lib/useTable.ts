@@ -6,6 +6,8 @@ import type { Keypair, PublicKey } from "@solana/web3.js";
 import {
   PROGRAM_ID,
   TeexasClient,
+  keypairSigner,
+  type Signer,
   handPda,
   readonlyProgram,
   tablePda,
@@ -13,7 +15,7 @@ import {
 } from "@teexas/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NETWORK } from "./config";
-import { teeForKeypair } from "./tee";
+import { teeFor, teeForKeypair } from "./tee";
 import { viewerKey } from "./storage";
 
 export type Layer = "loading" | "missing" | "base" | "er";
@@ -40,7 +42,7 @@ export function useClient() {
  */
 export function useTable(
   tableId: string | null,
-  me: { wallet: PublicKey | null; session: Keypair | null },
+  me: { wallet: PublicKey | null; session: Keypair | null; walletSigner?: Signer | null },
 ): TableView & { refresh: () => void } {
   const { connection: base } = useConnection();
   const client = useClient();
@@ -118,12 +120,13 @@ export function useTable(
       const t = latest.current.table;
       if (!t || latest.current.layer !== "er") return;
       // Own hand.
-      if (me.wallet && me.session && t.handNumber > 0) {
+      const reader = me.session ? keypairSigner(me.session) : me.walletSigner ?? null;
+      if (me.wallet && reader && t.handNumber > 0) {
         const seat = t.seats.find((s) => s.status !== "empty" && s.player.equals(me.wallet!));
         const needs = seat && latest.current.myHand === null && t.phase !== "shuffling";
         if (needs) {
           try {
-            const conn = await teeForKeypair(me.session);
+            const conn = await teeFor(reader);
             const info = await conn.getAccountInfo(handPda(id, me.wallet), "confirmed");
             if (info) {
               const hand = client.decodeHand(info.data);
@@ -194,7 +197,7 @@ export function useTable(
       if (subConn && subId !== null) subConn.removeAccountChangeListener(subId).catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tableId, base, client, me.wallet?.toBase58(), me.session?.publicKey.toBase58(), nonce]);
+  }, [tableId, base, client, me.wallet?.toBase58(), me.session?.publicKey.toBase58(), !!me.walletSigner, nonce]);
 
   return { ...view, refresh: () => setNonce((n) => n + 1) };
 }

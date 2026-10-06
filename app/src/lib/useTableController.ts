@@ -17,7 +17,9 @@ import {
   isAlive,
   isBetting,
   sendIxs,
+  submitRaw,
   type PlayerAction,
+  type Signer,
   type TableState,
 } from "@teexas/sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,7 +27,7 @@ import { HAND_RENT, SESSION_FUNDING } from "./config";
 import { signAndSend } from "./send";
 import { equity } from "./poker";
 import { getOrCreateSessionKey, rememberTable, viewerKey } from "./storage";
-import { teeForKeypair } from "./tee";
+import { teeFor, teeForKeypair } from "./tee";
 import { useClient, type TableView } from "./useTable";
 
 export interface Bot {
@@ -61,7 +63,7 @@ export function useChainClock(table: TableState | null) {
 export function useTableController(
   tableId: string | null,
   view: TableView,
-  opts: { session: Keypair | null; bots: Bot[]; onActivity?: (a: Activity) => void },
+  opts: { session: Keypair | null; bots: Bot[]; onActivity?: (a: Activity) => void; walletSigner?: Signer | null },
 ) {
   const { connection: base } = useConnection();
   const wallet = useWallet();
@@ -127,11 +129,25 @@ export function useTableController(
     async (action: PlayerAction) => {
       const t = view.table;
       const signer = opts.session;
-      if (!t || !signer || !id) return;
+      if (!t || !id) return;
+      const viaWallet = !signer && opts.walletSigner && wallet.publicKey && wallet.signTransaction;
+      if (!signer && !viaWallet) return;
       setBusy("act");
       try {
-        const conn = await teeForKeypair(signer);
-        const sig = await sendIxs(conn, [await client.actIx(signer.publicKey, id, action)], [signer]);
+        let sig: string;
+        if (signer) {
+          const conn = await teeForKeypair(signer);
+          sig = await sendIxs(conn, [await client.actIx(signer.publicKey, id, action)], [signer]);
+        } else {
+          // No session key in this browser: the wallet signs each move.
+          const conn = await teeFor(opts.walletSigner!);
+          const tx = new Transaction().add(await client.actIx(wallet.publicKey!, id, action));
+          tx.feePayer = wallet.publicKey!;
+          const latest = await conn.getLatestBlockhash("confirmed");
+          tx.recentBlockhash = latest.blockhash;
+          const signed = await wallet.signTransaction!(tx);
+          sig = await submitRaw(conn, signed.serialize(), latest, { skipPreflight: true });
+        }
         emit("tx", `You: ${Object.keys(action)[0]}`, sig, "er");
       } catch (e) {
         emit("error", (e as Error).message.split("\n")[0]);
@@ -140,7 +156,7 @@ export function useTableController(
         setBusy(null);
       }
     },
-    [view.table, opts.session, id, client, emit],
+    [view.table, opts.session, opts.walletSigner, wallet, id, client, emit],
   );
 
   const sitIn = useCallback(async () => {
