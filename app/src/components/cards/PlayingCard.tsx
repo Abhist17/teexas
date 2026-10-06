@@ -54,6 +54,8 @@ export function PlayingCard({
   const faceUp = card !== null && card !== 255;
   return (
     <motion.div
+      role="img"
+      aria-label={faceUp ? cardName(card!) : "Face-down card"}
       className={`relative ${SIZES[size]} shrink-0 select-none ${className}`}
       style={{ perspective: 800 }}
       initial={{ y: -18, opacity: 0, rotate: -4 }}
@@ -144,5 +146,9 @@ export function CardBack({ seed }: { seed: string }) {
     </div>
   );
 }
+
+const RANK_WORDS = ["Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Jack", "Queen", "King", "Ace"];
+const SUIT_WORDS = ["clubs", "diamonds", "hearts", "spades"];
+export const cardName = (c: number) => `${RANK_WORDS[c % 13]} of ${SUIT_WORDS[Math.floor(c / 13)]}`;
 
 export const cardLabel = (c: number) => `${RANKS[c % 13]}${"♣♦♥♠"[Math.floor(c / 13)]}`;

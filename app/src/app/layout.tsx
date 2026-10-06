@@ -19,7 +19,8 @@ export const metadata: Metadata = {
   title: "Teexas Hold'em — the dealer can't see your cards",
   description:
     "Trustless No-Limit Hold'em on Solana. Cards are dealt inside a MagicBlock Private Ephemeral Rollup: nobody — not the players, not the house — can see what they shouldn't.",
-  icons: { icon: "/favicon.svg" },
+  icons: { icon: "/favicon.svg", apple: "/icon-192.png" },
+  appleWebApp: { capable: true, title: "Teexas", statusBarStyle: "black-translucent" },
   openGraph: {
     title: "Teexas Hold'em",
     description: "Poker where nobody can see your cards. Not even the house.",

@@ -22,3 +22,19 @@ FUND_FROM=~/.config/solana/id.json node scripts/record-demo.mjs http://localhost
 ```
 
 The script plays a scripted session through the real app and writes `.localnet/demo/*.webm`, one file per scene. Trim them and lay the voiceover on top in any editor.
+
+---
+
+# Pitch video for Colosseum: 3 minutes, on camera
+
+Colosseum asks for a founder pitch alongside the demo. Talk to the camera, and cut to the deck (`/pitch`) or the demo video where marked.
+
+| Time | Say | Show |
+|---|---|---|
+| 0:00 – 0:20 | "I'm building Teexas Hold'em: poker where nobody can see your cards, not the other players, and not us." | You on camera |
+| 0:20 – 0:50 | "Online poker has a trust problem that's never been fixed. The dealer is a server that sees every card. In 2007 and 2008, insiders at Absolute Poker and UltimateBet used superuser accounts to watch players' hole cards. Players still trust a database, a shuffle they can't audit, and a withdrawal desk." | Deck slide 2 |
+| 0:50 – 1:20 | "Blockchains didn't fix it. Public chains make every card readable; cryptographic mental poker takes seconds per action. Teexas uses MagicBlock's Private Ephemeral Rollup: a Solana rollup running inside Intel TDX hardware. Your cards are readable only by you, and the deck by no one." | Deck slides 3–5 |
+| 1:20 – 1:50 | "It feels like a real card room: one signature to sit, then 50-millisecond actions, no gas and no popups. Shuffles mix MagicBlock VRF with entropy from every player, and the Solana vault pays the winner automatically." | 20 s of the demo video: table, Proof tab, PAID stamp |
+| 1:50 – 2:20 | "We didn't just claim it's private. We attacked it, including deploying a malicious program to steal cards from inside the rollup, and the enclave refused. Everything is live on devnet, with 11 integration tests passing against the production TEE." | Deck slide 8 |
+| 2:20 – 2:45 | "The business is a 2.5% fee on every prize pool, already enforced on-chain, then tournaments, and then licensing the private-game engine to studios building Blackjack, Mahjong and trading-card games." | Deck slide 10 |
+| 2:45 – 3:00 | "Next is a mainnet beta with USDC buy-ins. Teexas: nobody sees your cards. Not even the house." | Deck slide 13 |

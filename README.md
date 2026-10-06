@@ -18,6 +18,14 @@ Solana Blitz v9 · Crypto World's Fair
 
 ---
 
+## For judges: try it in 60 seconds
+
+1. Open the live app and press **Connect → Guest pass** for a burner wallet in your browser, no extension needed. Phantom works too; set it to devnet.
+2. Open the wallet menu and press **Get test SOL** (devnet). If the faucet is busy, use [faucet.solana.com](https://faucet.solana.com).
+3. In the **Card Room**, pick some robots and press **Deal me in**. That's one signature; then play with the buttons or the keys `F` `C` `R` `A`.
+4. Open the **Proof** tab and press **Try to peek** on any opponent or the deck. The TEE refuses.
+5. On the landing page, **Go ahead. Try to peek.** sends the same requests to a live table and shows the Intel TDX attestation check.
+
 ## Why this exists
 
 Online poker has one unsolved trust problem: **the dealer is a server, and the server sees every card.** In 2007 an Absolute Poker insider used a "superuser" account to watch players' hole cards; in 2008 the same scheme surfaced at UltimateBet. Players still have to trust the site's database, its random number generator, and its withdrawal desk.
