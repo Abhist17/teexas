@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { LogoMark } from "../brand/Logo";
 import { Rosette } from "../brand/Rosette";
 
 export const SUIT_PATHS: Record<"s" | "h" | "d" | "c", string> = {
@@ -140,7 +141,7 @@ export function CardBack({ seed }: { seed: string }) {
       <div className="absolute inset-[10%] flex items-center justify-center text-brass-light">
         <Rosette seed={seed} variant="lace" lines={12} className="w-[135%] h-[135%] absolute" opacity={0.75} />
         <div className="relative w-[34%] aspect-square rounded-full bg-[#0d2e23] border border-brass-light/70 flex items-center justify-center">
-          <SuitIcon suit="s" className="w-1/2 h-1/2" color="var(--color-brass-light)" />
+          <LogoMark className="w-[58%] h-[58%]" color="var(--color-brass-light)" title="Teexas" />
         </div>
       </div>
     </div>

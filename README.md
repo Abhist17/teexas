@@ -4,6 +4,8 @@
 
 ### Nobody sees your cards. Not even the house.
 
+<img src="app/public/icon-192.png" width="72" alt="Teexas keyhole-spade logo" />
+
 Trustless No-Limit Hold'em on Solana. Cards are dealt inside a **MagicBlock Private Ephemeral Rollup** running on Intel TDX, shuffled by **MagicBlock VRF** mixed with player entropy, and paid out by a Solana vault.
 
 **Live on devnet** · program [`6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme`](https://explorer.solana.com/address/6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme?cluster=devnet)
@@ -20,11 +22,10 @@ Solana Blitz v9 · Crypto World's Fair
 
 ## For judges: try it in 60 seconds
 
-1. Open the live app and press **Connect → Guest pass** for a burner wallet in your browser, no extension needed. Phantom works too; set it to devnet.
-2. Open the wallet menu and press **Get test SOL** (devnet). If the faucet is busy, use [faucet.solana.com](https://faucet.solana.com).
-3. In the **Card Room**, pick some robots and press **Deal me in**. That's one signature; then play with the buttons or the keys `F` `C` `R` `A`.
-4. Open the **Proof** tab and press **Try to peek** on any opponent or the deck. The TEE refuses.
-5. On the landing page, **Go ahead. Try to peek.** sends the same requests to a live table and shows the Intel TDX attestation check.
+1. Open the live app and press **Connect → Guest pass** for a burner wallet in your browser, no extension needed. It is topped up with test SOL automatically within seconds. Phantom works too, on any network setting: the app sends to devnet itself.
+2. In the **Card Room**, pick some robots and press **Deal me in**. That's one signature; then play with the buttons or the keys `F` `C` `R` `A`.
+3. Open the **Proof** tab and press **Try to peek** on any opponent or the deck. The TEE refuses.
+4. On the landing page, **Go ahead. Try to peek.** sends the same requests to a live table and shows the Intel TDX attestation check.
 
 ## Why this exists
 
@@ -146,7 +147,7 @@ cargo test -p teexas       # engine unit tests + fuzz
 yarn dev                   # app on http://localhost:3000 against the local stack
 ```
 
-Against devnet:
+Against devnet (the app's `/api/faucet` route needs `FAUCET_SECRET_KEY`, a funded devnet keypair, in `app/.env.local` or the host's env):
 
 ```bash
 TEEXAS_NETWORK=devnet yarn test:devnet

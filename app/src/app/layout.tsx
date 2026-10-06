@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     description: "Poker where nobody can see your cards. Not even the house.",
     images: ["/og.png"],
   },
-  twitter: { card: "summary_large_image", images: ["/og.png"] },
+  twitter: { card: "summary_large_image", site: "@teexas_", creator: "@teexas_", images: ["/og.png"] },
 };
 
 export const viewport: Viewport = {

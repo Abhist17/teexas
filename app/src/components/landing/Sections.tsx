@@ -255,6 +255,9 @@ export function Footer() {
           <a className="block hover:text-seal" href="https://github.com/Abhist17/teexas" target="_blank" rel="noreferrer">
             Source on GitHub
           </a>
+          <a className="block hover:text-seal" href="https://x.com/teexas_" target="_blank" rel="noreferrer">
+            @teexas_ on X
+          </a>
         </div>
       </div>
     </footer>

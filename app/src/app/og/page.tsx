@@ -1,3 +1,4 @@
+import { LogoMark } from "@/components/brand/Logo";
 import { Rosette } from "@/components/brand/Rosette";
 import { Seal } from "@/components/brand/Seal";
 import { PlayingCard } from "@/components/cards/PlayingCard";
@@ -10,6 +11,7 @@ export default function OgCard() {
       <div className="absolute inset-[24px] border border-ink/60" />
       <div className="relative z-10 pl-[72px] pt-[70px] w-[700px]">
         <div className="flex items-center gap-4 t-label text-ink-faint">
+          <LogoMark className="w-9 h-9" />
           <span>Teexas Hold&apos;em</span>
           <span className="t-serial">Nº 0001939</span>
         </div>

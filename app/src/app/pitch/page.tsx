@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { GuillocheBand, Rosette } from "@/components/brand/Rosette";
 import { Seal } from "@/components/brand/Seal";
-import { PlayingCard, SuitIcon } from "@/components/cards/PlayingCard";
+import { LogoMark } from "@/components/brand/Logo";
+import { PlayingCard } from "@/components/cards/PlayingCard";
 
 const REPO = "https://github.com/Abhist17/teexas";
 const PROGRAM = "6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme";
@@ -25,7 +26,10 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     body: (
       <div className="h-full grid grid-cols-[1.1fr_0.9fr] items-center gap-10">
         <div>
-          <div className="t-label text-ink-faint">Solana Blitz v9 · Crypto World&apos;s Fair</div>
+          <div className="flex items-center gap-4">
+            <LogoMark className="w-14 h-14" />
+            <div className="t-label text-ink-faint">Solana Blitz v9 · Crypto World&apos;s Fair</div>
+          </div>
           <h1 className="t-inline text-[120px] mt-6">Teexas Hold&apos;em</h1>
           <p className="t-stencil text-seal text-[44px] leading-none mt-6">Nobody sees your cards.</p>
           <p className="t-stencil text-ink text-[44px] leading-none mt-2">Not even the house.</p>
@@ -340,7 +344,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     tone: "ink",
     body: (
       <div className="h-full flex flex-col items-center justify-center text-center">
-        <SuitIcon suit="s" className="w-14 h-14" color="var(--color-seal)" />
+        <LogoMark className="w-20 h-20" />
         <h2 className="t-inline text-[110px] mt-6 text-paper">Take a seat</h2>
         <p className="mt-6 text-[26px] text-paper/75">Nobody sees your cards. Not even the house.</p>
         <div className="mt-10 grid grid-cols-2 gap-6 text-left">
