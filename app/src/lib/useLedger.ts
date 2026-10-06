@@ -90,12 +90,19 @@ export function useLedger(table: TableState | null, nameOf: (seat: number) => st
         push("street", `Board runs out · ${board.map(cardLabel).join(" ")}`);
       }
       if (t.phase === "handOver") {
-        for (const s of t.seats) {
-          if (s.lastWon > 0) {
-            const how = s.lastScore ? ` with ${describeFull(s.lastScore)}` : "";
-            const who = nameOf(s.index);
-            push("result", `${who} ${who === "You" ? "win" : "wins"} ${s.lastWon}${how}`, s.index);
-          }
+        const winners = t.seats.filter((s) => s.lastWon > 0);
+        const best = Math.max(0, ...winners.map((s) => s.lastScore));
+        const tied = winners.filter((s) => s.lastScore === best && best > 0);
+        if (tied.length > 1) {
+          // Equal best hands share the pot.
+          const names = tied.map((s) => nameOf(s.index)).join(" and ");
+          push("result", `${names} split the pot with ${describeFull(best)}`, tied[0].index);
+        }
+        for (const s of winners) {
+          if (tied.length > 1 && tied.includes(s)) continue;
+          const how = s.lastScore ? ` with ${describeFull(s.lastScore)}` : "";
+          const who = nameOf(s.index);
+          push("result", `${who} ${who === "You" ? "win" : "wins"} ${s.lastWon}${how}`, s.index);
         }
         for (const s of t.seats) {
           if (s.status === "busted" && p.seats[s.index].status !== "busted") {

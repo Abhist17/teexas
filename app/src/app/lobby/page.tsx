@@ -7,7 +7,7 @@ import { CreateTable, PracticeTable } from "@/components/lobby/CreateTable";
 import { TableTicket } from "@/components/lobby/TableTicket";
 import { Footer } from "@/components/landing/Sections";
 import { Nav } from "@/components/ui/Nav";
-import { useTables } from "@/lib/useTables";
+import { isStale, useTables } from "@/lib/useTables";
 
 type Filter = "open" | "playing" | "closed";
 
@@ -21,7 +21,7 @@ function LobbyInner() {
     const all = tables ?? [];
     return {
       open: all.filter((t) => t.status === "lobby"),
-      playing: all.filter((t) => t.status === "playing" || t.status === "finished"),
+      playing: all.filter((t) => (t.status === "playing" && !isStale(t)) || t.status === "finished"),
       closed: all.filter((t) => t.status === "settled" || t.status === "cancelled"),
     };
   }, [tables]);

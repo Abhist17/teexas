@@ -13,6 +13,15 @@ import { useClient } from "./useTable";
 
 export const BOT_NAMES = ["Elektro", "Sparko", "Trylon", "Perisphere", "Futurama"];
 
+/** Seconds since anything happened at a table (from its own deadlines). */
+export function idleSeconds(t: TableState, now = Date.now() / 1000) {
+  const last = Math.max(t.nextHandAt, t.actionDeadline - t.turnTime);
+  return now - last;
+}
+
+/** A game nobody has touched for 20 minutes is abandoned, not live. */
+export const isStale = (t: TableState) => t.status === "playing" && idleSeconds(t) > 20 * 60;
+
 /** Every table on both layers, refreshed every few seconds. */
 export function useTables() {
   const { connection: base } = useConnection();
