@@ -13,7 +13,7 @@ export default function OgCard() {
         <div className="flex items-center gap-4 t-label text-ink-faint">
           <LogoMark className="w-9 h-9" />
           <span>Teexas Hold&apos;em</span>
-          <span className="t-serial">Nº 0001939</span>
+          <span className="t-serial">Nº 0000001</span>
         </div>
         <h1 className="t-inline text-[112px] mt-5">
           Nobody sees

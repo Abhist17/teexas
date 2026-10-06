@@ -28,7 +28,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
         <div>
           <div className="flex items-center gap-4">
             <LogoMark className="w-14 h-14" />
-            <div className="t-label text-ink-faint">Solana Blitz v9 · Crypto World&apos;s Fair</div>
+            <div className="t-label text-ink-faint">Trustless poker on Solana</div>
           </div>
           <h1 className="t-inline text-[120px] mt-6">Teexas Hold&apos;em</h1>
           <p className="t-stencil text-seal text-[44px] leading-none mt-6">Nobody sees your cards.</p>
@@ -242,7 +242,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/media/landing-proof.jpg" alt="Live peek demo on the landing page returning access denied" className="w-full h-full object-cover object-left-top border border-paper/30" />
         </div>
-        <p className="mt-5 t-label text-paper/60">Live on devnet · practice against Elektro, Sparko, Trylon, Perisphere &amp; Futurama, robots of the 1939 World&apos;s Fair</p>
+        <p className="mt-5 t-label text-paper/60">Live on devnet · practice against the house robots or play friends with an invite link</p>
       </div>
     ),
   },

@@ -15,6 +15,16 @@ export const BASE_RPC = process.env.NEXT_PUBLIC_BASE_RPC ?? NET.base;
  */
 export const PAID_TABLES = NETWORK !== "mainnet" || process.env.NEXT_PUBLIC_REAL_MONEY === "1";
 
+/**
+ * Free test SOL runs for the first three days after launch; after that,
+ * players bring their own devnet SOL. Set NEXT_PUBLIC_FAUCET_CLOSES_AT
+ * (ISO time) to launch time + 3 days when deploying.
+ */
+export const FAUCET_CLOSES_AT = Date.parse(process.env.NEXT_PUBLIC_FAUCET_CLOSES_AT ?? "2026-10-09T23:59:59Z");
+export const faucetOpen = (now = Date.now()) => NETWORK !== "mainnet" && now < FAUCET_CLOSES_AT;
+export const FAUCET_DRIP_SOL = 0.1;
+export const PUBLIC_FAUCET_URL = "https://faucet.solana.com";
+
 /** Lamports each player sends to their session key at join (fees + delegation deposits). */
 export const SESSION_FUNDING = 30_000_000;
 /** Lamports given to each practice bot (rent for its hand + session). */

@@ -19,9 +19,6 @@ export function Nav({ tone = "paper" }: { tone?: "paper" | "night" }) {
     <header className={`relative z-30 ${night ? "text-paper" : "text-ink"}`}>
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 h-[76px] flex items-center gap-6">
         <Wordmark tone={night ? "paper" : "ink"} />
-        <span className={`hidden md:inline-block t-label ${night ? "text-paper/55" : "text-ink-faint"} border-l ${night ? "border-paper/25" : "border-ink/25"} pl-5`}>
-          Pavilion Nº 9 · Crypto World&apos;s Fair
-        </span>
         <nav className="ml-auto hidden md:flex items-center gap-7">
           {LINKS.map((l) => (
             <Link

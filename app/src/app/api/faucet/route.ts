@@ -8,7 +8,7 @@
  */
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { utils } from "@coral-xyz/anchor";
-import { BASE_RPC, NETWORK } from "@/lib/config";
+import { BASE_RPC, NETWORK, faucetOpen } from "@/lib/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,6 +39,9 @@ const reply = (status: number, body: Record<string, unknown>) => Response.json(b
 
 export async function POST(request: Request) {
   if (NETWORK === "mainnet") return reply(403, { error: "The faucet only runs on test networks." });
+  if (!faucetOpen()) {
+    return reply(410, { error: "The free test SOL window has closed. Get devnet SOL at faucet.solana.com.", closed: true });
+  }
   let address: PublicKey;
   try {
     const body = (await request.json()) as { address?: string };

@@ -9,7 +9,7 @@ import {
   type TransactionInstruction,
 } from "@solana/web3.js";
 import { submitRaw } from "@teexas/sdk";
-import { NETWORK } from "./config";
+import { NETWORK, faucetOpen } from "./config";
 
 /** An error the UI can show as-is, optionally with a remedy. */
 export class FriendlyError extends Error {
@@ -92,6 +92,9 @@ export async function signAndSend(
 export async function airdrop(connection: Connection, wallet: WalletContextState, sol = 1) {
   if (!wallet.publicKey) return;
   if (NETWORK === "mainnet") throw new FriendlyError("Test SOL only exists on devnet.", "failed");
+  if (!faucetOpen()) {
+    throw new FriendlyError("The free test SOL window has closed. Get devnet SOL at faucet.solana.com.", "failed");
+  }
   const res = await fetch("/api/faucet", {
     method: "POST",
     headers: { "content-type": "application/json" },

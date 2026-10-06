@@ -3,7 +3,7 @@
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { useEffect, useState } from "react";
-import { NETWORK } from "./config";
+import { NETWORK, faucetOpen } from "./config";
 import { airdrop } from "./send";
 
 /** Tops up an empty test-network wallet once per browser session, so first-time players can just play. */
@@ -14,7 +14,7 @@ export function useAutoFaucet() {
   const key = wallet.publicKey?.toBase58();
 
   useEffect(() => {
-    if (!key || NETWORK === "mainnet") return;
+    if (!key || !faucetOpen()) return;
     const flag = `teexas:${NETWORK}:auto-faucet:${key}`;
     try {
       if (window.sessionStorage.getItem(flag)) return;

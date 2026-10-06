@@ -6,6 +6,7 @@ import { GuillocheBand } from "@/components/brand/Rosette";
 import { CreateTable, PracticeTable } from "@/components/lobby/CreateTable";
 import { TableTicket } from "@/components/lobby/TableTicket";
 import { Footer } from "@/components/landing/Sections";
+import { FaucetBanner } from "@/components/ui/FaucetBanner";
 import { Nav } from "@/components/ui/Nav";
 import { isStale, useTables } from "@/lib/useTables";
 
@@ -42,6 +43,7 @@ function LobbyInner() {
           </p>
         </section>
         <GuillocheBand className="w-full h-7 text-note/50" waves={40} lines={6} />
+        <FaucetBanner />
 
         <div className="mt-10 grid grid-cols-12 gap-8 items-start">
           <section className="col-span-12 lg:col-span-8 order-2 lg:order-1">

@@ -150,7 +150,13 @@ cargo test -p teexas       # engine unit tests + fuzz
 yarn dev                   # app on http://localhost:3000 against the local stack
 ```
 
-Against devnet (the app's `/api/faucet` route needs `FAUCET_SECRET_KEY`, a funded devnet keypair, in `app/.env.local` or the host's env):
+Against devnet. Two settings matter when deploying the app (for example on Vercel, with Root Directory `app`):
+
+| Env var | What it does |
+|---|---|
+| `FAUCET_SECRET_KEY` | A funded devnet keypair (JSON byte array) that pays the on-site free test SOL. Keep it out of git. |
+| `NEXT_PUBLIC_FAUCET_CLOSES_AT` | When the free test SOL window ends (ISO time). Set it to launch time + 3 days; afterwards players bring their own devnet SOL from faucet.solana.com. |
+
 
 ```bash
 TEEXAS_NETWORK=devnet yarn test:devnet

@@ -4,7 +4,7 @@ import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { NETWORK } from "@/lib/config";
+import { NETWORK, PUBLIC_FAUCET_URL, faucetOpen } from "@/lib/config";
 import { GuestWalletName } from "@/lib/guest-wallet";
 import { alias, short, sol } from "@/lib/format";
 import { airdrop as requestTestSol } from "@/lib/send";
@@ -193,11 +193,16 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
             >
               {publicKey.toBase58()}
             </button>
-            {NETWORK !== "mainnet" && (
-              <button onClick={topUp} className="btn btn-paper w-full mt-4 !text-sm !py-2.5">
-                Get test SOL
-              </button>
-            )}
+            {NETWORK !== "mainnet" &&
+              (faucetOpen() ? (
+                <button onClick={topUp} className="btn btn-paper w-full mt-4 !text-sm !py-2.5">
+                  Claim free test SOL
+                </button>
+              ) : (
+                <a href={PUBLIC_FAUCET_URL} target="_blank" rel="noreferrer" className="btn btn-paper w-full mt-4 !text-sm !py-2.5">
+                  Get devnet SOL ↗
+                </a>
+              ))}
             {note && <p className="mt-2 text-[13px] text-ink-soft">{note}</p>}
             <button
               onClick={() => {

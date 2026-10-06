@@ -15,9 +15,9 @@ export function Hero() {
   return (
     <section className="relative mx-auto max-w-[1360px] px-4 sm:px-8 pt-6 sm:pt-10 pb-16 sm:pb-24">
       <div className="flex items-center gap-4 t-label text-ink-faint">
-        <span>Exhibit Nº 9 — The card room of tomorrow</span>
+        <span>Trustless Texas Hold&apos;em on Solana</span>
         <span className="hidden sm:block flex-1 rule-dots" />
-        <span className="t-serial !text-[11px]">Nº 0001939</span>
+        <span className="t-serial !text-[11px]">Nº 0000001</span>
       </div>
 
       <div className="mt-8 grid grid-cols-12 gap-x-8 gap-y-14 items-center">

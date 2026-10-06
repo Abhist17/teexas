@@ -194,11 +194,10 @@ export function Admission() {
           <div className="p-8 sm:p-12 relative overflow-hidden">
             <Rosette seed="admit" variant="lace" className="absolute -left-40 -bottom-40 w-[520px] h-[520px] text-brass-light/15" />
             <div className="relative">
-              <div className="t-label text-brass-light">Admit one · Teexas pavilion</div>
+              <div className="t-label text-brass-light">Admit one · The Teexas card room</div>
               <h2 className="t-inline text-[clamp(52px,8vw,112px)] mt-4">Sit &amp; Go</h2>
               <p className="mt-4 text-[19px] max-w-[40ch] text-paper/80">
-                Two to six players, escalating blinds, winner takes the vault. Bring friends, or warm up against the
-                Westinghouse-grade robots of the 1939 fair.
+                Two to six players, escalating blinds, winner takes the vault. Bring friends, or warm up against the house robots.
               </p>
               <div className="mt-8 flex flex-wrap gap-4">
                 <Link href="/lobby" className="btn btn-seal">
@@ -211,7 +210,7 @@ export function Admission() {
             </div>
           </div>
           <div className="relative border-t-2 sm:border-t-0 sm:border-l-2 border-dashed border-paper/40 p-8 flex flex-col items-center justify-center gap-4">
-            <Seal word="ADMIT" rim="TEEXAS · PAVILION Nº 9 · " className="w-36 h-36" color="var(--color-brass-light)" />
+            <Seal word="ADMIT" rim="TEEXAS · NOBODY SEES YOUR CARDS · " className="w-36 h-36" color="var(--color-brass-light)" />
             <span className="t-serial !text-brass-light">Nº 0000001</span>
           </div>
         </div>
@@ -242,7 +241,7 @@ export function Footer() {
           </a>
         </div>
         <div className="t-label space-y-2 sm:text-right">
-          <div className="text-paper/50">Solana Blitz v9 · Crypto World&apos;s Fair</div>
+          <div className="text-paper/50">Teexas</div>
           <Link className="block hover:text-seal" href="/lobby">
             Card room
           </Link>

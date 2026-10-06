@@ -173,8 +173,8 @@ export function PracticeTable({ highlight = false }: { highlight?: boolean }) {
         <div className="t-label text-brass-light">Practice room · free</div>
         <h2 className="t-display text-[40px] mt-1">Play the robots</h2>
         <p className="mt-3 text-[16px] text-paper/75 leading-snug">
-          Warm up against the stars of the 1939 World&apos;s Fair. They run in your browser and read only their own
-          cards — the TEE holds them to the same rules as you.
+          Warm up against five house robots. They run in your browser and read only their own cards — the TEE holds
+          them to the same rules as you.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           {BOT_NAMES.map((name, i) => (
