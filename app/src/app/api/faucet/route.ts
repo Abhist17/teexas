@@ -1,0 +1,81 @@
+/**
+ * Test-SOL faucet so first-time players can sit down instantly.
+ *
+ * Devnet/localnet only. Sends DRIP to wallets holding less than LOW, at most
+ * once per wallet per 12 hours and a few times per IP per hour. The paying key
+ * comes from FAUCET_SECRET_KEY (JSON byte array or base58) and never reaches
+ * the browser.
+ */
+import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
+import { utils } from "@coral-xyz/anchor";
+import { BASE_RPC, NETWORK } from "@/lib/config";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const DRIP = 0.2 * LAMPORTS_PER_SOL;
+const LOW = 0.05 * LAMPORTS_PER_SOL;
+const WALLET_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+const IP_WINDOW_MS = 60 * 60 * 1000;
+const IP_MAX = 6;
+
+// Best-effort limits; a serverless instance keeps these while it is warm.
+const byWallet = new Map<string, number>();
+const byIp = new Map<string, number[]>();
+
+function faucetKey(): Keypair | null {
+  const raw = process.env.FAUCET_SECRET_KEY?.trim();
+  if (!raw) return null;
+  try {
+    const bytes = raw.startsWith("[") ? Uint8Array.from(JSON.parse(raw)) : utils.bytes.bs58.decode(raw);
+    return Keypair.fromSecretKey(bytes);
+  } catch {
+    return null;
+  }
+}
+
+const reply = (status: number, body: Record<string, unknown>) => Response.json(body, { status });
+
+export async function POST(request: Request) {
+  if (NETWORK === "mainnet") return reply(403, { error: "The faucet only runs on test networks." });
+  let address: PublicKey;
+  try {
+    const body = (await request.json()) as { address?: string };
+    address = new PublicKey(body.address ?? "");
+  } catch {
+    return reply(400, { error: "Send { address } with a Solana address." });
+  }
+
+  const ip = (request.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const now = Date.now();
+  const recent = (byIp.get(ip) ?? []).filter((t) => now - t < IP_WINDOW_MS);
+  if (recent.length >= IP_MAX) return reply(429, { error: "Too many requests from this network. Try again in an hour." });
+  const last = byWallet.get(address.toBase58());
+  if (last && now - last < WALLET_COOLDOWN_MS) return reply(429, { error: "This wallet was topped up recently." });
+
+  const connection = new Connection(BASE_RPC, "confirmed");
+  const balance = await connection.getBalance(address);
+  if (balance >= LOW) return reply(200, { skipped: true, balance });
+
+  const payer = faucetKey();
+  try {
+    let signature: string;
+    if (payer && (await connection.getBalance(payer.publicKey)) > DRIP + 10_000) {
+      signature = await sendAndConfirmTransaction(
+        connection,
+        new Transaction().add(SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: address, lamports: DRIP })),
+        [payer],
+        { commitment: "confirmed" },
+      );
+    } else {
+      // No funded faucet key: fall back to the cluster's own airdrop.
+      signature = await connection.requestAirdrop(address, Math.min(DRIP, LAMPORTS_PER_SOL));
+      await connection.confirmTransaction(signature, "confirmed");
+    }
+    byWallet.set(address.toBase58(), now);
+    byIp.set(ip, [...recent, now]);
+    return reply(200, { signature, lamports: DRIP });
+  } catch (e) {
+    return reply(503, { error: "The faucet is busy right now. Use faucet.solana.com instead.", detail: (e as Error).message.slice(0, 200) });
+  }
+}

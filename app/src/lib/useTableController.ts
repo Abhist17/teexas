@@ -21,7 +21,8 @@ import {
   type TableState,
 } from "@teexas/sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SESSION_FUNDING } from "./config";
+import { HAND_RENT, SESSION_FUNDING } from "./config";
+import { signAndSend } from "./send";
 import { equity } from "./poker";
 import { getOrCreateSessionKey, rememberTable, viewerKey } from "./storage";
 import { teeForKeypair } from "./tee";
@@ -78,15 +79,8 @@ export function useTableController(
 
   /** Send a base-layer transaction through the connected wallet (one popup). */
   const sendWithWallet = useCallback(
-    async (ixs: TransactionInstruction[], label: string) => {
-      if (!wallet.publicKey || !wallet.sendTransaction) throw new Error("Connect a wallet first");
-      const tx = new Transaction().add(...ixs);
-      tx.feePayer = wallet.publicKey;
-      const { blockhash, lastValidBlockHeight } = await base.getLatestBlockhash("confirmed");
-      tx.recentBlockhash = blockhash;
-      const sig = await wallet.sendTransaction(tx, base);
-      const res = await base.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-      if (res.value.err) throw new Error(`${label} failed: ${JSON.stringify(res.value.err)}`);
+    async (ixs: TransactionInstruction[], label: string, needLamports = 0) => {
+      const sig = await signAndSend(wallet, base, ixs, { needLamports });
       emit("tx", label, sig, "base");
       return sig;
     },
@@ -110,13 +104,14 @@ export function useTableController(
           }),
         ],
         "Took a seat · buy-in sent to the vault",
+        (view.table?.buyIn ?? 0) + SESSION_FUNDING + HAND_RENT,
       );
       rememberTable(tableId!);
       return session;
     } finally {
       setBusy(null);
     }
-  }, [id, tableId, wallet.publicKey, client, sendWithWallet]);
+  }, [id, tableId, wallet.publicKey, client, sendWithWallet, view.table?.buyIn]);
 
   const leave = useCallback(async () => {
     if (!id || !wallet.publicKey) return;

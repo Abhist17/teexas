@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Fully static: the app talks to Solana and the TEE rollup straight from the browser.
-  output: "export",
+  // Pages are static; the only server code is the test-SOL faucet (app/api/faucet).
   images: { unoptimized: true },
   reactStrictMode: true,
   devIndicators: false,

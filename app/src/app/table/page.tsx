@@ -12,6 +12,7 @@ import { ActionBar } from "@/components/table/ActionBar";
 import { SidePanel } from "@/components/table/SidePanel";
 import { TableScene } from "@/components/table/TableScene";
 import { Nav } from "@/components/ui/Nav";
+import { ErrorNote } from "@/components/ui/ErrorNote";
 import { useWalletModal } from "@/components/ui/WalletModal";
 import { chips, ordinal, serial, short, sol } from "@/lib/format";
 import { isMuted, setMuted, sfx } from "@/lib/sounds";
@@ -77,7 +78,7 @@ function TableInner() {
   }, [t?.phase === "handOver" && t?.handNumber]);
 
   const [panel, setPanel] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const join = async () => {
     if (!publicKey) return openWallet();
@@ -87,7 +88,7 @@ function TableInner() {
       setSessionNonce((n) => n + 1);
       view.refresh();
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
     }
   };
 
@@ -165,8 +166,8 @@ function TableInner() {
                 isCreator={!!publicKey && t.creator.equals(publicKey)}
                 busy={ctl.busy}
                 onJoin={join}
-                onLeave={() => ctl.leave().catch((e) => setError((e as Error).message))}
-                onStart={() => ctl.startNow().catch((e) => setError((e as Error).message))}
+                onLeave={() => ctl.leave().catch((e) => setError(e))}
+                onStart={() => ctl.startNow().catch((e) => setError(e))}
                 error={error}
                 connected={!!publicKey}
               />
@@ -219,7 +220,7 @@ function Boarding({
   onJoin: () => void;
   onLeave: () => void;
   onStart: () => void;
-  error: string | null;
+  error: unknown;
   connected: boolean;
 }) {
   const [copied, setCopied] = useState(false);
@@ -268,7 +269,7 @@ function Boarding({
           {copied ? "Invite link copied" : "Copy invite link"}
         </button>
       </div>
-      {error && <p className="mt-3 text-[13px] text-seal break-words">{error}</p>}
+      <ErrorNote error={error} onRetry={onJoin} />
     </motion.div>
   );
 }

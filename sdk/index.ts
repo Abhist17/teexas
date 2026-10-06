@@ -44,7 +44,7 @@ export const EPHEMERAL_VAULT_ID = new PublicKey("MagicVau1t999999999999999999999
 export const VRF_PROGRAM_ID = new PublicKey("Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz");
 export const TREASURY = new PublicKey("4u8ckM2U1GBpizKKDVdnb6wfGtenUECDZCbcLMiBHpFc");
 
-export type Network = "localnet" | "devnet";
+export type Network = "localnet" | "devnet" | "mainnet";
 
 export const NETWORKS: Record<
   Network,
@@ -61,6 +61,14 @@ export const NETWORKS: Record<
     base: "https://rpc.magicblock.app/devnet",
     tee: "https://devnet-tee.magicblock.app",
     teeWs: "wss://devnet-tee.magicblock.app",
+    validator: new PublicKey("MTEWGuqxUpYZGFJQcp8tLN7x5v9BSeoFHYWQQ3n3xzo"),
+    vrfQueue: new PublicKey("5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc"),
+  },
+  // Same TEE validator identity and VRF queue addresses as devnet (per MagicBlock docs).
+  mainnet: {
+    base: "https://rpc.magicblock.app/mainnet",
+    tee: "https://mainnet-tee.magicblock.app",
+    teeWs: "wss://mainnet-tee.magicblock.app",
     validator: new PublicKey("MTEWGuqxUpYZGFJQcp8tLN7x5v9BSeoFHYWQQ3n3xzo"),
     vrfQueue: new PublicKey("5hBR571xnXppuCPveTrctfTU7tJLSN94nq7kv7FRK5Tc"),
   },
@@ -598,6 +606,33 @@ export class TeexasClient {
   }
 }
 
+/**
+ * Submit a signed transaction and keep re-broadcasting it until it confirms or
+ * its blockhash expires. Public RPCs drop transactions under load; resending the
+ * same signed bytes is safe (it can only land once).
+ */
+export async function submitRaw(
+  connection: Connection,
+  raw: Buffer | Uint8Array,
+  blockhash: { blockhash: string; lastValidBlockHeight: number },
+  opts: { skipPreflight?: boolean } = {},
+): Promise<string> {
+  const sig = await connection.sendRawTransaction(raw, { skipPreflight: opts.skipPreflight ?? false, maxRetries: 0 });
+  for (;;) {
+    const { value } = await connection.getSignatureStatuses([sig]);
+    const status = value[0];
+    if (status?.err) {
+      const logs = (await connection.getTransaction(sig, { maxSupportedTransactionVersion: 0 }).catch(() => null))?.meta?.logMessages;
+      throw new Error(`tx ${sig} failed: ${JSON.stringify(status.err)}\n${logs?.join("\n") ?? ""}`);
+    }
+    if (status && (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized")) return sig;
+    const height = await connection.getBlockHeight("confirmed").catch(() => 0);
+    if (height > blockhash.lastValidBlockHeight) throw new Error(`tx ${sig} expired before it was confirmed; please try again`);
+    await new Promise((r) => setTimeout(r, 1500));
+    await connection.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
+  }
+}
+
 /** Sign with `signers` and send, without preflight (ER simulation quirks). */
 export async function sendIxs(
   connection: Connection,
@@ -607,18 +642,8 @@ export async function sendIxs(
 ): Promise<string> {
   const tx = new Transaction().add(...ixs);
   tx.feePayer = feePayer;
-  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
-  tx.recentBlockhash = blockhash;
+  const latest = await connection.getLatestBlockhash("confirmed");
+  tx.recentBlockhash = latest.blockhash;
   tx.sign(...signers);
-  const sig = await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true });
-  const res = await connection.confirmTransaction(
-    { signature: sig, blockhash, lastValidBlockHeight },
-    "confirmed",
-  );
-  if (res.value.err) {
-    const logs = (await connection.getTransaction(sig, { maxSupportedTransactionVersion: 0 }))?.meta
-      ?.logMessages;
-    throw new Error(`tx ${sig} failed: ${JSON.stringify(res.value.err)}\n${logs?.join("\n") ?? ""}`);
-  }
-  return sig;
+  return submitRaw(connection, tx.serialize(), latest, { skipPreflight: true });
 }

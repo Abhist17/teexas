@@ -12,7 +12,11 @@ export const BASE_RPC = process.env.NEXT_PUBLIC_BASE_RPC ?? NET.base;
 /** Lamports each player sends to their session key at join (fees + delegation deposits). */
 export const SESSION_FUNDING = 30_000_000;
 /** Lamports given to each practice bot (rent for its hand + session). */
-export const BOT_FUNDING = 25_000_000;
+export const BOT_FUNDING = 6_000_000;
+/** Rough rent for a new table + deck (with permission deposits), for balance checks. */
+export const TABLE_RENT = 10_000_000;
+/** Rough rent for a player's hand account (with permission deposit). */
+export const HAND_RENT = 2_000_000;
 
 /**
  * Explorer link for a transaction. Rollup transactions live behind the TEE's

@@ -2,12 +2,13 @@
 
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NETWORK } from "@/lib/config";
 import { GuestWalletName } from "@/lib/guest-wallet";
 import { short, sol } from "@/lib/format";
+import { airdrop as requestTestSol } from "@/lib/send";
+import { useAutoFaucet } from "@/lib/useAutoFaucet";
 import { Rosette } from "../brand/Rosette";
 
 const Ctx = createContext<{ open: () => void }>({ open: () => {} });
@@ -134,18 +135,24 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
     };
   }, [publicKey, connection]);
 
-  const airdrop = async () => {
+  const walletCtx = useWallet();
+  const auto = useAutoFaucet();
+  const topUp = async () => {
     if (!publicKey) return;
-    setNote("Requesting devnet SOL…");
+    setNote("Requesting test SOL…");
     try {
-      const sig = await connection.requestAirdrop(publicKey, 1 * LAMPORTS_PER_SOL);
-      await connection.confirmTransaction(sig, "confirmed");
-      setNote("Airdrop received");
-      setBalance(await connection.getBalance(publicKey));
-    } catch {
-      setNote("Faucet is rate-limited — use faucet.solana.com");
+      const before = await connection.getBalance(publicKey);
+      await requestTestSol(connection, walletCtx, 1);
+      const after = await connection.getBalance(publicKey);
+      setBalance(after);
+      setNote(after > before ? "Test SOL received" : "You already have enough test SOL");
+    } catch (e) {
+      setNote((e as Error).message);
     }
   };
+  useEffect(() => {
+    if (auto === "funded" && publicKey) connection.getBalance(publicKey).then(setBalance).catch(() => {});
+  }, [auto, publicKey, connection]);
 
   const night = tone === "night";
   if (!publicKey) {
@@ -164,7 +171,9 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
         <Rosette seed={publicKey.toBase58()} variant="medallion" lines={6} className={`w-7 h-7 ${night ? "text-brass-light" : "text-note"}`} />
         <span className="text-left leading-tight">
           <span className="block t-num text-[13px] font-semibold">{short(publicKey)}</span>
-          <span className="block t-label !text-[10px] opacity-70">{balance === null ? "…" : sol(balance)}</span>
+          <span className="block t-label !text-[10px] opacity-70">
+            {auto === "funding" ? "Adding test SOL…" : balance === null ? "…" : sol(balance)}
+          </span>
         </span>
       </button>
       <AnimatePresence>
@@ -182,9 +191,11 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
             >
               {publicKey.toBase58()}
             </button>
-            <button onClick={airdrop} className="btn btn-paper w-full mt-4 !text-sm !py-2.5">
-              Get test SOL
-            </button>
+            {NETWORK !== "mainnet" && (
+              <button onClick={topUp} className="btn btn-paper w-full mt-4 !text-sm !py-2.5">
+                Get test SOL
+              </button>
+            )}
             {note && <p className="mt-2 text-[13px] text-ink-soft">{note}</p>}
             <button
               onClick={() => {

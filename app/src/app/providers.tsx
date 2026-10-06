@@ -16,7 +16,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const wallets = useMemo(() => [new GuestWalletAdapter()], []);
   return (
     <ConnectionProvider endpoint={BASE_RPC} config={{ commitment: "confirmed" }}>
-      <WalletProvider wallets={wallets} autoConnect>
+      {/* Errors are surfaced in the UI; keep the wallet library from throwing them at the console. */}
+      <WalletProvider wallets={wallets} autoConnect onError={(e) => console.warn("wallet:", e.message)}>
         <WalletModalProvider>{children}</WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>

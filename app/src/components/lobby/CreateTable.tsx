@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BOT_NAMES, useCreateTable } from "@/lib/useTables";
 import { Rosette } from "../brand/Rosette";
+import { ErrorNote } from "../ui/ErrorNote";
 import { useWalletModal } from "../ui/WalletModal";
 
 function Segmented<T extends string | number>({
@@ -54,7 +55,7 @@ export function CreateTable() {
   const [speed, setSpeed] = useState(6);
   const [clock, setClock] = useState(30);
   const [state, setState] = useState<"idle" | "busy">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const submit = async () => {
     if (!publicKey) return open();
@@ -69,7 +70,7 @@ export function CreateTable() {
       });
       router.push(`/table?id=${id}`);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
       setState("idle");
     }
   };
@@ -132,13 +133,7 @@ export function CreateTable() {
         <button onClick={submit} disabled={state === "busy"} className="btn btn-ink w-full mt-6">
           {state === "busy" ? "Signing…" : publicKey ? "Open table & take seat 1" : "Connect to open a table"}
         </button>
-        <AnimatePresence>
-          {error && (
-            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-3 text-[14px] text-seal">
-              {error}
-            </motion.p>
-          )}
-        </AnimatePresence>
+        <ErrorNote error={error} onRetry={submit} />
       </div>
     </div>
   );
@@ -151,7 +146,7 @@ export function PracticeTable({ highlight = false }: { highlight?: boolean }) {
   const router = useRouter();
   const [bots, setBots] = useState(2);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const start = async () => {
     if (!publicKey) return open();
@@ -161,7 +156,7 @@ export function PracticeTable({ highlight = false }: { highlight?: boolean }) {
       const id = await create({ maxPlayers: bots + 1, buyInLamports: 0, blindIncreaseHands: 5, turnTime: 30 }, bots);
       router.push(`/table?id=${id}`);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
       setBusy(false);
     }
   };
@@ -194,7 +189,7 @@ export function PracticeTable({ highlight = false }: { highlight?: boolean }) {
         <button onClick={start} disabled={busy} className="btn btn-seal w-full mt-6">
           {busy ? "Seating the robots…" : `Deal me in vs. ${bots} robot${bots > 1 ? "s" : ""}`}
         </button>
-        {error && <p className="mt-3 text-[14px] text-seal">{error}</p>}
+        <ErrorNote error={error} tone="night" onRetry={start} />
       </div>
     </div>
   );

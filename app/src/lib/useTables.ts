@@ -5,7 +5,8 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
 import { sendIxs, type TableParams, type TableState } from "@teexas/sdk";
 import { useCallback, useEffect, useState } from "react";
-import { BOT_FUNDING, SESSION_FUNDING } from "./config";
+import { BOT_FUNDING, HAND_RENT, SESSION_FUNDING, TABLE_RENT } from "./config";
+import { signAndSend } from "./send";
 import { getOrCreateSessionKey, rememberTable, saveBots, viewerKey } from "./storage";
 import { teeForKeypair } from "./tee";
 import { useClient } from "./useTable";
@@ -81,20 +82,19 @@ export function useCreateTable() {
       const botKeys = Array.from({ length: bots }, (_, i) => ({ name: BOT_NAMES[i], keypair: Keypair.generate() }));
       if (bots) saveBots(id, botKeys);
 
-      const tx = new Transaction().add(
-        await client.createTableIx(wallet.publicKey, tableId, params(o)),
-        await client.joinTableIx(wallet.publicKey, tableId, session.publicKey),
-        SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: session.publicKey, lamports: SESSION_FUNDING }),
-        ...botKeys.map((b) =>
-          SystemProgram.transfer({ fromPubkey: wallet.publicKey!, toPubkey: b.keypair.publicKey, lamports: BOT_FUNDING }),
-        ),
+      await signAndSend(
+        wallet,
+        base,
+        [
+          await client.createTableIx(wallet.publicKey, tableId, params(o)),
+          await client.joinTableIx(wallet.publicKey, tableId, session.publicKey),
+          SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: session.publicKey, lamports: SESSION_FUNDING }),
+          ...botKeys.map((b) =>
+            SystemProgram.transfer({ fromPubkey: wallet.publicKey!, toPubkey: b.keypair.publicKey, lamports: BOT_FUNDING }),
+          ),
+        ],
+        { needLamports: o.buyInLamports + SESSION_FUNDING + bots * BOT_FUNDING + TABLE_RENT + HAND_RENT },
       );
-      tx.feePayer = wallet.publicKey;
-      const { blockhash, lastValidBlockHeight } = await base.getLatestBlockhash("confirmed");
-      tx.recentBlockhash = blockhash;
-      const sig = await wallet.sendTransaction(tx, base);
-      const res = await base.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-      if (res.value.err) throw new Error(`Creating the table failed: ${JSON.stringify(res.value.err)}`);
       rememberTable(id);
 
       // Bots buy in with their own keys; each bot is its own session key.
