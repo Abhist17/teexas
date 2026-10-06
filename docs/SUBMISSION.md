@@ -1,6 +1,6 @@
 # Teexas Hold'em: submission kit
 
-Copy-paste answers for the Solana Blitz v9 form (build.magicblock.app) and the Colosseum Crypto World's Fair form. Fill in the two `TODO` links before submitting.
+Copy-paste answers for the Solana Blitz v9 form (build.magicblock.app) and the Colosseum Crypto World's Fair form. Fill in the `TODO` link (the Vercel URL) before submitting.
 
 ## Links
 
@@ -8,8 +8,9 @@ Copy-paste answers for the Solana Blitz v9 form (build.magicblock.app) and the C
 |---|---|
 | Live app | `TODO: Vercel URL` |
 | Code | https://github.com/Abhist17/teexas |
+| Pitch deck | `TODO: Vercel URL`/pitch |
 | Program (devnet) | [`6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme`](https://explorer.solana.com/address/6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme?cluster=devnet) |
-| Demo video | `TODO` |
+| Demo video | https://github.com/Abhist17/teexas/releases/download/v0.1.0/teexas-demo.mp4 |
 
 ## Name
 

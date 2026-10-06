@@ -8,6 +8,8 @@ Trustless No-Limit Hold'em on Solana. Cards are dealt inside a **MagicBlock Priv
 
 **Live on devnet** · program [`6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme`](https://explorer.solana.com/address/6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme?cluster=devnet)
 
+**[▶ Watch the 2-minute demo](https://github.com/Abhist17/teexas/releases/download/v0.1.0/teexas-demo.mp4)** · pitch deck at `/pitch` in the app
+
 Solana Blitz v9 · Crypto World's Fair
 
 <img src="docs/media/table-proof.jpg" alt="A five-seat Teexas table on devnet. The Proof panel shows the TEE denying requests for the deck and every opponent's cards." width="100%" />
