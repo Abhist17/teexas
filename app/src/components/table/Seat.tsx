@@ -149,7 +149,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
           )}
         </AnimatePresence>
         <AnimatePresence>
-          {isMe && shown && !won && !folded && table.handNumber > 0 && (
+          {isMe && shown && !won && (seat.status === "active" || seat.status === "allIn") && table.handNumber > 0 && (
             <motion.div
               key={currentHandName(cards!, table.community)}
               initial={{ opacity: 0, y: 4 }}
@@ -170,7 +170,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               }`}
             >
               +{chips(seat.lastWon)}
-              {seat.lastScore ? ` · ${describeFull(seat.lastScore)}` : ""}
+              {seat.lastScore && !compact ? ` · ${describeFull(seat.lastScore)}` : ""}
             </motion.div>
           )}
         </AnimatePresence>

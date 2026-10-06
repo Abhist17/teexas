@@ -200,6 +200,9 @@ export function useTableController(
         : t.seats.find((s) => s.sessionKey.equals(signer.publicKey) || s.player.equals(signer.publicKey))!;
       const rank = mySeat ? t.seats.filter((s) => isAlive(s) && s.index < mySeat.index).length : 8;
       const now = chainNow();
+      // Legacy fixed-blind tables where everyone sits out would loop forever.
+      const alive = t.seats.filter((s) => isAlive(s));
+      if (t.blindIncreaseHands === 0 && alive.length > 0 && alive.every((s) => s.sittingOut)) return;
 
       let task: { key: string; label: string; run: () => Promise<unknown> } | null = null;
       if (view.layer === "base" && (t.status === "finished" || t.status === "settled") && !released.current.has(t.tableId.toString()) && (spectator || t.paid || t.status === "settled")) {

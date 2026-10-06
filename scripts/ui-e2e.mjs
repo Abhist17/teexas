@@ -8,7 +8,8 @@ const OUT = process.argv[3] ?? ".localnet/ui";
 fs.mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const [vw, vh] = (process.env.VIEWPORT ?? "1440x900").split("x").map(Number);
+const page = await browser.newPage({ viewport: { width: vw, height: vh }, isMobile: vw < 800, hasTouch: vw < 800 });
 const errors = [];
 page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
 page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text().slice(0, 300)}`));
