@@ -161,7 +161,7 @@ Against devnet. Two settings matter when deploying the app (for example on Verce
 ```bash
 TEEXAS_NETWORK=devnet yarn test:devnet
 cd app && NEXT_PUBLIC_NETWORK=devnet yarn dev
-cd app && yarn build       # static export in app/out (defaults to devnet)
+cd app && yarn build       # production build (defaults to devnet)
 ```
 
 ## Repository
@@ -173,7 +173,7 @@ programs/teexas/        Anchor program
   src/poker/eval.rs     7-card hand evaluator
 programs/rogue/         adversarial program used by the security suite
 sdk/                    TypeScript client shared by tests, app and keeper
-app/                    Next.js 16 static app (landing, card room, table)
+app/                    Next.js 16 app (landing, card room, table, faucet API)
 tests/                  integration + security suites (localnet or devnet)
 scripts/                localnet stack, keeper, UI e2e and screenshot capture
 ```

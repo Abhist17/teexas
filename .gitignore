@@ -12,3 +12,5 @@ app/out
 *.log
 .localnet
 magicblock-test-storage
+.vercel
+.env*

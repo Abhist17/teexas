@@ -20,7 +20,7 @@ export const PAID_TABLES = NETWORK !== "mainnet" || process.env.NEXT_PUBLIC_REAL
  * players bring their own devnet SOL. Set NEXT_PUBLIC_FAUCET_CLOSES_AT
  * (ISO time) to launch time + 3 days when deploying.
  */
-export const FAUCET_CLOSES_AT = Date.parse(process.env.NEXT_PUBLIC_FAUCET_CLOSES_AT ?? "2026-10-09T23:59:59Z");
+export const FAUCET_CLOSES_AT = Date.parse(process.env.NEXT_PUBLIC_FAUCET_CLOSES_AT ?? "2026-10-11T23:59:59Z");
 export const faucetOpen = (now = Date.now()) => NETWORK !== "mainnet" && now < FAUCET_CLOSES_AT;
 export const FAUCET_DRIP_SOL = 0.1;
 export const PUBLIC_FAUCET_URL = "https://faucet.solana.com";
