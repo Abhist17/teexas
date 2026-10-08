@@ -190,23 +190,26 @@ function TableInner() {
     <div className="h-dvh overflow-hidden night text-paper flex flex-col">
       <Nav tone="night" />
       <header className="shrink-0 border-y border-paper/15 bg-felt-night/60">
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-x-6 gap-y-1.5">
+        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center gap-x-4 sm:gap-x-6 gap-y-1.5">
           <span className="t-serial !text-[12px]">Table {serial(t.tableId.toString())}</span>
-          <span className="t-label !text-[11px] text-paper/70">Sit &amp; Go · {t.maxPlayers} seats</span>
+          <span className="hidden sm:inline t-label !text-[11px] text-paper/70">Sit &amp; Go · {t.maxPlayers} seats</span>
           <span className="t-label !text-[11px] text-paper/70">
             Blinds {t.smallBlind}/{t.bigBlind}
           </span>
           {t.handNumber > 0 && <span className="t-label !text-[11px] text-paper/70">Hand #{t.handNumber}</span>}
-          <span className="t-label !text-[11px] text-paper/70">{t.buyIn ? `Buy-in ${sol(t.buyIn)}` : "Free roll"}</span>
+          <span className="hidden sm:inline t-label !text-[11px] text-paper/70">{t.buyIn ? `Buy-in ${sol(t.buyIn)}` : "Free roll"}</span>
           <span className="ml-auto flex items-center gap-2 t-label !text-[10px]">
             <span className={`w-1.5 h-1.5 rounded-full ${view.layer === "er" ? "bg-[#4caf7d]" : "bg-brass-light"}`} />
-            <span className="text-paper/70">{view.layer === "er" ? "Private rollup · TEE" : "Solana base layer"}</span>
+            <span className="hidden sm:inline text-paper/70">{view.layer === "er" ? "Private rollup · TEE" : "Solana base layer"}</span>
+            <span className="sm:hidden text-paper/70">{view.layer === "er" ? "TEE" : "Solana"}</span>
           </span>
           <button
             onClick={() => setHelp(true)}
             className="t-label !text-[10px] text-paper/80 hover:text-paper border border-paper/40 px-2 py-1"
+            aria-label="How to play"
           >
-            How to play
+            <span className="hidden sm:inline">How to play</span>
+            <span className="sm:hidden">Rules</span>
           </button>
           <button
             onClick={() => {
@@ -216,10 +219,12 @@ function TableInner() {
             className="t-label !text-[10px] text-paper/60 hover:text-paper border border-paper/25 px-2 py-1"
             aria-pressed={!muted}
           >
-            Sound {muted ? "off" : "on"}
+            <span className="hidden sm:inline">Sound {muted ? "off" : "on"}</span>
+            <span className="sm:hidden">{muted ? "🔇" : "🔊"}</span>
           </button>
           <button onClick={() => setPanel(true)} className="lg:hidden t-label !text-[10px] border border-paper/40 px-2 py-1">
-            Ledger &amp; proof
+            <span className="hidden sm:inline">Ledger &amp; proof</span>
+            <span className="sm:hidden">Ledger</span>
           </button>
         </div>
       </header>
@@ -227,7 +232,7 @@ function TableInner() {
       <div className="flex-1 grid lg:grid-cols-[1fr_380px] min-h-0">
         <main className="relative flex flex-col min-h-0">
           {/* Sized as a container so the table can scale to whatever space is left. */}
-          <div className="flex-1 min-h-0 flex items-center justify-center px-3 sm:px-8 py-3 sm:py-5 [container-type:size]">
+          <div className="flex-1 min-h-0 flex items-center justify-center px-3 sm:px-10 pt-12 pb-14 sm:pt-14 sm:pb-16 [container-type:size]">
             <TableScene
               table={t}
               mySeat={mySeat}

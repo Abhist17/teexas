@@ -230,7 +230,9 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="absolute left-full ml-3 top-1/2 -translate-y-1/2 whitespace-nowrap bg-felt-night text-brass-light border border-brass/50 px-2 py-1 t-label !text-[10px] z-20"
+              className={`absolute whitespace-nowrap bg-felt-night text-brass-light border border-brass/50 px-2 py-1 t-label !text-[10px] z-20 ${
+                compact ? "left-1/2 -translate-x-1/2 top-full mt-1.5" : "left-full ml-3 top-1/2 -translate-y-1/2"
+              }`}
             >
               {currentHandName(cards!, table.community)}
             </motion.div>

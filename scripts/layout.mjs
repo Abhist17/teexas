@@ -40,6 +40,9 @@ await account.click();
 await page.keyboard.press("Escape");
 check("account panel closes on Escape", await panel.waitFor({ state: "hidden", timeout: 2000 }).then(() => true).catch(() => false));
 
+// BOTS=5 fills all six seats, so a seat sits at the very top as well.
+const bots = Number(process.env.BOTS ?? 2);
+if (bots !== 2) await page.getByRole("button", { name: new RegExp(["Elektro", "Sparko", "Trylon", "Perisphere", "Futurama"][bots - 1]) }).click();
 await page.getByRole("button", { name: /Deal me in vs\./ }).click();
 await page.waitForURL(/\/table\?id=/, { timeout: 90000 });
 await page.getByText("Your move").first().waitFor({ timeout: 90000 });
@@ -58,6 +61,17 @@ for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1920, 1080], [390,
   await page.screenshot({ path: `${OUT}/table-${w}x${h}.png` });
   check(`${w}×${h}: no page scroll (${m.sw}×${m.sh} in ${m.cw}×${m.ch})`, m.sh <= m.ch + 1 && m.sw <= m.cw + 1);
   check(`${w}×${h}: shot clock visible`, m.timer);
+  // Every seat badge must be inside the table area, not under the header or action bar.
+  const clipped = await page.evaluate(() => {
+    const main = document.querySelector("main")?.getBoundingClientRect();
+    const bar = [...document.querySelectorAll("main > div")].at(-1)?.getBoundingClientRect();
+    const bottom = bar && bar.top > (main?.top ?? 0) + 50 ? bar.top : main?.bottom ?? innerHeight;
+    return [...document.querySelectorAll("main .paper.border")]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width > 60 && r.width < 220 && r.height < 120)
+      .filter((r) => r.top < (main?.top ?? 0) - 1 || r.bottom > bottom + 1).length;
+  });
+  check(`${w}×${h}: no seat hidden under the bars`, clipped === 0);
 }
 await page.setViewportSize({ width: 1440, height: 900 });
 // Finish quickly: shove until the game ends.

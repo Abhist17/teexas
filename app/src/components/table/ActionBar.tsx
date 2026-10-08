@@ -148,30 +148,44 @@ export function ActionBar({
   const raiseLabel = to >= maxTo ? "All-in" : table.currentBet === 0 ? "Bet" : "Raise to";
   return (
     <Shell active clock={{ deadline: table.actionDeadline, total: table.turnTime, chainNow }}>
-      <div className="flex flex-col lg:flex-row lg:items-center gap-3 w-full">
+      <div className="flex flex-col lg:flex-row lg:items-center gap-2.5 sm:gap-3 w-full">
         <div className="flex gap-2 sm:gap-3 shrink-0">
-          <button disabled={busy} onClick={() => onAct(Actions.fold())} className="btn btn-ghost text-paper !border-paper/60 hover:!border-seal hover:text-seal flex-1">
-            Fold <kbd className="t-label !text-[9px] opacity-50">F</kbd>
+          <button
+            disabled={busy}
+            onClick={() => onAct(Actions.fold())}
+            className="btn btn-ghost text-paper !border-paper/60 hover:!border-seal hover:text-seal flex-1 max-sm:!py-3 max-sm:!px-2"
+          >
+            Fold <kbd className="hidden sm:inline t-label !text-[9px] opacity-50">F</kbd>
           </button>
           <button
             disabled={busy}
             onClick={() => onAct(toCall ? (toCall >= me.stack ? Actions.allIn() : Actions.call()) : Actions.check())}
-            className="btn btn-paper flex-1 min-w-[150px]"
+            className="btn btn-paper flex-1 sm:min-w-[150px] max-sm:!py-3 max-sm:!px-2"
           >
-            {toCall ? `Call ${chips(Math.min(toCall, me.stack))}` : "Check"} <kbd className="t-label !text-[9px] opacity-50">C</kbd>
+            {toCall ? `Call ${chips(Math.min(toCall, me.stack))}` : "Check"} <kbd className="hidden sm:inline t-label !text-[9px] opacity-50">C</kbd>
           </button>
+          {/* Phones: the raise button joins the first row so the bar stays short. */}
+          {canRaise && (
+            <button
+              disabled={busy}
+              onClick={() => onAct(to >= maxTo ? Actions.allIn() : Actions.raise(to))}
+              className="sm:hidden btn btn-seal flex-1 !py-3 !px-2"
+            >
+              {to >= maxTo ? "All-in" : <>{table.currentBet === 0 ? "Bet" : "Raise"} <span className="t-num">{chips(to)}</span></>}
+            </button>
+          )}
         </div>
         {canRaise && (
           <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-3 min-w-0">
-            <div className="flex-1 min-w-0">
-              <div className="flex gap-1.5 flex-wrap">
+            <div className="flex-1 min-w-0 flex sm:block items-center gap-2">
+              <div className="flex gap-1.5 shrink-0 sm:flex-wrap overflow-x-auto">
                 {presets.map((p) => (
                   <button
                     key={p.label}
                     onClick={() => setTo(p.v)}
-                    className={`t-label !text-[10px] px-2 py-1 border transition-colors ${
+                    className={`t-label !text-[10px] px-2 py-1 border transition-colors whitespace-nowrap ${
                       to === p.v ? "border-brass-light text-brass-light" : "border-paper/30 text-paper/70 hover:border-paper"
-                    }`}
+                    } ${p.label === "Min" || p.label === "¾ Pot" ? "max-sm:hidden" : ""}`}
                   >
                     {p.label}
                   </button>
@@ -185,7 +199,7 @@ export function ActionBar({
                   step={1}
                   value={to}
                   onChange={(e) => setTo(Number(e.target.value))}
-                  className="w-full mt-2 accent-[var(--color-seal)]"
+                  className="w-full min-w-0 sm:mt-2 accent-[var(--color-seal)]"
                   aria-label="Raise amount"
                 />
               )}
@@ -193,7 +207,7 @@ export function ActionBar({
             <button
               disabled={busy}
               onClick={() => onAct(to >= maxTo ? Actions.allIn() : Actions.raise(to))}
-              className="btn btn-seal min-w-[190px]"
+              className="hidden sm:inline-flex btn btn-seal min-w-[190px]"
             >
               {raiseLabel} {to < maxTo && <span className="t-num">{chips(to)}</span>}
               <kbd className="t-label !text-[9px] opacity-60">R</kbd>
@@ -249,7 +263,7 @@ function Shell({
   return (
     <motion.div
       layout
-      className={`relative border-t-2 ${active ? "border-brass-light bg-[#0b1d16]" : "border-paper/15 bg-felt-night/90"} backdrop-blur px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 min-h-[76px]`}
+      className={`relative border-t-2 ${active ? "border-brass-light bg-[#0b1d16]" : "border-paper/15 bg-felt-night/90"} backdrop-blur px-3 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-4 min-h-[64px] sm:min-h-[76px]`}
     >
       {active && clock && <ClockBar {...clock} />}
       {children}
