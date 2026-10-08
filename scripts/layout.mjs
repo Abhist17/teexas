@@ -57,7 +57,7 @@ await page.waitForURL(/\/table\?id=/, { timeout: 90000 });
 await page.getByText("Your move").first().waitFor({ timeout: 90000 });
 log("my move");
 
-for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1920, 1080], [390, 844]]) {
+for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1920, 1080], [390, 844], [360, 780]]) {
   await page.setViewportSize({ width: w, height: h });
   await page.waitForTimeout(700);
   const m = await page.evaluate(() => ({
@@ -78,9 +78,9 @@ for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1920, 1080], [390,
     return [...document.querySelectorAll("main .paper.border")]
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width > 60 && r.width < 220 && r.height < 120)
-      .filter((r) => r.top < (main?.top ?? 0) - 1 || r.bottom > bottom + 1).length;
+      .filter((r) => r.top < (main?.top ?? 0) - 1 || r.bottom > bottom + 1 || r.left < -1 || r.right > innerWidth + 1).length;
   });
-  check(`${w}×${h}: no seat hidden under the bars`, clipped === 0);
+  check(`${w}×${h}: every seat fully on screen`, clipped === 0);
 }
 await page.setViewportSize({ width: 1440, height: 900 });
 // Finish quickly: shove until the game ends.

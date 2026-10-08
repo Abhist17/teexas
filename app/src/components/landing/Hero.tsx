@@ -17,7 +17,7 @@ export function Hero() {
     <section className="relative mx-auto max-w-[1360px] px-4 sm:px-8 pt-6 sm:pt-10 pb-16 sm:pb-24">
       <div className="t-label text-ink-faint">Trustless Texas Hold&apos;em on Solana</div>
 
-      <div className="mt-8 grid grid-cols-12 gap-x-8 gap-y-14 items-center">
+      <div className="mt-8 grid grid-cols-12 gap-y-14 lg:gap-x-8 items-center">
         <div className="col-span-12 lg:col-span-7">
           {/* CSS entrance: visible on first paint, before any script runs. */}
           <h1 className="t-inline text-[clamp(64px,12.4vw,176px)] rise">
@@ -35,7 +35,7 @@ export function Hero() {
             to you alone. The deck is encrypted to <em>no one</em>. Every shuffle is provably random and every pot
             settles on-chain.
           </p>
-          <div className="mt-9 flex flex-wrap gap-4">
+          <div className="mt-9 flex flex-col sm:flex-row sm:flex-wrap gap-4">
             <Link href="/lobby" className="btn btn-ink">
               Take a seat <span aria-hidden>→</span>
             </Link>

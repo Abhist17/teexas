@@ -80,7 +80,7 @@ export function CreateTable() {
   const pool = buyIn * seats;
   return (
     <div className="paper frame p-6 sm:p-7 relative overflow-hidden">
-      <Rosette seed="certificate" variant="ring" className="absolute -right-28 -top-28 w-72 h-72 text-seal/25 pointer-events-none" />
+      <Rosette seed="certificate" variant="ring" className="hidden sm:block absolute -right-28 -top-28 w-72 h-72 text-seal/25 pointer-events-none" />
       <div className="relative">
         <div className="t-label text-ink-faint">Certificate of table</div>
         <h2 className="t-display text-[40px] mt-1">Open a table</h2>
@@ -116,15 +116,15 @@ export function CreateTable() {
             value={clock}
             onChange={setClock}
             options={[
-              { v: 15, label: "15s" },
-              { v: 30, label: "30s" },
-              { v: 60, label: "60s" },
+              { v: 15, label: "15 sec" },
+              { v: 30, label: "30 sec" },
+              { v: 60, label: "60 sec" },
             ]}
           />
         </div>
-        <dl className="mt-6 grid grid-cols-2 gap-y-2 border-t border-ink/30 pt-4 t-label !text-[11px]">
+        <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-t border-ink/30 pt-4 t-label !text-[11px]">
           <dt className="text-ink-faint">Starting stack</dt>
-          <dd className="text-right">1,500 chips · 10/20</dd>
+          <dd className="text-right whitespace-nowrap">1,500 chips · 10/20</dd>
           <dt className="text-ink-faint">Prize pool</dt>
           <dd className="text-right">{pool ? `${+pool.toFixed(3)} SOL` : "Bragging rights"}</dd>
           <dt className="text-ink-faint">Paid places</dt>

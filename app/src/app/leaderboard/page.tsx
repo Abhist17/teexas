@@ -38,7 +38,7 @@ export default function Leaderboard() {
     <>
       <Nav />
       <main className="mx-auto max-w-[1360px] px-4 sm:px-8 pb-24">
-        <section className="pt-6 sm:pt-10 pb-10 grid grid-cols-12 gap-8 items-end">
+        <section className="pt-6 sm:pt-10 pb-10 grid grid-cols-12 gap-y-8 lg:gap-x-8 items-end">
           <div className="col-span-12 lg:col-span-8">
             <div className="t-label text-seal">Launch season · recorded on Solana</div>
             <h1 className="t-inline text-[clamp(64px,10vw,140px)] mt-3">Leaderboard</h1>

@@ -5,7 +5,7 @@ import { Seal } from "../brand/Seal";
 export function Problem() {
   return (
     <section className="paper-deep border-b-2 border-ink">
-      <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28 grid grid-cols-12 gap-8">
+      <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28 grid grid-cols-12 gap-y-8 lg:gap-x-8">
         <div className="col-span-12 lg:col-span-4">
           <div className="t-label text-seal">The problem</div>
           <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4">

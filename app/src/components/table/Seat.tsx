@@ -172,7 +172,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
       {/* Badge */}
       <motion.div
         layout
-        className={`relative z-10 ${compact ? "w-[128px]" : "w-[176px]"} paper text-ink border ${
+        className={`relative z-10 ${compact ? (isMe ? "w-[128px]" : "w-[112px]") : "w-[176px]"} paper text-ink border ${
           onTurn ? "border-brass-light" : "border-ink"
         } shadow-[0_10px_24px_-10px_rgba(0,0,0,.7)]`}
         animate={won ? { scale: [1, 1.06, 1] } : { scale: 1 }}
@@ -201,7 +201,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               <span className={`truncate font-display font-extrabold uppercase leading-none ${compact ? "text-[14px]" : "text-[17px]"}`}>
                 {name}
               </span>
-              {isBot && (!style || compact) && <span className="t-label !text-[10px] text-ink-faint">bot</span>}
+              {isBot && !style && !compact && <span className="t-label !text-[10px] text-ink-faint">bot</span>}
             </div>
             {style && !compact && <div className="t-label !text-[10px] text-ink-faint leading-none mt-1 whitespace-nowrap truncate">{style}</div>}
             <div className={`t-num font-semibold leading-none mt-1 ${compact ? "text-[12px]" : "text-[14px]"}`}>
@@ -232,7 +232,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className={`absolute whitespace-nowrap bg-felt-night text-brass-light border border-brass/50 px-2 py-1 t-label !text-[10px] z-20 ${
-                compact ? "left-1/2 -translate-x-1/2 top-full mt-1.5" : "left-full ml-3 top-1/2 -translate-y-1/2"
+                compact ? "left-full ml-1.5 top-1/2 -translate-y-1/2 max-w-[92px] !whitespace-normal leading-tight text-center" : "left-full ml-3 top-1/2 -translate-y-1/2"
               }`}
             >
               {currentHandName(cards!, table.community)}

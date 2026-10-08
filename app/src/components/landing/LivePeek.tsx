@@ -155,7 +155,7 @@ export function LivePeek() {
                   </Link>
                 )}
               </div>
-              <div className="p-5 min-h-[260px] font-mono text-[13px] leading-relaxed">
+              <div className="p-5 min-h-[120px] sm:min-h-[260px] font-mono text-[13px] leading-relaxed">
                 {lines.length === 0 && (
                   <p className="text-paper/65">
                     {target

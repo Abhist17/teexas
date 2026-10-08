@@ -67,7 +67,7 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
           <Field k="Blinds" v={`${t.smallBlind}/${t.bigBlind}`} />
           <Field k="Clock" v={`${t.turnTime} sec`} />
         </div>
-        <div className="mt-3 flex items-center gap-1.5" aria-label={`${t.seated} of ${t.maxPlayers} seats taken`}>
+        <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1" aria-label={`${t.seated} of ${t.maxPlayers} seats taken`}>
           {Array.from({ length: t.maxPlayers }).map((_, i) => {
             const s = t.seats[i];
             const filled = s && s.status !== "empty";
@@ -79,7 +79,7 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
               />
             );
           })}
-          <span className="ml-2 t-label !text-[10px] text-ink-faint">{speedLabel(t.blindIncreaseHands)}</span>
+          <span className="ml-2 t-label !text-[10px] text-ink-faint whitespace-nowrap">{speedLabel(t.blindIncreaseHands)}</span>
         </div>
       </div>
       <div className="col-span-2 sm:col-span-1 border-t sm:border-t-0 sm:border-l border-ink/20 p-4 flex items-center justify-end">

@@ -74,7 +74,7 @@ export function WalletModalProvider({ children }: { children: React.ReactNode })
               transition={{ type: "spring", stiffness: 260, damping: 24 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <Rosette seed="wallet" variant="ring" className="absolute -right-24 -top-24 w-64 h-64 text-note/25 pointer-events-none" />
+              <Rosette seed="wallet" variant="ring" className="hidden sm:block absolute -right-24 -top-24 w-64 h-64 text-note/25 pointer-events-none" />
               <div className="t-label text-ink-faint">Admission · {NETWORK}</div>
               <h2 className="t-display text-[44px] mt-2">Show your pass</h2>
               <p className="mt-3 text-[17px] text-ink-soft leading-snug">
@@ -200,11 +200,14 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
         onClick={() => setMenu((m) => !m)}
         aria-expanded={menu}
         aria-haspopup="dialog"
-        className={`flex items-center gap-3 border px-3 py-2 ${night ? "border-paper/40 text-paper hover:border-paper" : "border-ink hover:bg-paper-deep"} transition-colors`}
+        className={`flex items-center gap-2 sm:gap-3 border px-2 sm:px-3 py-2 ${night ? "border-paper/40 text-paper hover:border-paper" : "border-ink hover:bg-paper-deep"} transition-colors`}
       >
         <Rosette seed={publicKey.toBase58()} variant="medallion" lines={6} className={`w-7 h-7 ${night ? "text-brass-light" : "text-note"}`} />
         <span className="text-left leading-tight">
-          <span className="block t-num text-[13px] font-semibold">{short(publicKey)}</span>
+          <span className="block t-num text-[13px] font-semibold whitespace-nowrap">
+            <span className="sm:hidden">{short(publicKey, 3)}</span>
+            <span className="hidden sm:inline">{short(publicKey)}</span>
+          </span>
           <span className="block t-label !text-[10px] opacity-70">
             {auto === "funding" ? "Adding test SOL…" : balance === null ? "…" : sol(balance)}
           </span>

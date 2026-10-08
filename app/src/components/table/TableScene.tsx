@@ -58,6 +58,19 @@ function Counter({ value }: { value: number }) {
   return <>{chips(shown)}</>;
 }
 
+/**
+ * Seat centres (x%, y%) on a portrait phone table, by player count, clockwise
+ * from your own seat at the bottom. The strip from ~33% to ~56% stays clear for
+ * the pot and the board.
+ */
+const PORTRAIT: Record<number, [number, number][]> = {
+  2: [[50, 90], [50, 10]],
+  3: [[50, 90], [21, 21], [79, 21]],
+  4: [[50, 90], [18, 72], [50, 10], [82, 72]],
+  5: [[50, 90], [18, 72], [21, 20], [79, 20], [82, 72]],
+  6: [[50, 90], [18, 72], [18, 22], [50, 7], [82, 22], [82, 72]],
+};
+
 const PHASE_LABEL: Record<TableState["phase"], string> = {
   idle: "Waiting for the first deal",
   shuffling: "Shuffling inside the TEE…",
@@ -74,11 +87,22 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
   const n = table.maxPlayers;
   const anchor = mySeat ?? 0;
   // Ellipse radii (percent of the scene box) for badges and for bets.
-  const rx = compact ? 40 : 45;
+  // On phones the badges are wide relative to the table: keep side seats on screen.
+  const rx = compact ? 32 : 45;
   const ry = compact ? 44 : 41;
 
   const pos = (index: number, scale = 1) => {
     const slot = (index - anchor + n) % n;
+    if (compact) {
+      // Phones: seats in bands above and below a clear middle strip for the
+      // pot and the board; each bet sits just inside its own seat.
+      const [x, y] = (PORTRAIT[n] ?? PORTRAIT[6])[slot];
+      if (scale >= 0.8) return { left: `${x}%`, top: `${y}%` };
+      if (slot === 0) return { left: "50%", top: "69%" }; // your bet, above your cards
+      if (y < 50) return { left: `${x}%`, top: `${y + 12}%` }; // below the badge
+      // Lower seats: inward of their face-down cards.
+      return { left: `${x + (x < 50 ? 14 : x > 50 ? -14 : 0)}%`, top: `${y - 8}%` };
+    }
     const angle = Math.PI / 2 + (slot * 2 * Math.PI) / n;
     return {
       left: `${50 + Math.cos(angle) * rx * scale}%`,
@@ -148,7 +172,12 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
       </div>
 
       {/* Centre: pot, board, phase */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+      {/* On phones the side seats sit level with the middle, so the board rides higher. */}
+      <div
+        className={`absolute flex flex-col items-center pointer-events-none ${
+          compact ? "inset-x-0 top-[33%]" : "inset-0 justify-center"
+        }`}
+      >
         <AnimatePresence>
           {table.pot > 0 && (
             <motion.div
@@ -169,11 +198,11 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
         </AnimatePresence>
         <div className="flex gap-1.5 sm:gap-2.5">
           {board.map((c, i) => (
-            <div key={i} className={compact ? "w-11 h-[62px]" : "w-[62px] h-[87px]"}>
+            <div key={i} className={compact ? "w-10 h-14" : "w-[62px] h-[87px]"}>
               {c !== 255 ? (
                 <PlayingCard
                   card={c}
-                  size={compact ? "sm" : "md"}
+                  size={compact ? "ms" : "md"}
                   delay={(i < 3 && visibleBoard === 3 ? i : 0) * 0.12}
                   highlight={winning.has(c)}
                   dim={winning.size > 0 && !winning.has(c)}
@@ -188,7 +217,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
           {table.phase === "shuffling" && <span className="w-1.5 h-1.5 rounded-full bg-brass-light animate-pulse" />}
           {PHASE_LABEL[table.phase]}
           {table.handNumber > 0 && table.entropyStirs > 0 && table.phase !== "shuffling" && (
-            <span className="text-mint/45">· entropy stirred {table.entropyStirs}×</span>
+            <span className="hidden sm:inline text-mint/45">· entropy stirred {table.entropyStirs}×</span>
           )}
         </div>
       </div>
@@ -202,7 +231,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
               className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 pointer-events-none"
               initial={{ ...pos(s.index, 0.86), opacity: 0, scale: 0.8 }}
               animate={{ ...pos(s.index, 0.56), opacity: 1, scale: 1 }}
-              exit={{ left: "50%", top: compact ? "38%" : "36%", opacity: 0, scale: 0.7 }}
+              exit={{ left: "50%", top: compact ? "36%" : "36%", opacity: 0, scale: 0.7 }}
               transition={{ duration: 0.45, ease: [0.2, 0.9, 0.1, 1] }}
             >
               <motion.div key={s.streetBet} initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={{ duration: 0.25 }}>
@@ -224,7 +253,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
               <motion.div
                 key={`win-${table.handNumber}-${s.index}`}
                 className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20"
-                initial={{ left: "50%", top: compact ? "40%" : "38%", opacity: 1, scale: 1 }}
+                initial={{ left: "50%", top: compact ? "36%" : "38%", opacity: 1, scale: 1 }}
                 animate={{ ...pos(s.index, 0.82), opacity: [1, 1, 0], scale: [1, 1, 0.8] }}
                 transition={{ duration: 1.3, delay: 0.5, ease: [0.3, 0.8, 0.2, 1], opacity: { duration: 1.3, delay: 0.5, times: [0, 0.75, 1] } }}
                 onAnimationStart={() => sfx.cascade()}

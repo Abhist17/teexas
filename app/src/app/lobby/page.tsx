@@ -33,7 +33,7 @@ function LobbyInner() {
     <>
       <Nav />
       <main className="mx-auto max-w-[1360px] px-4 sm:px-8 pb-24">
-        <section className="pt-6 sm:pt-10 pb-10 grid grid-cols-12 gap-8 items-end">
+        <section className="pt-6 sm:pt-10 pb-10 grid grid-cols-12 gap-y-8 lg:gap-x-8 items-end">
           <div className="col-span-12 lg:col-span-8">
             <div className="t-label text-seal">Departures · live from Solana &amp; the TEE</div>
             <h1 className="t-inline text-[clamp(64px,10vw,140px)] mt-3">The card room</h1>
@@ -47,7 +47,7 @@ function LobbyInner() {
         <FaucetBanner />
         <RollupStatus className="mt-4" />
 
-        <div className="mt-10 grid grid-cols-12 gap-8 items-start">
+        <div className="mt-10 grid grid-cols-12 gap-y-8 lg:gap-x-8 items-start">
           <section className="col-span-12 lg:col-span-8 order-2 lg:order-1">
             <div className="flex items-center gap-1 border-b-2 border-ink" role="tablist">
               {(

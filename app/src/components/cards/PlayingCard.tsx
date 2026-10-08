@@ -25,6 +25,8 @@ export function SuitIcon({ suit, className, color }: { suit: "s" | "h" | "d" | "
 const SIZES = {
   xs: "w-8 h-11 text-[11px]",
   sm: "w-11 h-[62px] text-[15px]",
+  /** Board cards on a phone. */
+  ms: "w-10 h-14 text-[14px]",
   md: "w-[62px] h-[87px] text-[20px]",
   lg: "w-[86px] h-[120px] text-[28px]",
   xl: "w-[118px] h-[165px] text-[38px]",
