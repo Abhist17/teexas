@@ -40,7 +40,7 @@ export function Seal({
           textAnchor="middle"
           fill={color}
           stroke="none"
-          fontFamily="var(--font-shoulders-stencil)"
+          fontFamily="var(--font-shoulders)"
           fontWeight="800"
           fontSize={word.length > 7 ? 26 : 34}
           letterSpacing="2"

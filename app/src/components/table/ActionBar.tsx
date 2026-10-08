@@ -100,7 +100,7 @@ export function ActionBar({
           </span>
         </div>
         <button className="btn btn-paper !py-2.5 !text-[14px]" onClick={onShow}>
-          Show my cards <kbd className="t-label !text-[9px] opacity-50">S</kbd>
+          Show my cards <kbd className="t-label !text-[10px] opacity-50">S</kbd>
         </button>
       </Shell>
     );
@@ -155,14 +155,14 @@ export function ActionBar({
             onClick={() => onAct(Actions.fold())}
             className="btn btn-ghost text-paper !border-paper/60 hover:!border-seal hover:text-seal flex-1 max-sm:!py-3 max-sm:!px-2"
           >
-            Fold <kbd className="hidden sm:inline t-label !text-[9px] opacity-50">F</kbd>
+            Fold <kbd className="hidden sm:inline t-label !text-[10px] opacity-50">F</kbd>
           </button>
           <button
             disabled={busy}
             onClick={() => onAct(toCall ? (toCall >= me.stack ? Actions.allIn() : Actions.call()) : Actions.check())}
             className="btn btn-paper flex-1 sm:min-w-[150px] max-sm:!py-3 max-sm:!px-2"
           >
-            {toCall ? `Call ${chips(Math.min(toCall, me.stack))}` : "Check"} <kbd className="hidden sm:inline t-label !text-[9px] opacity-50">C</kbd>
+            {toCall ? `Call ${chips(Math.min(toCall, me.stack))}` : "Check"} <kbd className="hidden sm:inline t-label !text-[10px] opacity-50">C</kbd>
           </button>
           {/* Phones: the raise button joins the first row so the bar stays short. */}
           {canRaise && (
@@ -210,7 +210,7 @@ export function ActionBar({
               className="hidden sm:inline-flex btn btn-seal min-w-[190px]"
             >
               {raiseLabel} {to < maxTo && <span className="t-num">{chips(to)}</span>}
-              <kbd className="t-label !text-[9px] opacity-60">R</kbd>
+              <kbd className="t-label !text-[10px] opacity-60">R</kbd>
             </button>
           </div>
         )}
@@ -245,7 +245,7 @@ function ClockBar({ deadline, total, chainNow }: { deadline: number; total: numb
         animate={{ y: 0, opacity: 1 }}
         role="timer"
       >
-        Your move <span className="t-num font-bold !tracking-normal">{secs}s</span>
+        Your move <span className="t-num font-bold !tracking-normal normal-case">{secs}s</span>
       </motion.span>
     </>
   );

@@ -233,7 +233,7 @@ function VisRow({ label, who, state, onTest }: { label: string; who: string; sta
       <td className="py-2 text-right whitespace-nowrap">
         {onTest &&
           (state === "denied" ? (
-            <span className="t-stencil text-[13px] text-seal">Denied</span>
+            <span className="t-label !text-[10px] text-seal">Denied ✕</span>
           ) : state === "public" ? (
             <span className="t-label !text-[10px] text-note">Public ✓</span>
           ) : state === "leaked" ? (
@@ -313,7 +313,7 @@ function Info({ table, nameOf }: { table: TableState; nameOf: (s: number) => str
 function Stat({ k, v }: { k: string; v: string }) {
   return (
     <div className="border border-ink p-3">
-      <div className="t-label !text-[9px] text-ink-faint">{k}</div>
+      <div className="t-label !text-[10px] text-ink-faint">{k}</div>
       <div className="font-display font-extrabold uppercase text-[22px] leading-none mt-1">{v}</div>
     </div>
   );

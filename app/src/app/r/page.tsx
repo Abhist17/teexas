@@ -34,7 +34,8 @@ export default async function SharedResult({ searchParams }: Props) {
       <main className="mx-auto max-w-[1100px] px-4 sm:px-8 pb-24">
         <div className="t-label text-ink-faint mt-8">A Teexas result · table {r.serial}</div>
         <h1 className="t-inline text-[clamp(48px,8vw,104px)] mt-2">
-          {r.place === 1 ? `${r.name} won.` : `${r.name}: ${placeLine(r.place, r.players)}.`}
+          {r.place === 1 ? `${r.name} won` : `${r.name}: ${placeLine(r.place, r.players)}`}
+          <span aria-hidden className="inline-block w-[0.11em] h-[0.11em] ml-[0.05em] bg-seal" />
         </h1>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

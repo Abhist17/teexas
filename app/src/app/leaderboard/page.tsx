@@ -157,7 +157,7 @@ function Row({ r, rank, board, mine }: { r: PlayerStatsState; rank: number; boar
             {alias(r.player)}
             {mine && <span className="ml-2 t-label !text-[10px] text-seal">You</span>}
           </span>
-          <span className={`block t-label !text-[9px] mt-1 ${rank === 1 && !mine ? "text-paper/60" : "text-ink-faint"}`}>
+          <span className={`block t-label !text-[10px] mt-1 ${rank === 1 && !mine ? "text-paper/60" : "text-ink-faint"}`}>
             {r.player.toBase58().slice(0, 4)}…{r.player.toBase58().slice(-4)}
             {r.bestPlace === 1 ? " · champion" : ""}
           </span>

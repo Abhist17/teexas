@@ -463,7 +463,13 @@ function Results({
         <Rosette seed={`result-${t.address.toBase58()}`} variant="lace" className="absolute -right-32 -top-32 w-80 h-80 text-note/20" />
         <div className="relative">
           <div className="t-label text-ink-faint">Final standings · {serial(t.tableId.toString())}</div>
-          <h2 className="t-inline text-[64px] mt-2">{iWon ? "You won." : "Tournament over"}</h2>
+          <h2 className="t-inline text-[64px] mt-2">{iWon ? (
+              <>
+                You won<span aria-hidden className="inline-block w-[0.11em] h-[0.11em] ml-[0.05em] bg-seal" /><span className="sr-only">.</span>
+              </>
+            ) : (
+              "Tournament over"
+            )}</h2>
           <ol className="mt-6 space-y-2">
             {ranked.map((s) => (
               <li key={s.index} className={`flex items-center gap-4 border border-ink px-4 py-3 ${s.place === 1 ? "bg-ink text-paper" : ""}`}>

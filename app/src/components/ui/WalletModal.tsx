@@ -99,7 +99,7 @@ export function WalletModalProvider({ children }: { children: React.ReactNode })
                     onClick={() => choose(guest.adapter.name)}
                     className="w-full flex items-center gap-4 border border-ink bg-ink text-paper hover:bg-ink-soft px-4 py-3 text-left transition-colors"
                   >
-                    <span className="w-8 h-8 rounded-full border-2 border-seal flex items-center justify-center t-stencil text-seal text-sm">G</span>
+                    <span className="w-8 h-8 rounded-full border-2 border-seal flex items-center justify-center font-display font-extrabold text-seal text-[15px]">G</span>
                     <span>
                       <span className="block font-display text-xl font-bold uppercase tracking-wide">Guest pass</span>
                       <span className="block text-[13px] opacity-75 -mt-0.5">A burner wallet kept in this browser</span>

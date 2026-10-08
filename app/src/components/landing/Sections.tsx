@@ -40,21 +40,21 @@ export function Problem() {
 
 const EXHIBITS = [
   {
-    n: "I",
+    n: "01",
     word: "Sealed",
     title: "Dealt inside a vault",
     body: "Your two cards are written to an account only your key may read, inside a MagicBlock Private Ephemeral Rollup running on Intel TDX. The deck's account has no readers at all — not players, not us.",
     tag: "Private Ephemeral Rollup",
   },
   {
-    n: "II",
+    n: "02",
     word: "Shuffled",
     title: "Randomness nobody owns",
     body: "Each hand is shuffled from MagicBlock VRF output mixed with a secret entropy pool that every player stirs with every action. The oracle can't predict the deck, and neither can any player.",
     tag: "VRF × player entropy",
   },
   {
-    n: "III",
+    n: "03",
     word: "Settled",
     title: "Paid by Solana, not by us",
     body: "Buy-ins sit in a program vault on Solana. When one player holds every chip, the table returns to Solana, secrets are wiped, and the vault pays the winners automatically.",
@@ -80,9 +80,11 @@ export function Exhibits() {
           {EXHIBITS.map((e) => (
             <article key={e.n} className="paper frame p-7 flex flex-col relative overflow-hidden">
               <Rosette seed={`step-${e.n}`} variant="medallion" className="absolute -right-20 -top-20 w-56 h-56 text-note/25" />
-              <span className="relative t-label text-seal">{e.tag}</span>
-              <div className="relative t-stencil text-[44px] leading-none mt-3">{e.word}</div>
-              <h3 className="font-display font-extrabold uppercase text-[22px] leading-tight mt-3">{e.title}</h3>
+              <span className="relative t-label text-seal">
+                {e.n} · {e.word}
+              </span>
+              <h3 className="relative t-display text-[34px] leading-[0.95] mt-3">{e.title}</h3>
+              <span className="relative t-label text-ink-faint mt-3">{e.tag}</span>
               <p className="mt-3 text-[17px] leading-snug text-ink-soft">{e.body}</p>
             </article>
           ))}

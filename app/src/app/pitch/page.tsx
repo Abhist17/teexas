@@ -31,8 +31,8 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
             <div className="t-label text-ink-faint">Trustless poker on Solana</div>
           </div>
           <h1 className="t-inline text-[120px] mt-6">Teexas Hold&apos;em</h1>
-          <p className="t-stencil text-seal text-[44px] leading-none mt-6">Nobody sees your cards.</p>
-          <p className="t-stencil text-ink text-[44px] leading-none mt-2">Not even the house.</p>
+          <p className="font-serif italic font-medium text-seal text-[48px] leading-[1.05] mt-6">Nobody sees your cards.</p>
+          <p className="font-serif italic font-medium text-ink text-[48px] leading-[1.05]">Not even the house.</p>
           <p className="mt-8 text-[24px] text-ink-soft max-w-[34ch] leading-snug">
             No-Limit Hold&apos;em dealt inside a MagicBlock Private Ephemeral Rollup on Solana.
           </p>
@@ -111,7 +111,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
           ].map(([n, w, t]) => (
             <div key={w} className="frame-light border p-7">
               <div className="font-serif text-[56px] text-brass-light leading-none">{n}</div>
-              <div className="t-stencil text-[40px] text-paper mt-2">{w}</div>
+              <div className="t-display text-[44px] text-paper mt-2">{w}</div>
               <p className="mt-3 text-[19px] text-paper/75 leading-snug">{t}</p>
             </div>
           ))}
@@ -221,7 +221,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
             ].map(([a, r]) => (
               <tr key={a} className="border-t border-paper/20">
                 <td className="py-4 pr-4 text-[22px] text-paper/85">{a}</td>
-                <td className="py-4 t-stencil text-[22px] text-seal text-right whitespace-nowrap">✕ {r}</td>
+                <td className="py-4 t-display text-[24px] text-seal text-right whitespace-nowrap">✕ {r}</td>
               </tr>
             ))}
           </tbody>

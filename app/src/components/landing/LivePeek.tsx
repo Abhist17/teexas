@@ -179,7 +179,7 @@ export function LivePeek() {
                   ))}
                 </AnimatePresence>
                 {lines.some((l) => l.tone === "deny") && !running && (
-                  <motion.div initial={{ opacity: 0, scale: 1.3 }} animate={{ opacity: 1, scale: 1 }} className="mt-6 t-stencil text-[30px] text-seal">
+                  <motion.div initial={{ opacity: 0, scale: 1.3 }} animate={{ opacity: 1, scale: 1 }} className="mt-6 t-display text-[34px] text-seal">
                     Access denied
                   </motion.div>
                 )}

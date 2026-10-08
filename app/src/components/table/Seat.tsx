@@ -201,9 +201,9 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               <span className={`truncate font-display font-extrabold uppercase leading-none ${compact ? "text-[14px]" : "text-[17px]"}`}>
                 {name}
               </span>
-              {isBot && <span className="t-label !text-[8px] text-ink-faint">bot</span>}
+              {isBot && <span className="t-label !text-[10px] text-ink-faint">bot</span>}
             </div>
-            {style && !compact && <div className="t-label !text-[8px] text-ink-faint leading-none mt-1 whitespace-nowrap truncate">{style}</div>}
+            {style && !compact && <div className="t-label !text-[10px] text-ink-faint leading-none mt-1 whitespace-nowrap truncate">{style}</div>}
             <div className={`t-num font-semibold leading-none mt-1 ${compact ? "text-[12px]" : "text-[14px]"}`}>
               {chips(seat.stack)}
             </div>
@@ -215,7 +215,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className={`t-label !text-[9px] text-center py-0.5 ${
+              className={`t-label !text-[10px] text-center py-0.5 ${
                 seat.shown && shown && !busted ? "bg-brass-light text-ink" : allIn ? "bg-seal text-paper" : "bg-ink text-paper"
               }`}
             >

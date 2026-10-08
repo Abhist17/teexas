@@ -28,10 +28,10 @@ export function Hero() {
             <br />
             sees your
             <br />
-            cards.
+            cards<span aria-hidden className="inline-block w-[0.11em] h-[0.11em] ml-[0.05em] bg-seal" /><span className="sr-only">.</span>
           </motion.h1>
           <motion.p
-            className="t-stencil text-seal text-[clamp(26px,4.4vw,62px)] leading-none mt-4"
+            className="font-serif italic font-medium text-seal text-[clamp(30px,4.2vw,58px)] leading-[1.05] mt-5 tracking-[-0.01em]"
             initial={{ opacity: 0, x: -16 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.7, delay: 0.35 }}

@@ -20,7 +20,7 @@ export default function OgCard() {
           <br />
           your cards.
         </h1>
-        <p className="t-stencil text-seal text-[46px] leading-none mt-4">Not even the house.</p>
+        <p className="font-serif italic font-medium text-seal text-[52px] leading-[1.05] mt-4">Not even the house.</p>
         <p className="mt-7 text-[23px] text-ink-soft leading-snug max-w-[30ch]">
           No-Limit Hold&apos;em dealt inside a MagicBlock Private Ephemeral Rollup on Solana.
         </p>

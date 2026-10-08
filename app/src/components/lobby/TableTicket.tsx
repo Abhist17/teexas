@@ -45,16 +45,16 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
       className="group relative grid grid-cols-[86px_1fr] sm:grid-cols-[120px_1fr_auto] border border-ink bg-paper hover:bg-[#f3ecdc] transition-colors"
     >
       <div className="relative border-r-2 border-dashed border-ink/50 flex flex-col items-center justify-center py-4 overflow-hidden">
-        <Rosette seed={t.address.toBase58()} variant="medallion" lines={8} className="absolute w-28 h-28 text-note/25" />
-        <span className="relative t-serial !text-[11px]">{serial(t.tableId.toString())}</span>
-        <span className="relative font-display font-extrabold text-[40px] leading-none mt-1">
+        <Rosette seed={t.address.toBase58()} variant="medallion" lines={8} className="absolute w-28 h-28 text-note/15" />
+        <span className="relative font-display font-extrabold text-[40px] leading-none">
           {t.seated}/{t.maxPlayers}
         </span>
-        <span className="relative t-label !text-[9px] text-ink-faint">seated</span>
+        <span className="relative t-label !text-[10px] text-ink-soft mt-1.5">seated</span>
       </div>
       <div className="p-4 sm:p-5 min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className={`t-label !text-[10px] px-2 py-1 ${st.tone}`}>{st.label}</span>
+          <span className="t-serial !text-[11px]">{serial(t.tableId.toString())}</span>
           {seatedHere && <span className="t-label !text-[10px] px-2 py-1 border border-ink">Your seat</span>}
           {t.status === "playing" && (
             <span className="t-label !text-[10px] text-ink-faint">
@@ -65,7 +65,7 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
         <div className="mt-3 grid grid-cols-3 gap-4 max-w-[520px]">
           <Field k="Buy-in" v={t.buyIn ? sol(t.buyIn) : "Free"} />
           <Field k="Blinds" v={`${t.smallBlind}/${t.bigBlind}`} />
-          <Field k="Clock" v={`${t.turnTime}s`} />
+          <Field k="Clock" v={`${t.turnTime} sec`} />
         </div>
         <div className="mt-3 flex items-center gap-1.5" aria-label={`${t.seated} of ${t.maxPlayers} seats taken`}>
           {Array.from({ length: t.maxPlayers }).map((_, i) => {
@@ -97,7 +97,7 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
 function Field({ k, v }: { k: string; v: string }) {
   return (
     <div>
-      <div className="t-label !text-[9px] text-ink-faint">{k}</div>
+      <div className="t-label !text-[10px] text-ink-faint">{k}</div>
       <div className="font-display font-bold text-[21px] leading-none mt-1 uppercase">{v}</div>
     </div>
   );

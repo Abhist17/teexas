@@ -190,7 +190,7 @@ export function PracticeTable({ highlight = false }: { highlight?: boolean }) {
               <Rosette seed={`bot-${name}`} variant="medallion" lines={6} className="w-5 h-5 text-brass-light" />
               <span className="flex flex-col items-start leading-none">
                 <span className="font-display font-bold uppercase text-[15px] tracking-wide">{name}</span>
-                <span className="t-label !text-[8px] opacity-80 mt-1">{PERSONALITY[name]?.style}</span>
+                <span className="t-label !text-[10px] opacity-80 mt-1">{PERSONALITY[name]?.style}</span>
               </span>
             </button>
           ))}

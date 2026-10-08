@@ -4,6 +4,10 @@
  * Teexas art direction: "security printing at the 1939 World's Fair".
  * Cream banknote paper, engraved guilloché line work, vermilion seals,
  * Art-Deco display type, and a felt card room lit like a pavilion at night.
+ *
+ * Type roles: Big Shoulders Inline for one page title, Big Shoulders for
+ * headings and numbers, Newsreader for reading and italic accents, Plex Mono
+ * for labels (never below 10px).
  */
 
 @theme {
@@ -27,7 +31,6 @@
 
   --font-display: var(--font-shoulders), "Arial Narrow", sans-serif;
   --font-inline: var(--font-shoulders-inline), var(--font-shoulders), sans-serif;
-  --font-stencil: var(--font-shoulders-stencil), var(--font-shoulders), sans-serif;
   --font-serif: var(--font-newsreader), Georgia, serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 
@@ -83,12 +86,6 @@ body {
     line-height: 0.86;
     text-transform: uppercase;
     letter-spacing: 0.005em;
-  }
-  .t-stencil {
-    font-family: var(--font-stencil);
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
   .t-label {
     font-family: var(--font-mono);
