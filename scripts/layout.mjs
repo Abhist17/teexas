@@ -84,9 +84,16 @@ for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1920, 1080], [390,
 }
 await page.setViewportSize({ width: 1440, height: 900 });
 // Finish quickly: shove until the game ends.
+let sawBust = false;
 const start = Date.now();
 while (Date.now() - start < 240_000) {
   if (await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)) break;
+  if (!sawBust && (await page.getByRole("dialog", { name: "You're out" }).isVisible().catch(() => false))) {
+    sawBust = true;
+    await page.screenshot({ path: `${OUT}/busted.png` });
+    check("busting offers Leave table", await page.getByRole("dialog", { name: "You're out" }).getByRole("link", { name: "Leave table" }).isVisible());
+    await page.getByRole("button", { name: "Keep watching" }).click();
+  }
   if (await page.getByText("Your move").first().isVisible().catch(() => false)) await shove(page);
   await page.waitForTimeout(500);
 }

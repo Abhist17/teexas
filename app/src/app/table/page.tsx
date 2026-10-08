@@ -180,6 +180,8 @@ function TableInner() {
   }, [t, isBotSeat, create, router]);
 
   const [panel, setPanel] = useState(false);
+  // Out of chips: offer to leave; "Keep watching" hides the card for this table.
+  const [watching, setWatching] = useState(false);
   const [help, setHelp] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -311,6 +313,9 @@ function TableInner() {
             </div>
           )}
           <AnimatePresence>
+            {t.status === "playing" && mySeat !== null && t.seats[mySeat].status === "busted" && !watching && (
+              <Busted place={t.seats[mySeat].place} players={t.seated} practice={t.seats.some((s, i) => s.status !== "empty" && isBotSeat(i))} onWatch={() => setWatching(true)} onRematch={publicKey ? rematch : undefined} />
+            )}
             {t.status === "lobby" && (
               <Boarding
                 t={t}
@@ -593,6 +598,74 @@ function Results({
           )}
           <ErrorNote error={rematchError} />
         </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/** Shown once when you run out of chips: leave, play again, or keep watching. */
+function Busted({
+  place,
+  players,
+  practice,
+  onWatch,
+  onRematch,
+}: {
+  place: number;
+  players: number;
+  practice: boolean;
+  onWatch: () => void;
+  onRematch?: () => Promise<unknown>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="absolute inset-0 z-30 flex overflow-y-auto bg-felt-night/70 backdrop-blur-[2px] p-4"
+    >
+      <motion.div
+        initial={{ y: 20 }}
+        animate={{ y: 0 }}
+        role="dialog"
+        aria-label="You're out"
+        className="relative m-auto w-[min(92vw,440px)] paper frame text-ink p-6 sm:p-7 text-center"
+      >
+        <div className="t-label text-ink-faint">Out of chips</div>
+        <div className="t-display text-[52px] mt-1">
+          {ordinal(place)} of {players}
+        </div>
+        <p className="mt-2 text-[16px] text-ink-soft leading-snug">
+          Good game. Your finish is written on Solana when the table settles, and any unused table funds come back to your
+          wallet automatically. You don&apos;t need to stay.
+        </p>
+        <div className="mt-5 flex flex-col gap-2.5">
+          <Link href="/lobby" className="btn btn-ink">
+            Leave table
+          </Link>
+          {onRematch && practice && (
+            <button
+              className="btn btn-seal"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                setError(null);
+                onRematch().catch((e) => {
+                  setError(e);
+                  setBusy(false);
+                });
+              }}
+            >
+              {busy ? "Dealing…" : "New game vs. the robots"}
+            </button>
+          )}
+          <button className="btn btn-paper !text-[14px]" onClick={onWatch}>
+            Keep watching
+          </button>
+        </div>
+        <ErrorNote error={error} />
       </motion.div>
     </motion.div>
   );

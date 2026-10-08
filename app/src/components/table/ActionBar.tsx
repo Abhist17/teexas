@@ -3,7 +3,8 @@
 import { Actions, isBetting, type PlayerAction, type TableState } from "@teexas/sdk";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { chips } from "@/lib/format";
+import Link from "next/link";
+import { chips, ordinal } from "@/lib/format";
 import { ignoreShortcut } from "@/lib/keys";
 import { buzz, sfx } from "@/lib/sounds";
 import { clockColor, useShotClock } from "./Seat";
@@ -113,6 +114,19 @@ export function ActionBar({
     );
   }
 
+  if (me.status === "busted") {
+    return (
+      <Shell>
+        <span className="t-label !text-[11px] text-paper/70">
+          Out in {ordinal(me.place)} · your result is saved when the game ends
+        </span>
+        <Link href="/lobby" className="btn btn-paper !text-[13px] !py-2 !px-4">
+          Leave table
+        </Link>
+      </Shell>
+    );
+  }
+
   if (!myTurn) {
     const inHand = me.status === "active" || me.status === "allIn";
     return (
@@ -120,9 +134,7 @@ export function ActionBar({
         <div className="flex items-center gap-3 text-paper/70">
           <span className="w-2 h-2 rounded-full bg-brass-light animate-pulse" />
           <span className="t-label !text-[11px]">
-            {me.status === "busted"
-              ? "You're out — watching the rest of the tournament"
-              : me.status === "folded"
+            {me.status === "folded"
                 ? "Folded · your cards stay sealed"
                 : me.status === "allIn"
                   ? "You're all-in · running it out"
