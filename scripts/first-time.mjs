@@ -16,7 +16,7 @@ page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text
 
 const t0 = Date.now();
 await page.goto(`${BASE}/`);
-await page.getByRole("link", { name: /Practice vs\. Elektro/ }).first().click();
+await page.getByRole("link", { name: /Practice vs\. robots/ }).first().click();
 await page.waitForURL(/\/lobby/);
 await page.getByRole("button", { name: "Connect", exact: true }).click();
 await page.getByRole("button", { name: /Guest pass/ }).click();

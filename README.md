@@ -8,7 +8,7 @@
 
 Trustless No-Limit Hold'em on Solana. Cards are dealt inside a **MagicBlock Private Ephemeral Rollup** running on Intel TDX, shuffled by **MagicBlock VRF** mixed with player entropy, and paid out by a Solana vault.
 
-**Live on devnet** · program [`6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme`](https://explorer.solana.com/address/6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme?cluster=devnet)
+**Play it: [teexas.vercel.app](https://teexas.vercel.app)** · live on devnet · program [`6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme`](https://explorer.solana.com/address/6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme?cluster=devnet)
 
 **[▶ Watch the 2-minute demo](https://github.com/Abhist17/teexas/releases/download/v0.1.0/teexas-demo.mp4)** · pitch deck at `/pitch` in the app
 
@@ -22,10 +22,12 @@ Solana Blitz v9 · Crypto World's Fair
 
 ## For judges: try it in 60 seconds
 
-1. Open the live app and press **Connect → Guest pass** for a burner wallet in your browser, no extension needed. It is topped up with test SOL automatically within seconds. Phantom works too, on any network setting: the app sends to devnet itself.
+1. Open **[teexas.vercel.app](https://teexas.vercel.app)** and press **Connect → Guest pass** for a burner wallet in your browser, no extension needed. It is topped up with test SOL automatically within seconds. Phantom works too, on any network setting: the app sends to devnet itself.
 2. In the **Card Room**, pick some robots and press **Deal me in**. That's one signature; then play with the buttons or the keys `F` `C` `R` `A`.
 3. Open the **Proof** tab and press **Try to peek** on any opponent or the deck. The TEE refuses.
-4. On the landing page, **Go ahead. Try to peek.** sends the same requests to a live table and shows the Intel TDX attestation check.
+4. Fold a hand, then press **Show my cards** (or `S`): only your key can make your hand public. Send a reaction with the ☺ button or keys `1`–`8`.
+5. When the game ends, **Post to X** shares a generated result card, and your result appears on the **[leaderboard](https://teexas.vercel.app/leaderboard)**, written on-chain at settlement.
+6. On the landing page, **Go ahead. Try to peek.** sends the same requests to a live table and shows the Intel TDX attestation check.
 
 ## Why this exists
 
@@ -73,6 +75,14 @@ flowchart LR
 4. **Showdown reveals only what poker reveals.** Hands that reach showdown flip to public. Folded hands are never revealed.
 5. **Settle on Solana.** When one player holds every chip, the program wipes the deck and every hand, then commits and undelegates the table and deck. The vault pays the winners: 100% for 2–3 players, 65/35 for 4–6, minus a 2.5% protocol fee on paid tables. The wiped hands come back to Solana afterwards in small batches (`release_hands`), because one commit intent can only carry a few accounts.
 
+### A table that feels alive
+
+- **Show your cards, by choice.** Once a hand is over, `show_hand` updates the caller's own hand permission to public, for example to show a bluff. It checks that the signer is that seat's wallet or session key, so nobody can show someone else's cards. The next deal makes the hand private again.
+- **Reactions.** `emote` writes one of eight reactions to your seat. It is a rollup transaction: free and about 50 ms for everyone at the table.
+- **Robots with styles.** Sparko the maniac (shows his bluffs), Trylon the rock, Perisphere the calling station, Futurama the gambler and Elektro the machine. They run in your browser with their own keys, under the same TEE rules as you.
+- **On-chain leaderboard.** `settle` writes each human's result into a per-wallet `PlayerStats` account (games, wins, paid finishes, hands, SOL won) and bumps protocol-wide counters. Scores can't be submitted or edited by anyone; games against robots rank on their own board.
+- **Share cards.** `/api/card` renders a 1200×630 result image; `/r` is the share page X previews.
+
 ### The shuffle nobody can predict
 
 ```
@@ -118,12 +128,14 @@ npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.confi
 
 | Suite | What it covers |
 |---|---|
-| `cargo test -p teexas` | 11 Rust tests. Hand evaluator categories and ordering; heads-up and 3-way side pots; uncalled-bet refunds; min-raise rules; timeouts and sit-out; blind levels. Plus a **fuzz test: 400 random tournaments of 2–6 players** (random folds, raises, all-ins and timeouts) asserting chip conservation, empty busted seats, unique cards and a single winner. |
-| `yarn test:local` / `yarn test:devnet` | 11 integration tests on a real rollup: a full heads-up Sit & Go from lobby to payout, a **six-player tournament** (many all-ins, side pots, bust order, batched hand release), and the security suite. **All pass on devnet against the real TEE.** |
+| `cargo test -p teexas` | 12 Rust tests. Hand evaluator categories and ordering; heads-up and 3-way side pots; uncalled-bet refunds; min-raise rules; timeouts and sit-out; blind levels. Plus a **fuzz test: 400 random tournaments of 2–6 players** (random folds, raises, all-ins and timeouts) asserting chip conservation, empty busted seats, unique cards and a single winner. |
+| `yarn test:local` / `yarn test:devnet` | 12 integration tests on a real rollup: a full heads-up Sit & Go from lobby to payout (including showing a folded hand, refusing to show mid-hand or someone else's hand, reactions, and the player records written at settlement), a **six-player tournament** (many all-ins, side pots, bust order, batched hand release), and the security suite. **All pass on devnet against the real TEE.** |
 | `node scripts/ui-e2e.mjs` | Headless Chrome plays a full practice tournament through the UI: guest wallet, robots, delegation, play, settlement. |
 | `node scripts/first-time.mjs` | A brand-new visitor with an empty wallet: auto-funded by the faucet, first decision in under 20 s. |
 | `node scripts/two-players.mjs` | Two humans in separate browsers plus a spectator: invite link, paid buy-in, play, payout, rent refunds. |
 | `node scripts/cross-device.mjs` | A player reopens their seat on a second device and keeps playing with their wallet. |
+| `node scripts/features.mjs` | Reactions, folding and showing your cards, the share card, and the leaderboard entry after settlement. |
+| `node scripts/overflow.mjs <url>` | Lists anything wider than the screen at desktop and phone widths. |
 
 The fuzz test earns its keep: it caught a bug where a busted player's stale bets leaked into later side pots. Without the fix it fails on game 1.
 
@@ -168,7 +180,8 @@ cd app && yarn build       # production build (defaults to devnet)
 
 ```
 programs/teexas/        Anchor program
-  src/lib.rs            instructions: lobby, delegation, start_hand/deal (VRF), act, timeout, showdown, finish, settle
+  src/lib.rs            instructions: lobby, delegation, start_hand/deal (VRF), act, show_hand, emote, timeout,
+                        showdown, finish, settle (+ player stats)
   src/poker/engine.rs   pure NLHE state machine: blinds, betting rounds, side pots, busting, places (+ fuzz test)
   src/poker/eval.rs     7-card hand evaluator
 programs/rogue/         adversarial program used by the security suite

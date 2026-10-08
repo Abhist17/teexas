@@ -1,14 +1,16 @@
 # Teexas Hold'em: submission kit
 
-Copy-paste answers for the Solana Blitz v9 form (build.magicblock.app) and the Colosseum Crypto World's Fair form. Fill in the `TODO` link (the Vercel URL) before submitting.
+Copy-paste answers for the Solana Blitz v9 form (build.magicblock.app) and the Colosseum Crypto World's Fair form.
 
 ## Links
 
 | | |
 |---|---|
-| Live app | `TODO: Vercel URL` |
+| Live app | https://teexas.vercel.app |
 | Code | https://github.com/Abhist17/teexas |
-| Pitch deck | `TODO: Vercel URL`/pitch |
+| Pitch deck | https://teexas.vercel.app/pitch |
+| Leaderboard | https://teexas.vercel.app/leaderboard |
+| X | https://x.com/teexas_ |
 | Program (devnet) | [`6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme`](https://explorer.solana.com/address/6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme?cluster=devnet) |
 | Demo video | https://github.com/Abhist17/teexas/releases/download/v0.1.0/teexas-demo.mp4 |
 
@@ -37,13 +39,21 @@ Teexas Hold'em
 - **Automatic settlement.** When one player holds every chip, the program wipes the deck and hands, commits the table back to Solana, and the vault pays the winners (65/35 for 4 to 6 players) minus a 2.5% protocol fee.
 - **Unstoppable.** Every step that advances a game is permissionless and free on the rollup. Every player's browser, and every *spectator's*, acts as a croupier, and a headless keeper can drive any table.
 
+**A table that feels alive.**
+
+- **Show your cards, by choice.** After a hand, a player can flip their own hand public (`show_hand`), for example to show off a bluff. Only the owner's key can do it. It is an ephemeral permission update, and the next deal makes the hand private again.
+- **Reactions.** Eight emotes (keys 1–8) are rollup transactions that cost nothing and land in about 50 ms for everyone at the table.
+- **Five house robots, five styles.** A maniac who shows his bluffs, a rock, a calling station, a gambler and a machine. They run in the player's browser under the same TEE rules as humans, so anyone can play a full tournament alone.
+- **An on-chain leaderboard.** `settle` writes each human's result into a per-wallet `PlayerStats` account (games, wins, paid finishes, SOL won), plus protocol-wide counters. Nobody submits a score and nobody can edit one. Games against robots rank on a separate board.
+- **Share your result.** The results screen posts to X with a generated card ("I won. Nobody saw my cards.").
+
 **Proof, not promises.**
 
 - A security suite attacks live tables as an opponent, as a stranger, without a token, and with a **rogue on-chain program that copies a private hand into a public account**. On devnet, MagicBlock's production TEE answers that last attack with `403 Access denied`.
 - The landing page sends real requests for a live table's deck and a player's hand, and shows the enclave refusing. The browser also verifies the TEE's Intel TDX attestation.
-- 11 Rust tests, including a fuzz test of 400 random tournaments that checks chip conservation, plus 11 integration tests that all pass on devnet against the real TEE.
+- 12 Rust tests, including a fuzz test of 400 random tournaments that checks chip conservation, plus 12 integration tests that all pass on devnet against the real TEE (heads-up, six-max, show-your-cards, reactions, stats and the security suite).
 
-**Design.** The art direction is "security printing at the 1939 World's Fair": procedurally generated banknote guilloché (every player and every hand gets its own rosette), vermilion seals, and Art Deco *Big Shoulders* type. The practice robots are named after the stars of the 1939 fair (Elektro, Sparko, Trylon, Perisphere, Futurama), so judges can play a full tournament alone.
+**Design.** The art direction is "security printing at the 1939 World's Fair": procedurally generated banknote guilloché (every player and every hand gets its own rosette), vermilion seals, and Art Deco *Big Shoulders* type. The practice robots are named after the stars of the 1939 fair: Elektro, Sparko, Trylon, Perisphere and Futurama.
 
 ## MagicBlock features used
 
@@ -52,6 +62,7 @@ Teexas Hold'em
 - **VRF.** Scoped randomness requested from inside the rollup, with a `#[vrf_callback]` that shuffles and deals.
 - **Delegation lifecycle.** `#[delegate]`, `#[commit]`, `#[ephemeral]` and `MagicIntentBundleBuilder::commit_and_undelegate`, with batched hand release sized to the committor's intent limit.
 - **Session-key pattern.** A table-scoped burner key for popup-free play that can never move funds.
+- **Player-controlled permissions.** `show_hand` lets a hand's owner update its ephemeral permission to public; nobody else can.
 
 ## Business model (Colosseum)
 
@@ -69,4 +80,4 @@ Teexas Hold'em
 
 ## Tech stack
 
-Anchor 1.0 (Rust) · ephemeral-rollups-sdk 0.16 · MagicBlock VRF · TypeScript SDK shared by the tests, app and keeper · Next.js 16 static app · Tailwind 4 · Motion.
+Anchor 1.0 (Rust) · ephemeral-rollups-sdk 0.16 · MagicBlock VRF · TypeScript SDK shared by the tests, app and keeper · Next.js 16 on Vercel (with a devnet faucet route and generated share images) · Tailwind 4 · Motion.

@@ -1,3 +1,4 @@
+// Lists elements wider than the viewport at desktop and phone widths: node scripts/overflow.mjs <url>
 import { chromium } from "playwright-core";
 const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true });
 for (const [w, h] of [[1440, 900], [390, 844]]) {

@@ -2,7 +2,7 @@
 
 Everything needed to set up and launch the X account. Assets are in `docs/brand/x/`. Regenerate them with `node scripts/brand-assets.mjs` while the app is running.
 
-Before posting, replace `<LIVE_URL>` with the Vercel URL.
+The site is live at https://teexas.vercel.app.
 
 ## Profile
 
@@ -12,8 +12,8 @@ Before posting, replace `<LIVE_URL>` with the Vercel URL.
 | Header | `docs/brand/x/teexas-banner.png` (3000×1000, the 1500×500 layout at 2×) |
 | Name | Teexas Hold'em |
 | Bio | Poker where nobody sees your cards. Not even the house. No-Limit Hold'em dealt inside a @magicblock TEE on @solana. Play free on devnet ↓ |
-| Location | The 1939 World's Fair |
-| Website | `<LIVE_URL>` |
+| Location | Solana |
+| Website | teexas.vercel.app |
 
 The bio is 137 characters (X allows 160).
 
@@ -67,7 +67,7 @@ Attach the demo video to post 1, and the images where noted. Every post is under
 **7/**
 > Play free right now on devnet: a Guest pass funds itself in seconds, no wallet extension needed. Warm up against Elektro, Sparko and the other robots of the 1939 World's Fair.
 >
-> <LIVE_URL>
+> teexas.vercel.app
 
 **8/**
 > Built for #SolanaBlitz v9 (Crypto World's Fair) with @magicblock: Private ER, VRF, ephemeral permissions.
@@ -81,12 +81,14 @@ Attach the demo video to post 1, and the images where noted. Every post is under
 | Day | Post | Attach |
 |---|---|---|
 | 1 | The pinned thread above | Demo video |
-| 2 | "Go ahead. Try to peek." The live peek button on the landing page sends real requests for a table's deck, and the enclave refuses. Link to `<LIVE_URL>/#proof`. | `teexas-post-peek.png` |
+| 2 | "Go ahead. Try to peek." The live peek button on the landing page sends real requests for a table's deck, and the enclave refuses. Link to `teexas.vercel.app/#proof`. | `teexas-post-peek.png` |
 | 3 | A design post: the guilloché patterns are generated from layered polar waves, the same technique banknotes use against forgery, and every hand gets its own card back. | `docs/media/landing-hero.jpg` |
 | 4 | An engineering post: our fuzz test plays 400 random tournaments and caught a real bug where busted players' stale bets leaked into later side pots. | A screenshot of the test output |
-| 5 | Meet the robots: Elektro, Sparko, Trylon, Perisphere and Futurama, named after the stars of the 1939 World's Fair. Even they can't see your cards. | `docs/media/table-midhand.jpg` |
-| 6 | A challenge: "Beat Elektro, screenshot the PAID stamp, tag us." Repost the best ones. | `docs/media/results.jpg` |
-| 7 | Recap with numbers (tables played, hands dealt) and what's next: mainnet free rolls and USDC buy-ins. | Pitch deck slide 12 |
+| 5 | Meet the robots: Sparko the maniac (he shows his bluffs), Trylon the rock, Perisphere the calling station, Futurama the gambler and Elektro the machine. Even they can't see your cards. | `docs/media/table-midhand.jpg` |
+| 6 | A challenge: "Beat the robots and press Post to X on the results screen." Repost the best result cards, and the top of teexas.vercel.app/leaderboard. | A result card from `/api/card` |
+| 7 | Recap with the real numbers from the leaderboard page (hands dealt, players, tables) and what's next: mainnet free rolls and USDC buy-ins. | Screenshot of teexas.vercel.app/leaderboard |
+
+Any day: "Fold, then show." Showing a bluff is a permission change only the card's owner can make. A 10-second clip of the Show my cards button and the "Shown by choice" ribbon makes a good standalone post.
 
 ## Engagement
 
@@ -99,5 +101,5 @@ Attach the demo video to post 1, and the images where noted. Every post is under
 ## Reply templates
 
 - **"Is this real money?"** → "On devnet it's free test SOL, so anyone can play right now. Mainnet starts with free rolls."
-- **"How do I know the dealer can't cheat?"** → "The dealer is code running inside an Intel TDX enclave. Try it yourself: the Proof tab asks the enclave for your opponent's cards and it refuses. <LIVE_URL>/#proof"
+- **"How do I know the dealer can't cheat?"** → "The dealer is code running inside an Intel TDX enclave. Try it yourself: the Proof tab asks the enclave for your opponent's cards and it refuses. teexas.vercel.app/#proof"
 - **"TEEs can be broken."** → "True, a TEE is a hardware trust assumption, not math. We picked it because it's the only option fast enough for real-time poker today, and we publish exactly what's private and why."
