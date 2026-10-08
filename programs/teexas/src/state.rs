@@ -11,8 +11,11 @@ pub const MAX_SEATS: usize = 6;
 pub const NO_CARD: u8 = 255;
 pub const NO_SEAT: u8 = 255;
 
-/// Consecutive timeouts before a player is marked as sitting out (auto-fold).
-pub const SIT_OUT_AFTER_TIMEOUTS: u8 = 2;
+/// Consecutive timeouts before a player is marked away (sitting out). One, as
+/// in big online card rooms: after the first expired shot clock the table never
+/// waits for an absent player again; their turns check or fold at once until
+/// they sit back in.
+pub const SIT_OUT_AFTER_TIMEOUTS: u8 = 1;
 /// Seconds the result of a hand stays on screen before the next one can start.
 pub const HAND_OVER_DELAY_FOLD: i64 = 3;
 pub const HAND_OVER_DELAY_SHOWDOWN: i64 = 5;

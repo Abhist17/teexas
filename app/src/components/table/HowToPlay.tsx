@@ -71,7 +71,8 @@ export function HowToPlay({ open, onClose }: { open: boolean; onClose: () => voi
                   <kbd className="t-label">F</kbd> fold · <kbd className="t-label">C</kbd> check or call · <kbd className="t-label">R</kbd> raise ·{" "}
                   <kbd className="t-label">A</kbd> picks all-in, then <kbd className="t-label">R</kbd>. The ring around your seat is the shot
                   clock. After a hand, <kbd className="t-label">S</kbd> shows your cards; <kbd className="t-label">1</kbd>–<kbd className="t-label">8</kbd>{" "}
-                  send a reaction.
+                  send a reaction. Let the clock run out and you&apos;re marked away: the table checks or folds for you, never waits,
+                  until you press I&apos;m back.
                 </p>
               </div>
             </div>

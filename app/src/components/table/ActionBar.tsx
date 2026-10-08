@@ -87,7 +87,10 @@ export function ActionBar({
   if (me.sittingOut) {
     return (
       <Shell>
-        <p className="font-serif italic text-[18px] text-paper/80">You were sitting out after timing out.</p>
+        <p className="text-[16px] sm:text-[18px] text-paper/85 leading-snug">
+          <span className="font-semibold text-brass-light">You&apos;re marked away.</span> Your clock ran out, so the table checks
+          or folds for you and nobody waits. Come back in whenever you&apos;re ready.
+        </p>
         <button className="btn btn-seal" onClick={onSitIn}>
           I&apos;m back
         </button>

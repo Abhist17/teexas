@@ -122,6 +122,12 @@ export function useLedger(table: TableState | null, nameOf: (seat: number) => st
         push("result", `${who} ${who === "You" ? "show" : "shows"} ${who === "You" ? "your" : "their"} cards by choice`, s.index);
       }
       if (s.emoteCount !== before.emoteCount) push("action", `${who} ${EMOTES[s.emote] ?? ""}`, s.index);
+      if (s.sittingOut && !before.sittingOut) {
+        push("system", `${who} ${who === "You" ? "are" : "is"} away · ${who === "You" ? "your" : "their"} turns now check or fold automatically`, s.index);
+      }
+      if (!s.sittingOut && before.sittingOut && s.status !== "busted") {
+        push("system", `${who} ${who === "You" ? "are" : "is"} back`, s.index);
+      }
     }
     if (t.status !== p.status) {
       if (t.status === "playing") push("system", "Table delegated to the private rollup · cards will be dealt inside the TEE");

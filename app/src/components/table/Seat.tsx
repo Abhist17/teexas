@@ -138,7 +138,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
     : seat.shown && shown
       ? "Shown by choice"
       : seat.sittingOut
-      ? "Sitting out"
+      ? "Away"
       : allIn
         ? "All-in"
         : folded

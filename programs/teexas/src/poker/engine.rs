@@ -800,6 +800,25 @@ mod tests {
         apply_timeout(&mut t, &mut d, 31).unwrap();
         assert_eq!(t.phase, Phase::HandOver);
         assert_eq!(t.seats[0].timeouts, 1);
+        // One expired clock marks the player away...
+        assert!(t.seats[0].sitting_out);
+
+        // ...and from then on the table never waits for them: their turns are
+        // played (check or fold) the moment they come up.
+        for hand in 0..6 {
+            begin_hand(&mut t).unwrap();
+            deal_hand(&mut t, &mut d, &[hand as u8 + 9; 32], 100 + hand * 10);
+            assert_ne!(t.turn, 0, "an away seat never holds the turn");
+            while t.turn != NO_SEAT {
+                let now = 100 + hand * 10 + 1;
+                let turn = t.turn;
+                apply_action(&mut t, &mut d, turn, PlayerAction::Call, now).unwrap();
+                assert_ne!(t.turn, 0, "an away seat never holds the turn");
+            }
+            if t.phase == Phase::Showdown || t.status != TableStatus::Playing {
+                break;
+            }
+        }
     }
 
     /// Tiny deterministic PRNG for the fuzz test.
