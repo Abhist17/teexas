@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { chips } from "@/lib/format";
 import { bestFive } from "@/lib/poker";
 import { Rosette } from "../brand/Rosette";
-import { Chip } from "../cards/Chip";
+import { ChipPile } from "../cards/ChipPile";
+import { sfx } from "@/lib/sounds";
 import { PlayingCard } from "../cards/PlayingCard";
 import { EmptySeat, SeatBadge } from "./Seat";
 
@@ -97,6 +98,21 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
     return new Set(bestFive([...hole, ...table.community]));
   }, [table.phase, table.seats, table.community, mySeat, myHand, revealed]);
   const visibleBoard = board.filter((c) => c !== 255).length;
+  const middle = table.pot - table.seats.reduce((sum, x) => sum + x.streetBet, 0);
+
+  // A bet keeps its identity until it is cleared into the pot, so chips only
+  // sweep to the middle when a betting round really ends (not on every phase change).
+  const bets = useRef<{ hand: number; amount: number[]; epoch: number[] }>({ hand: -1, amount: [], epoch: [] });
+  const b = bets.current;
+  if (b.hand !== table.handNumber) {
+    b.hand = table.handNumber;
+    b.amount = [];
+    b.epoch = [];
+  }
+  table.seats.forEach((s, i) => {
+    if ((b.amount[i] ?? 0) > 0 && s.streetBet === 0) b.epoch[i] = (b.epoch[i] ?? 0) + 1;
+    b.amount[i] = s.streetBet;
+  });
 
   return (
     <div
@@ -139,13 +155,15 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9 }}
-              className="mb-3 flex items-center gap-2 bg-paper text-ink border border-ink px-3 py-1.5 shadow-[3px_3px_0_var(--color-ink)]"
+              className="mb-3 flex items-end gap-3"
             >
-              <Chip amount={table.pot} size={18} />
-              <span className="t-label !text-[10px] text-ink-faint">Pot</span>
-              <span className="t-num font-semibold text-[15px]">
-                <Counter value={table.pot} />
-              </span>
+              {middle > 0 && <ChipPile amount={middle} chip={compact ? 24 : 34} columns={4} />}
+              <div className="flex items-center gap-2 bg-paper text-ink border border-ink px-3 py-1.5 shadow-[3px_3px_0_var(--color-ink)]">
+                <span className="t-label !text-[10px] text-ink-faint">Pot</span>
+                <span className="t-num font-semibold text-[15px]">
+                  <Counter value={table.pot} />
+                </span>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -175,21 +193,47 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
         </div>
       </div>
 
-      {/* Street bets */}
-      {table.seats.map((s) =>
-        s.streetBet > 0 && s.index < n ? (
-          <motion.div
-            key={`bet-${s.index}-${table.handNumber}`}
-            className="absolute -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 bg-felt-night/80 border border-brass/40 rounded-full pl-1 pr-2.5 py-0.5"
-            style={pos(s.index, 0.56)}
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-          >
-            <Chip amount={s.streetBet} size={18} />
-            <span className="t-num text-[12px] text-paper">{chips(s.streetBet)}</span>
-          </motion.div>
-        ) : null,
-      )}
+      {/* Street bets: chips slide out from the seat, then sweep into the pot when the round ends. */}
+      <AnimatePresence>
+        {table.seats.map((s) =>
+          s.streetBet > 0 && s.index < n ? (
+            <motion.div
+              key={`bet-${s.index}-${table.handNumber}-${b.epoch[s.index] ?? 0}`}
+              className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 pointer-events-none"
+              initial={{ ...pos(s.index, 0.86), opacity: 0, scale: 0.8 }}
+              animate={{ ...pos(s.index, 0.56), opacity: 1, scale: 1 }}
+              exit={{ left: "50%", top: compact ? "38%" : "36%", opacity: 0, scale: 0.7 }}
+              transition={{ duration: 0.45, ease: [0.2, 0.9, 0.1, 1] }}
+            >
+              <motion.div key={s.streetBet} initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={{ duration: 0.25 }}>
+                <ChipPile amount={s.streetBet} chip={compact ? 20 : 28} columns={3} maxHeight={8} />
+              </motion.div>
+              <span className="t-num text-[11px] leading-none text-paper bg-felt-night/85 border border-brass/40 rounded-full px-2 py-0.5">
+                {chips(s.streetBet)}
+              </span>
+            </motion.div>
+          ) : null,
+        )}
+      </AnimatePresence>
+
+      {/* Payout: the pot slides to each winner when the hand ends. */}
+      <AnimatePresence>
+        {table.phase === "handOver" &&
+          table.seats.map((s) =>
+            s.lastWon > 0 && s.index < n ? (
+              <motion.div
+                key={`win-${table.handNumber}-${s.index}`}
+                className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20"
+                initial={{ left: "50%", top: compact ? "40%" : "38%", opacity: 1, scale: 1 }}
+                animate={{ ...pos(s.index, 0.82), opacity: [1, 1, 0], scale: [1, 1, 0.8] }}
+                transition={{ duration: 1.3, delay: 0.5, ease: [0.3, 0.8, 0.2, 1], opacity: { duration: 1.3, delay: 0.5, times: [0, 0.75, 1] } }}
+                onAnimationStart={() => sfx.cascade()}
+              >
+                <ChipPile amount={s.lastWon} chip={compact ? 24 : 34} columns={4} />
+              </motion.div>
+            ) : null,
+          )}
+      </AnimatePresence>
 
       {/* Seats */}
       {Array.from({ length: n }).map((_, i) => {

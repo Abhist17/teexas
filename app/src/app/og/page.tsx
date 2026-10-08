@@ -2,6 +2,7 @@ import { LogoMark } from "@/components/brand/Logo";
 import { Rosette } from "@/components/brand/Rosette";
 import { Seal } from "@/components/brand/Seal";
 import { PlayingCard } from "@/components/cards/PlayingCard";
+import { Stop } from "@/components/brand/Stop";
 
 /** 1200×630 social card, captured to public/og.png by scripts/og.mjs. */
 export default function OgCard() {
@@ -13,12 +14,11 @@ export default function OgCard() {
         <div className="flex items-center gap-4 t-label text-ink-faint">
           <LogoMark className="w-9 h-9" />
           <span>Teexas Hold&apos;em</span>
-          <span className="t-serial">Nº 0000001</span>
         </div>
         <h1 className="t-inline text-[112px] mt-5">
           Nobody sees
           <br />
-          your cards.
+          your cards<Stop />
         </h1>
         <p className="font-serif italic font-medium text-seal text-[52px] leading-[1.05] mt-4">Not even the house.</p>
         <p className="mt-7 text-[23px] text-ink-soft leading-snug max-w-[30ch]">

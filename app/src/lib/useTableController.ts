@@ -38,6 +38,9 @@ export interface Bot {
 }
 
 export type ActivityKind = "info" | "tx" | "error";
+
+/** How a move reads in the activity feed. */
+const MOVE_WORDS: Record<string, string> = { fold: "fold", check: "check", call: "call", raise: "raise", allIn: "all-in" };
 export interface Activity {
   id: number;
   at: number;
@@ -162,7 +165,7 @@ export function useTableController(
       try {
         const sig = await sendAsMe((pk) => client.actIx(pk, id, action));
         actedAt.current = t.seq;
-        emit("tx", `You: ${Object.keys(action)[0]}`, sig, "er");
+        emit("tx", `You: ${MOVE_WORDS[Object.keys(action)[0]] ?? Object.keys(action)[0]}`, sig, "er");
       } catch (e) {
         const known = programError(e);
         // The hand moved on (a timeout, the last caller): nothing to report.

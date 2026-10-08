@@ -6,6 +6,7 @@ import { useState } from "react";
 import { PlayingCard } from "../cards/PlayingCard";
 import { Rosette } from "../brand/Rosette";
 import { Seal } from "../brand/Seal";
+import { Stop } from "../brand/Stop";
 
 const ACE_SPADES = 3 * 13 + 12;
 const KING_SPADES = 3 * 13 + 11;
@@ -24,7 +25,7 @@ export function Hero() {
             <br />
             sees your
             <br />
-            cards<span aria-hidden className="inline-block w-[0.11em] h-[0.11em] ml-[0.05em] bg-seal" /><span className="sr-only">.</span>
+            cards<Stop />
           </h1>
           <p className="font-serif italic font-medium text-seal text-[clamp(30px,4.2vw,58px)] leading-[1.05] mt-5 tracking-[-0.01em] rise rise-late">
             Not even the house.

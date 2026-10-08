@@ -123,7 +123,9 @@ async function main() {
       if (info?.owner.equals(PROGRAM_ID)) continue; // back on Solana: handled below
       const alive = t.seats.filter((s) => s.status !== "empty" && s.status !== "busted");
       if (t.blindIncreaseHands === 0 && alive.every((s) => s.sittingOut)) continue; // legacy fixed-blind loop
-      if (idleFor(t.address.toBase58(), `${t.status}:${t.seq}:${t.phase}`) < grace) continue;
+      // Everyone left (all sitting out): no browser will act, so no need to wait.
+      const away = alive.length > 0 && alive.every((s) => s.sittingOut);
+      if (idleFor(t.address.toBase58(), `${t.status}:${t.seq}:${t.phase}`) < (away ? 0 : grace)) continue;
       try {
         const did = await stepRollup(tee, t);
         if (did) log(`table ${t.tableId}: ${did}`);

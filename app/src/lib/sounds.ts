@@ -93,6 +93,15 @@ export const sfx = {
     if (!a) return;
     tone(a, 1760, 0.05, 0.05, 0, "square");
   },
+  /** The pot pushed to a winner: a short cascade of chips. */
+  cascade() {
+    const a = audio();
+    if (!a) return;
+    for (let i = 0; i < 6; i++) {
+      tone(a, 2600 + Math.random() * 900, 0.05, 0.07, i * 0.06, "triangle");
+      tone(a, 1900 + Math.random() * 600, 0.06, 0.05, i * 0.06 + 0.025, "triangle");
+    }
+  },
   /** A reaction bubble. */
   pop() {
     const a = audio();

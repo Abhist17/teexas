@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { LogoMark } from "@/components/brand/Logo";
+import { withStops } from "@/components/brand/Stop";
 import { GuillocheBand, Rosette } from "@/components/brand/Rosette";
 import { Seal } from "@/components/brand/Seal";
 import { PlayingCard } from "@/components/cards/PlayingCard";
@@ -37,7 +38,7 @@ function Assets() {
             <LogoMark className="w-8 h-8" />
             <span>Teexas Hold&apos;em · live on Solana devnet</span>
           </div>
-          <h1 className="t-inline text-[104px] leading-[0.88] mt-4">Nobody sees your cards.</h1>
+          <h1 className="t-inline text-[104px] leading-[0.88] mt-4">{withStops("Nobody sees your cards.")}</h1>
           <p className="font-serif italic font-medium text-seal text-[58px] leading-[1.05] mt-4">Not even the house.</p>
           <GuillocheBand className="w-[420px] h-6 text-note/60 mt-6" waves={26} lines={5} />
           <p className="mt-4 text-[22px] text-ink-soft">Texas Hold&apos;em dealt inside a MagicBlock TEE · VRF shuffles · paid by Solana</p>
@@ -55,7 +56,7 @@ function Assets() {
           <LogoMark className="w-9 h-9" />
           <span>Teexas Hold&apos;em</span>
         </div>
-        <h1 className="t-inline text-[96px] leading-[0.9] mt-6">Go ahead. Try to peek.</h1>
+        <h1 className="t-inline text-[96px] leading-[0.9] mt-6">{withStops("Go ahead. Try to peek.")}</h1>
         <p className="mt-6 text-[28px] text-paper/80 leading-snug">
           Poker where the dealer is a hardware-sealed vault. Your cards are readable by you alone; the deck by no one.
         </p>

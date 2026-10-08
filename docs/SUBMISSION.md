@@ -37,7 +37,7 @@ Teexas Hold'em
 - **A shuffle nobody can predict.** Each hand is seeded by `SHA-256(MagicBlock VRF output, a private entropy pool, hand number)`. Every player action stirs 32 fresh random bytes into the pool, so neither the VRF oracle nor any player can predict a deal.
 - **Real-time play.** Every action is an ephemeral-rollup transaction: about 50 ms, zero gas, no wallet popups.
 - **Automatic settlement.** When one player holds every chip, the program wipes the deck and hands, commits the table back to Solana, and the vault pays the winners (65/35 for 4 to 6 players) minus a 2.5% protocol fee.
-- **Unstoppable.** Every step that advances a game is permissionless and free on the rollup. Every player's browser, and every *spectator's*, acts as a croupier, and a headless keeper can drive any table.
+- **Unstoppable.** Every step that advances a game is permissionless and free on the rollup. Every player's browser, and every *spectator's*, acts as a croupier, and a keeper running every 10 minutes on GitHub Actions finishes abandoned games, pays the winners and refunds the rent.
 
 **A table that feels alive.**
 
@@ -51,7 +51,8 @@ Teexas Hold'em
 
 - A security suite attacks live tables as an opponent, as a stranger, without a token, and with a **rogue on-chain program that copies a private hand into a public account**. On devnet, MagicBlock's production TEE answers that last attack with `403 Access denied`.
 - The landing page sends real requests for a live table's deck and a player's hand, and shows the enclave refusing. The browser also verifies the TEE's Intel TDX attestation.
-- 12 Rust tests, including a fuzz test of 400 random tournaments that checks chip conservation, plus 15 integration tests that all pass on devnet against the real TEE (lobby rules, heads-up, six-max, show-your-cards, reactions, stats and the security suite).
+- 12 Rust tests, including a fuzz test of 400 random tournaments that checks chip conservation, plus 19 integration tests that all pass on devnet against the real TEE (griefing, lobby rules, heads-up, six-max, show-your-cards, reactions, stats and the security suite).
+- Every permissionless step is hardened against strangers: only someone at the table can delegate it, only to the TEE validator; a hand can't be pulled out of the rollup before the deal; a settlement can't drop a player's result.
 
 **Design.** The art direction is "security printing at the 1939 World's Fair": procedurally generated banknote guilloché (every player and every hand gets its own rosette), vermilion seals, and Art Deco *Big Shoulders* type. The practice robots are named after the stars of the 1939 fair: Elektro, Sparko, Trylon, Perisphere and Futurama.
 

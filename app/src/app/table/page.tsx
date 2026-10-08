@@ -26,6 +26,7 @@ import { shareQuery, tweetUrl, type ShareResult } from "@/lib/share";
 import { useLedger } from "@/lib/useLedger";
 import { useTable } from "@/lib/useTable";
 import { PERSONALITY, useTableController, type Activity, type Bot } from "@/lib/useTableController";
+import { Stop } from "@/components/brand/Stop";
 
 function TableInner() {
   const id = useSearchParams().get("id");
@@ -505,7 +506,7 @@ function Results({
           <div className="t-label text-ink-faint">Final standings · {serial(t.tableId.toString())}</div>
           <h2 className={`t-inline mt-2 ${dense ? "text-[clamp(36px,5vw,48px)]" : "text-[clamp(40px,6vw,58px)]"}`}>{iWon ? (
               <>
-                You won<span aria-hidden className="inline-block w-[0.11em] h-[0.11em] ml-[0.05em] bg-seal" /><span className="sr-only">.</span>
+                You won<Stop />
               </>
             ) : (
               "Tournament over"

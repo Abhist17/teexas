@@ -82,6 +82,7 @@ flowchart LR
 - **Robots with styles.** Sparko the maniac (shows his bluffs), Trylon the rock, Perisphere the calling station, Futurama the gambler and Elektro the machine. They run in your browser with their own keys, under the same TEE rules as you.
 - **On-chain leaderboard.** `settle` writes each human's result into a per-wallet `PlayerStats` account (games, wins, paid finishes, hands, SOL won) and bumps protocol-wide counters. Scores can't be submitted or edited by anyone; games against robots rank on their own board.
 - **Share cards.** `/api/card` renders a 1200×630 result image; `/r` is the share page X previews.
+- **Real chips.** Bets are made up the way a dealer would make change (5, 25, 100, 500, 1K, 5K chips in the house colours), slide out from the player's seat, sweep into the pot when a betting round ends, and the pot slides to the winner.
 
 ### The shuffle nobody can predict
 
@@ -95,7 +96,7 @@ seed = SHA-256( VRF output ‖ entropy pool ‖ hand number )
 
 ### Anyone can keep a game alive
 
-Every step that advances a game (deal, timeout, showdown, finish) is permissionless and free on the rollup. In the app, every player's browser *and every spectator's* acts as a croupier. For headless operation there's a keeper:
+Every step that advances a game (deal, timeout, showdown, finish) is permissionless and free on the rollup. In the app, every player's browser *and every spectator's* acts as a croupier. When everyone has left, a keeper finishes the game: it settles the prize pool, returns the hands and refunds every lamport of rent. It runs every 10 minutes from [GitHub Actions](.github/workflows/keeper.yml) and only touches tables nobody has moved for 20 seconds, so it never races players.
 
 ```bash
 npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.config/solana/id.json
@@ -111,6 +112,8 @@ npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.confi
 | **Delegation lifecycle** | `#[delegate]` on base; `MagicIntentBundleBuilder::commit_and_undelegate` returns the table and deck for settlement, and wiped hands in batches sized to the committor's intent limit. Commits are disabled during play (`commit_frequency_ms = u32::MAX`), so hidden state never reaches the base layer. |
 | **TEE auth & attestation** | `getAuthToken` lets session keys read their own hands without popups. `verifyTeeRpcIntegrity` checks the Intel TDX quote in the browser. |
 | **Session keys** | A table-scoped burner key registered on-chain at `join_table`. The program accepts it for gameplay only; payouts always go to the wallet. |
+| **Player-controlled permissions** | `show_hand` lets a hand's owner (and only them) update its permission to public after a hand. |
+| **Validator pinning** | `delegate_pda` only delegates to MagicBlock's TEE validator, so no account can be sent to a non-private rollup. |
 
 ## We attacked our own tables
 
@@ -124,19 +127,29 @@ npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.confi
 | [A rogue on-chain program](programs/rogue/src/lib.rs) takes your hand as input and copies it into a public account and the logs | **`403 Forbidden: Access denied`** at the TEE gate |
 | Read the deck after the game ends | Wiped before anything is committed back to Solana |
 
+[`tests/griefing.ts`](tests/griefing.ts) and the heads-up suite cover the permissionless steps a stranger could abuse:
+
+| Attempt | Result |
+|---|---|
+| A stranger delegates a seated player's hand before the table does (front-running the start) | Refused: only someone at the table may delegate |
+| Delegate a hand to a validator other than the TEE | Refused |
+| Pull a hand out of the rollup before the first deal (it holds no cards yet) | Refused: only dealt-then-wiped hands can be released |
+| Settle a table while leaving the players' records out, to keep a result off the leaderboard | Refused: every human's record must be passed |
+| Show another player's hand, or your own mid-hand | Refused |
+
 ## Tests
 
 | Suite | What it covers |
 |---|---|
 | `cargo test -p teexas` | 12 Rust tests. Hand evaluator categories and ordering; heads-up and 3-way side pots; uncalled-bet refunds; min-raise rules; timeouts and sit-out; blind levels. Plus a **fuzz test: 400 random tournaments of 2–6 players** (random folds, raises, all-ins and timeouts) asserting chip conservation, empty busted seats, unique cards and a single winner. |
-| `yarn test:local` / `yarn test:devnet` | 15 integration tests on a real rollup: lobby rules (leave and rejoin a seat; once the creator leaves, any seated player can start, a stranger can't), a full heads-up Sit & Go from lobby to payout (including showing a folded hand, refusing to show mid-hand or someone else's hand, reactions, and the player records written at settlement), a **six-player tournament** (many all-ins, side pots, bust order, batched hand release), and the security suite. **All pass on devnet against the real TEE.** |
+| `yarn test:local` / `yarn test:devnet` | 19 integration tests on a real rollup: griefing (front-running delegation, the wrong validator, an early hand release), lobby rules (leave and rejoin a seat; once the creator leaves, any seated player can start, a stranger can't), a full heads-up Sit & Go from lobby to payout (including showing a folded hand, refusing to show mid-hand or someone else's hand, reactions, and the player records written at settlement), a **six-player tournament** (many all-ins, side pots, bust order, batched hand release), and the security suite. **All pass on devnet against the real TEE.** |
 | `node scripts/ui-e2e.mjs` | Headless Chrome plays a full practice tournament through the UI: guest wallet, robots, delegation, play, settlement. |
 | `node scripts/first-time.mjs` | A brand-new visitor with an empty wallet: auto-funded by the faucet, first decision in under 20 s. |
 | `node scripts/two-players.mjs` | Two humans in separate browsers plus a spectator: invite link, paid buy-in, play, payout, rent refunds. |
 | `node scripts/cross-device.mjs` | A player reopens their seat on a second device and keeps playing with their wallet. |
-| `node scripts/features.mjs` | Reactions, folding and showing your cards, the share card, and the leaderboard entry after settlement. |
+| `node scripts/features.mjs` | Reactions, folding and showing your cards, the share card, one-click Play again, no raw errors in the ledger, and the leaderboard entry after settlement. |
 | `node scripts/rejoin.mjs` | Two friends: leave and rejoin a lobby seat, reload, start, close the tab mid-game and come back through the invite link. |
-| `node scripts/layout.mjs` | The table fits the window with no page scroll at 1280×720 to 1920×1080 and on a phone; the shot clock shows; the account panel closes. |
+| `node scripts/layout.mjs` | The table fits the window with no page scroll at 1280×720 to 1920×1080 and on a phone, with every seat clear of the bars; the shot clock shows; the account panel closes; results fit a laptop screen. |
 | `node scripts/overflow.mjs <url>` | Lists anything wider than the screen at desktop and phone widths. |
 
 The fuzz test earns its keep: it caught a bug where a busted player's stale bets leaked into later side pots. Without the fix it fails on game 1.
@@ -157,8 +170,8 @@ The art direction is **security printing at the 1939 World's Fair**: banknote gu
 
 ```bash
 yarn install
-yarn build                 # anchor build + copy IDL into sdk/
-yarn localnet              # base validator + ephemeral rollup + TEE emulator + VRF oracles
+yarn build                 # anchor build (TEE validator only) + copy IDL into sdk/
+yarn localnet              # builds a --features localnet copy, then base + rollup + TEE emulator + VRF oracles
 yarn test:local            # integration + security suites
 cargo test -p teexas       # engine unit tests + fuzz
 yarn dev                   # app on http://localhost:3000 against the local stack
@@ -173,9 +186,11 @@ Against devnet. Two settings matter when deploying the app (for example on Verce
 
 
 ```bash
+./scripts/deploy-devnet.sh # refuses a localnet build, extends if needed, deploys, verifies the bytes
 TEEXAS_NETWORK=devnet yarn test:devnet
 cd app && NEXT_PUBLIC_NETWORK=devnet yarn dev
 cd app && yarn build       # production build (defaults to devnet)
+node scripts/hidden-players.mjs   # keep our own test wallets off the leaderboard
 ```
 
 ## Repository
