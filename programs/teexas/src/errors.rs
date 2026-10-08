@@ -58,4 +58,8 @@ pub enum PokerError {
     StillDelegated,
     #[msg("Arithmetic overflow.")]
     MathOverflow,
+    #[msg("Cards can only be shown once the hand is over.")]
+    CannotShow,
+    #[msg("Unknown reaction.")]
+    BadEmote,
 }

@@ -4,6 +4,8 @@ pub const TABLE_SEED: &[u8] = b"table";
 pub const DECK_SEED: &[u8] = b"deck";
 pub const HAND_SEED: &[u8] = b"hand";
 pub const VAULT_SEED: &[u8] = b"vault";
+pub const PLAYER_SEED: &[u8] = b"player";
+pub const STATS_SEED: &[u8] = b"stats";
 
 pub const MAX_SEATS: usize = 6;
 pub const NO_CARD: u8 = 255;
@@ -12,10 +14,12 @@ pub const NO_SEAT: u8 = 255;
 /// Consecutive timeouts before a player is marked as sitting out (auto-fold).
 pub const SIT_OUT_AFTER_TIMEOUTS: u8 = 2;
 /// Seconds the result of a hand stays on screen before the next one can start.
-pub const HAND_OVER_DELAY_FOLD: i64 = 2;
+pub const HAND_OVER_DELAY_FOLD: i64 = 3;
 pub const HAND_OVER_DELAY_SHOWDOWN: i64 = 5;
 /// Seconds before a shuffle whose VRF callback never arrived may be retried.
 pub const VRF_RETRY_AFTER: i64 = 10;
+/// Number of table reactions (`emote` codes 0..EMOTE_COUNT).
+pub const EMOTE_COUNT: u8 = 8;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
 pub enum TableStatus {
@@ -110,6 +114,12 @@ pub struct Seat {
     pub last_won: u64,
     /// Hand score at the last showdown (0 when not shown).
     pub last_score: u32,
+    /// The player chose to show this hand (`show_hand`), rather than a showdown.
+    pub shown: bool,
+    /// Last table reaction sent by this seat.
+    pub emote: u8,
+    /// Bumped on every reaction so clients can replay a repeated one.
+    pub emote_count: u8,
 }
 
 impl Default for Seat {
@@ -129,6 +139,9 @@ impl Default for Seat {
             permission_ready: false,
             last_won: 0,
             last_score: 0,
+            shown: false,
+            emote: 0,
+            emote_count: 0,
         }
     }
 }
@@ -247,5 +260,48 @@ pub struct PlayerHand {
     pub player: Pubkey,
     pub hand_number: u32,
     pub cards: [u8; 2],
+    pub bump: u8,
+}
+
+/// Lifetime record of one wallet, updated on Solana when a game settles.
+/// Created by `register_player`; robots and burner seats never have one.
+#[account]
+#[derive(InitSpace)]
+pub struct PlayerStats {
+    pub player: Pubkey,
+    /// Games against at least one other human.
+    pub games: u32,
+    /// 1st places in those games.
+    pub wins: u32,
+    /// Finishes in the paid places (1st, or 1st–2nd at 4+ seats).
+    pub cashes: u32,
+    /// Games against the house robots only.
+    pub practice_games: u32,
+    pub practice_wins: u32,
+    /// Hands played across all games.
+    pub hands: u32,
+    /// Lamports paid out to this wallet by settled prize pools.
+    pub won_lamports: u64,
+    /// Lamports paid in as buy-ins.
+    pub buy_in_lamports: u64,
+    /// Best finishing place (0 = none yet).
+    pub best_place: u8,
+    pub last_played: i64,
+    pub bump: u8,
+}
+
+/// Protocol-wide counters for the public stats page.
+#[account]
+#[derive(InitSpace)]
+pub struct GlobalStats {
+    pub tables_created: u64,
+    pub games_settled: u64,
+    /// Games settled with at least two humans at the table.
+    pub ranked_games: u64,
+    pub hands_dealt: u64,
+    /// Human seats across settled games.
+    pub seats_filled: u64,
+    pub prize_paid: u64,
+    pub fees_paid: u64,
     pub bump: u8,
 }

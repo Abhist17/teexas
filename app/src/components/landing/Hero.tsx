@@ -14,11 +14,7 @@ export function Hero() {
   const [mine, setMine] = useState(false);
   return (
     <section className="relative mx-auto max-w-[1360px] px-4 sm:px-8 pt-6 sm:pt-10 pb-16 sm:pb-24">
-      <div className="flex items-center gap-4 t-label text-ink-faint">
-        <span>Trustless Texas Hold&apos;em on Solana</span>
-        <span className="hidden sm:block flex-1 rule-dots" />
-        <span className="t-serial !text-[11px]">Nº 0000001</span>
-      </div>
+      <div className="t-label text-ink-faint">Trustless Texas Hold&apos;em on Solana</div>
 
       <div className="mt-8 grid grid-cols-12 gap-x-8 gap-y-14 items-center">
         <div className="col-span-12 lg:col-span-7">
@@ -52,7 +48,7 @@ export function Hero() {
               Take a seat <span aria-hidden>→</span>
             </Link>
             <Link href="/lobby?practice=1" className="btn btn-paper">
-              Practice vs. Elektro
+              Practice vs. robots
             </Link>
           </div>
           <dl className="mt-10 grid grid-cols-3 max-w-[520px] border-t border-ink/80">
@@ -95,9 +91,6 @@ export function Hero() {
                 </motion.div>
               </div>
             </div>
-            <figcaption className="absolute -bottom-10 left-0 right-0 text-center t-label text-ink-faint">
-              {mine ? "Fig. 1b — …and as seen by you." : "Fig. 1a — Your hand, as seen by everyone else. Hover to look."}
-            </figcaption>
           </figure>
         </div>
       </div>

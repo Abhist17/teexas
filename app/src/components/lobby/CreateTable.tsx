@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { NETWORK, PAID_TABLES } from "@/lib/config";
 import { BOT_NAMES, useCreateTable } from "@/lib/useTables";
+import { PERSONALITY } from "@/lib/useTableController";
 import { Rosette } from "../brand/Rosette";
 import { ErrorNote } from "../ui/ErrorNote";
 import { useWalletModal } from "../ui/WalletModal";
@@ -173,8 +174,8 @@ export function PracticeTable({ highlight = false }: { highlight?: boolean }) {
         <div className="t-label text-brass-light">Practice room · free</div>
         <h2 className="t-display text-[40px] mt-1">Play the robots</h2>
         <p className="mt-3 text-[16px] text-paper/75 leading-snug">
-          Warm up against five house robots. They run in your browser and read only their own cards — the TEE holds
-          them to the same rules as you.
+          Five house robots, five styles: a maniac who shows his bluffs, a rock, a calling station, a gambler and a
+          machine. They run in your browser and read only their own cards. The TEE holds them to the same rules as you.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           {BOT_NAMES.map((name, i) => (
@@ -187,7 +188,10 @@ export function PracticeTable({ highlight = false }: { highlight?: boolean }) {
               aria-pressed={i < bots}
             >
               <Rosette seed={`bot-${name}`} variant="medallion" lines={6} className="w-5 h-5 text-brass-light" />
-              <span className="font-display font-bold uppercase text-[15px] tracking-wide">{name}</span>
+              <span className="flex flex-col items-start leading-none">
+                <span className="font-display font-bold uppercase text-[15px] tracking-wide">{name}</span>
+                <span className="t-label !text-[8px] opacity-70 mt-0.5">{PERSONALITY[name]?.style}</span>
+              </span>
             </button>
           ))}
         </div>

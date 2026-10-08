@@ -97,8 +97,8 @@ export function LivePeek() {
 
   return (
     <section id="proof" className="night text-paper border-b-2 border-ink">
-      <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28 grid grid-cols-12 gap-10">
-        <div className="col-span-12 lg:col-span-5">
+      <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28 grid grid-cols-12 gap-y-10 lg:gap-x-10">
+        <div className="col-span-12 lg:col-span-5 min-w-0">
           <div className="t-label text-brass-light">Live proof</div>
           <h2 className="t-display text-[clamp(48px,6.4vw,92px)] mt-4">
             Go ahead.
@@ -127,9 +127,9 @@ export function LivePeek() {
           </div>
         </div>
 
-        <div className="col-span-12 lg:col-span-7">
+        <div className="col-span-12 lg:col-span-7 min-w-0">
           <div className="frame-light border bg-[#06130d]">
-            <div className="flex items-center justify-between px-5 py-3 border-b border-paper/15">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 border-b border-paper/15">
               <span className="t-label text-paper/60">
                 {tables === null
                   ? "Looking for live tables…"

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { GuillocheBand, Rosette } from "../brand/Rosette";
 import { Seal } from "../brand/Seal";
-import { SuitIcon } from "../cards/PlayingCard";
 
 export function Problem() {
   return (
@@ -33,11 +32,6 @@ export function Problem() {
               </div>
             ))}
           </div>
-          <p className="text-[19px] leading-snug max-w-[58ch]">
-            Teexas removes the trusted dealer entirely. Cards are dealt by a program running inside a{" "}
-            <strong>Trusted Execution Environment</strong>, the vault every account is locked in is enforced by
-            hardware, and the money never leaves Solana.
-          </p>
         </div>
       </div>
     </section>
@@ -74,8 +68,8 @@ export function Exhibits() {
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <div className="t-label text-seal">How the house is kept honest</div>
-            <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4">Three exhibits</h2>
+            <div className="t-label text-seal">How it works</div>
+            <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4">Sealed. Shuffled. Settled.</h2>
           </div>
           <p className="max-w-[44ch] text-[18px] text-ink-soft">
             Built on MagicBlock: a Private Ephemeral Rollup for secrecy and 50 ms gameplay, VRF for the shuffle, and
@@ -84,30 +78,14 @@ export function Exhibits() {
         </div>
         <div className="mt-14 grid md:grid-cols-3 gap-6">
           {EXHIBITS.map((e) => (
-            <article key={e.n} className="paper frame p-7 flex flex-col min-h-[460px] relative overflow-hidden">
-              <Rosette seed={`exhibit-${e.n}`} variant="medallion" className="absolute -right-20 -top-20 w-64 h-64 text-note/30" />
-              <div className="flex items-baseline justify-between">
-                <span className="font-serif text-[76px] leading-none text-seal" style={{ fontVariationSettings: '"opsz" 72' }}>{e.n}.</span>
-                <span className="t-label text-ink-faint">{e.tag}</span>
-              </div>
-              <div className="t-stencil text-[44px] leading-none mt-2">{e.word}</div>
-              <h3 className="font-serif italic text-[24px] mt-3">{e.title}</h3>
-              <p className="mt-4 text-[17px] leading-snug text-ink-soft">{e.body}</p>
-              <div className="mt-auto pt-6">
-                <GuillocheBand className="w-full h-8 text-note/60" waves={10} />
-              </div>
+            <article key={e.n} className="paper frame p-7 flex flex-col relative overflow-hidden">
+              <Rosette seed={`step-${e.n}`} variant="medallion" className="absolute -right-20 -top-20 w-56 h-56 text-note/25" />
+              <span className="relative t-label text-seal">{e.tag}</span>
+              <div className="relative t-stencil text-[44px] leading-none mt-3">{e.word}</div>
+              <h3 className="font-display font-extrabold uppercase text-[22px] leading-tight mt-3">{e.title}</h3>
+              <p className="mt-3 text-[17px] leading-snug text-ink-soft">{e.body}</p>
             </article>
           ))}
-        </div>
-        <div className="mt-6 frame paper-deep p-6 sm:p-7 grid sm:grid-cols-[auto_1fr] gap-6 items-center">
-          <div className="w-20 h-20 rounded-full border-2 border-ink flex items-center justify-center">
-            <SuitIcon suit="d" className="w-9 h-9" color="var(--color-seal)" />
-          </div>
-          <p className="text-[19px] leading-snug">
-            <strong>One signature to sit down.</strong> Your wallet pays the buy-in and authorises a session key that
-            can only act at this table and can never move your funds. After that you play at rollup speed — no
-            popups, no gas.
-          </p>
         </div>
       </div>
     </section>
@@ -125,20 +103,18 @@ const ATTACKS = [
 export function Attacks() {
   return (
     <div className="frame-light border p-6 sm:p-8">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h3 className="t-display text-[34px] text-paper">We attacked our own tables</h3>
         <span className="t-label text-brass-light">tests/security.ts</span>
       </div>
-      <table className="w-full mt-6 text-left">
-        <tbody>
-          {ATTACKS.map(([attack, result]) => (
-            <tr key={attack} className="border-t border-paper/15 align-top">
-              <td className="py-3.5 pr-4 text-[16px] text-paper/85">{attack}</td>
-              <td className="py-3.5 t-label !text-[11px] text-mint text-right whitespace-nowrap">✕ {result}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul className="mt-6">
+        {ATTACKS.map(([attack, result]) => (
+          <li key={attack} className="border-t border-paper/15 py-3.5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-6">
+            <span className="text-[16px] text-paper/85">{attack}</span>
+            <span className="t-label !text-[11px] text-mint sm:text-right sm:shrink-0 sm:max-w-[45%]">✕ {result}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -155,9 +131,25 @@ export function Comparison() {
   return (
     <section className="border-b-2 border-ink">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28">
-        <div className="t-label text-seal">Comparative exhibit</div>
+        <div className="t-label text-seal">Compared</div>
         <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4 max-w-[14ch]">Three ways to deal a card online</h2>
-        <div className="mt-12 overflow-x-auto">
+        {/* Phones: one block per question, Teexas first. */}
+        <dl className="mt-10 sm:hidden border-t-2 border-ink">
+          {ROWS.map(([label, a, b, c]) => (
+            <div key={label} className="py-4 border-b border-ink/25">
+              <dt className="t-label text-ink-faint">{label}</dt>
+              <dd className="mt-2 flex items-baseline justify-between gap-3">
+                <span className="font-display font-extrabold uppercase text-[15px]">Teexas</span>
+                <span className="text-[18px] font-semibold text-right">{c}</span>
+              </dd>
+              <dd className="mt-1 flex justify-between gap-3 text-[14px] text-ink-soft">
+                <span>Card room · {a}</span>
+                <span className="text-right">Mental poker · {b}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-12 overflow-x-auto hidden sm:block">
           <table className="w-full min-w-[720px] border-collapse">
             <thead>
               <tr className="border-b-2 border-ink">
@@ -194,7 +186,7 @@ export function Admission() {
           <div className="p-8 sm:p-12 relative overflow-hidden">
             <Rosette seed="admit" variant="lace" className="absolute -left-40 -bottom-40 w-[520px] h-[520px] text-brass-light/15" />
             <div className="relative">
-              <div className="t-label text-brass-light">Admit one · The Teexas card room</div>
+              <div className="t-label text-brass-light">The Teexas card room</div>
               <h2 className="t-inline text-[clamp(52px,8vw,112px)] mt-4">Sit &amp; Go</h2>
               <p className="mt-4 text-[19px] max-w-[40ch] text-paper/80">
                 Two to six players, escalating blinds, winner takes the vault. Bring friends, or warm up against the house robots.
@@ -211,7 +203,6 @@ export function Admission() {
           </div>
           <div className="relative border-t-2 sm:border-t-0 sm:border-l-2 border-dashed border-paper/40 p-8 flex flex-col items-center justify-center gap-4">
             <Seal word="ADMIT" rim="TEEXAS · NOBODY SEES YOUR CARDS · " className="w-36 h-36" color="var(--color-brass-light)" />
-            <span className="t-serial !text-brass-light">Nº 0000001</span>
           </div>
         </div>
       </div>

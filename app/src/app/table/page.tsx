@@ -9,6 +9,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Rosette } from "@/components/brand/Rosette";
 import { Seal } from "@/components/brand/Seal";
 import { ActionBar } from "@/components/table/ActionBar";
+import { EmoteTray } from "@/components/table/EmoteTray";
 import { HowToPlay } from "@/components/table/HowToPlay";
 import { SidePanel } from "@/components/table/SidePanel";
 import { TableScene } from "@/components/table/TableScene";
@@ -18,11 +19,12 @@ import { useWalletModal } from "@/components/ui/WalletModal";
 import { PAID_TABLES } from "@/lib/config";
 import { alias, chips, ordinal, serial, sol } from "@/lib/format";
 import { BOT_NAMES } from "@/lib/useTables";
-import { isMuted, setMuted, sfx } from "@/lib/sounds";
+import { buzz, isMuted, setMuted, sfx } from "@/lib/sounds";
 import { getSessionKey, loadBots } from "@/lib/storage";
+import { shareQuery, tweetUrl, type ShareResult } from "@/lib/share";
 import { useLedger } from "@/lib/useLedger";
 import { useTable } from "@/lib/useTable";
-import { useTableController, type Activity, type Bot } from "@/lib/useTableController";
+import { PERSONALITY, useTableController, type Activity, type Bot } from "@/lib/useTableController";
 
 function TableInner() {
   const id = useSearchParams().get("id");
@@ -78,6 +80,11 @@ function TableInner() {
     [t, botAt],
   );
 
+  const styleOf = useCallback(
+    (seat: number) => (isBotSeat(seat) ? PERSONALITY[nameOf(seat)]?.style : undefined),
+    [isBotSeat, nameOf],
+  );
+
   const [muted, setMutedState] = useState(false);
   useEffect(() => setMutedState(isMuted()), []);
   const entries = useLedger(t, nameOf, !muted);
@@ -87,7 +94,10 @@ function TableInner() {
   useEffect(() => {
     if (!t || mySeat === null || muted) return;
     const key = `${t.handNumber}-${t.phase}-${t.turn}`;
-    if (t.turn === mySeat && isBetting(t.phase) && lastTurn.current !== key) sfx.turn();
+    if (t.turn === mySeat && isBetting(t.phase) && lastTurn.current !== key) {
+      sfx.turn();
+      buzz([40, 60, 40]);
+    }
     lastTurn.current = key;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t?.turn, t?.phase, t?.handNumber]);
@@ -95,6 +105,57 @@ function TableInner() {
     if (t && mySeat !== null && t.phase === "handOver" && t.seats[mySeat].lastWon > 0 && !muted) sfx.win();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t?.phase === "handOver" && t?.handNumber]);
+
+  // A card flip whenever someone chooses to show.
+  const shownSeen = useRef<string>("");
+  useEffect(() => {
+    if (!t) return;
+    const key = `${t.handNumber}:${t.seats.filter((s) => s.shown).map((s) => s.index).join(",")}`;
+    if (key !== shownSeen.current && t.seats.some((s) => s.shown) && shownSeen.current.startsWith(`${t.handNumber}:`) && !muted) sfx.flip();
+    shownSeen.current = key;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t?.seq]);
+
+  // Tournament end for this player: fanfare for 1st, a sting on busting.
+  const endSound = useRef(false);
+  useEffect(() => {
+    if (!t || mySeat === null || endSound.current || muted) return;
+    const me = t.seats[mySeat];
+    if (me.status === "busted") {
+      endSound.current = true;
+      sfx.bust();
+      buzz(200);
+    } else if (me.place === 1 && (t.status === "finished" || t.status === "settled")) {
+      endSound.current = true;
+      sfx.fanfare();
+      buzz([60, 40, 60, 40, 120]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t?.seq, t?.status, mySeat]);
+
+  // Show your own cards once the hand is over (by button, key or pre-armed toggle).
+  const [autoShow, setAutoShow] = useState(false);
+  // The hand number we asked to show, so the button stays gone until the table catches up.
+  const [showing, setShowing] = useState<number | null>(null);
+  useEffect(() => setAutoShow(false), [t?.handNumber]);
+  const canShow =
+    !!t &&
+    mySeat !== null &&
+    t.phase === "handOver" &&
+    !!view.myHand &&
+    !t.seats[mySeat].revealed &&
+    showing !== t.handNumber;
+  const show = useCallback(() => {
+    const hand = t?.handNumber ?? null;
+    setShowing(hand);
+    ctl.show().catch(() => setShowing(null));
+  }, [ctl, t?.handNumber]);
+  useEffect(() => {
+    if (canShow && autoShow) {
+      setAutoShow(false);
+      show();
+    }
+  }, [canShow, autoShow, show]);
 
   useEffect(() => {
     if (!t) return;
@@ -173,6 +234,7 @@ function TableInner() {
               revealed={view.revealed}
               nameOf={nameOf}
               isBot={isBotSeat}
+              styleOf={styleOf}
               chainNow={ctl.chainNow}
               onSit={join}
               canSit={canSit}
@@ -198,7 +260,14 @@ function TableInner() {
                 onAct={(a) => ctl.act(a).catch(() => {})}
                 onSitIn={() => ctl.sitIn().catch(() => {})}
                 waitingFor={turnName}
+                canShow={canShow}
+                onShow={show}
+                autoShow={autoShow}
+                onAutoShow={setAutoShow}
               />
+              <div className="absolute right-0 bottom-full">
+                <EmoteTray onEmote={ctl.emote} />
+              </div>
             </div>
           )}
           <AnimatePresence>
@@ -216,7 +285,15 @@ function TableInner() {
               />
             )}
             {(t.status === "finished" || t.status === "settled") && (
-              <Results t={t} nameOf={nameOf} layer={view.layer} mySeat={mySeat} onSettle={publicKey ? ctl.settleWithWallet : undefined} />
+              <Results
+                t={t}
+                nameOf={nameOf}
+                layer={view.layer}
+                mySeat={mySeat}
+                myName={publicKey ? alias(publicKey) : ""}
+                practice={t.seats.some((s, i) => s.status !== "empty" && isBotSeat(i))}
+                onSettle={publicKey ? ctl.settleWithWallet : undefined}
+              />
             )}
           </AnimatePresence>
         </main>
@@ -325,12 +402,16 @@ function Results({
   nameOf,
   layer,
   mySeat,
+  myName,
+  practice,
   onSettle,
 }: {
   t: TableState;
   nameOf: (s: number) => string;
   layer: string;
   mySeat: number | null;
+  myName: string;
+  practice: boolean;
   onSettle?: () => Promise<unknown>;
 }) {
   const [settling, setSettling] = useState(false);
@@ -347,6 +428,19 @@ function Results({
   const ranked = t.seats.filter((s) => s.status !== "empty" && s.place > 0).sort((a, b) => a.place - b.place);
   const settled = t.status === "settled";
   const iWon = mySeat !== null && t.seats[mySeat].place === 1;
+  const myPlace = mySeat !== null ? t.seats[mySeat].place : 0;
+  const share: ShareResult | null =
+    myPlace > 0
+      ? {
+          place: myPlace,
+          players: t.seated,
+          hands: t.handNumber,
+          name: myName,
+          tableId: t.tableId.toString(),
+          won: pool && splits[myPlace - 1] ? Math.round(prize * splits[myPlace - 1]) : 0,
+          practice,
+        }
+      : null;
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -399,7 +493,22 @@ function Results({
               {settling ? "Settling…" : "Settle now · pays the winners"}
             </button>
           )}
-          <div className="mt-6 flex gap-3">
+          {share && (
+            <div className="mt-6 flex gap-3">
+              <a
+                href={tweetUrl(share, window.location.origin)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-seal flex-1"
+              >
+                Post to X
+              </a>
+              <a href={`/api/card?${shareQuery(share)}`} download={`teexas-${t.tableId.toString()}.png`} className="btn btn-paper flex-1">
+                Save card
+              </a>
+            </div>
+          )}
+          <div className="mt-3 flex gap-3">
             <Link href="/lobby" className="btn btn-ink flex-1">
               Card room
             </Link>

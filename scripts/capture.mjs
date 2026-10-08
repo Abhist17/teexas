@@ -99,7 +99,7 @@ log("lobby");
 await page.getByRole("tab", { name: "Ledger" }).click();
 const end = Date.now();
 while (Date.now() - end < 300_000) {
-  if (await page.getByText(/Tournament over|You won\./).isVisible().catch(() => false)) break;
+  if (await page.getByText(/Tournament over|You won\./).first().isVisible().catch(() => false)) break;
   if (await page.getByText("Your move").isVisible().catch(() => false)) await page.keyboard.press("a");
   await page.waitForTimeout(700);
 }

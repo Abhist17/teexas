@@ -193,7 +193,7 @@ function Proof({ table, nameOf, mySeat, layer }: { table: TableState; nameOf: (s
               <VisRow
                 key={s.index}
                 label={`${nameOf(s.index)}'s cards`}
-                who={s.revealed ? "Everyone (shown at showdown)" : "Only them"}
+                who={s.revealed ? (s.shown ? "Everyone (they chose to show)" : "Everyone (shown at showdown)") : "Only them"}
                 state={peek[`h${s.index}`]}
                 onTest={layer === "er" ? () => tryPeek(`h${s.index}`, handPda(table.tableId, s.player), s.revealed) : undefined}
               />

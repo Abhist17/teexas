@@ -233,6 +233,24 @@
           }
         },
         {
+          "name": "stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
         }
@@ -529,6 +547,57 @@
               "name": "AccountType"
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "emote",
+      "docs": [
+        "Send a table reaction. Free and instant on the rollup."
+      ],
+      "discriminator": [
+        201,
+        94,
+        68,
+        239,
+        133,
+        217,
+        183,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "code",
+          "type": "u8"
         }
       ]
     },
@@ -954,6 +1023,58 @@
       ]
     },
     {
+      "name": "register_player",
+      "docs": [
+        "Open a lifetime record for a wallet (idempotent). The app sends it with",
+        "a human player's first `join_table`; settled games then update it."
+      ],
+      "discriminator": [
+        242,
+        146,
+        194,
+        234,
+        234,
+        145,
+        228,
+        42
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  121,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "release_hands",
       "docs": [
         "Return wiped hands to Solana after a game (reclaims their rent).",
@@ -1114,10 +1235,11 @@
     {
       "name": "settle",
       "docs": [
-        "Pay the prize pool by finishing place. Anyone can trigger it; funds",
-        "only go to the recorded winners and the treasury.",
+        "Pay the prize pool by finishing place and record the result. Anyone can",
+        "trigger it; funds only go to the recorded winners and the treasury.",
         "",
-        "Remaining accounts: the wallets of the paid places, 1st first."
+        "Remaining accounts: the wallets of the paid places, 1st first (paid",
+        "tables only), then optionally the `PlayerStats` of seated players."
       ],
       "discriminator": [
         175,
@@ -1187,8 +1309,95 @@
           "address": "4u8ckM2U1GBpizKKDVdnb6wfGtenUECDZCbcLMiBHpFc"
         },
         {
+          "name": "stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "show_hand",
+      "docs": [
+        "Show your hole cards to the table once a hand is over, for example",
+        "after a bluff. Only the player (or their session key) can make their",
+        "own hand public; the next deal makes it private again."
+      ],
+      "discriminator": [
+        201,
+        3,
+        171,
+        37,
+        106,
+        51,
+        94,
+        152
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "Table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true
+        },
+        {
+          "name": "permission",
+          "writable": true
+        },
+        {
+          "name": "permission_program",
+          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "magic_program",
+          "address": "Magic11111111111111111111111111111111111111"
         }
       ],
       "args": []
@@ -1558,6 +1767,19 @@
       ]
     },
     {
+      "name": "GlobalStats",
+      "discriminator": [
+        119,
+        53,
+        78,
+        3,
+        254,
+        129,
+        78,
+        28
+      ]
+    },
+    {
       "name": "PlayerHand",
       "discriminator": [
         16,
@@ -1568,6 +1790,19 @@
         73,
         250,
         160
+      ]
+    },
+    {
+      "name": "PlayerStats",
+      "discriminator": [
+        169,
+        146,
+        242,
+        176,
+        102,
+        118,
+        231,
+        172
       ]
     },
     {
@@ -1724,6 +1959,16 @@
       "code": 6027,
       "name": "MathOverflow",
       "msg": "Arithmetic overflow."
+    },
+    {
+      "code": 6028,
+      "name": "CannotShow",
+      "msg": "Cards can only be shown once the hand is over."
+    },
+    {
+      "code": 6029,
+      "name": "BadEmote",
+      "msg": "Unknown reaction."
     }
   ],
   "types": [
@@ -1859,6 +2104,55 @@
       }
     },
     {
+      "name": "GlobalStats",
+      "docs": [
+        "Protocol-wide counters for the public stats page."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tables_created",
+            "type": "u64"
+          },
+          {
+            "name": "games_settled",
+            "type": "u64"
+          },
+          {
+            "name": "ranked_games",
+            "docs": [
+              "Games settled with at least two humans at the table."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "hands_dealt",
+            "type": "u64"
+          },
+          {
+            "name": "seats_filled",
+            "docs": [
+              "Human seats across settled games."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "prize_paid",
+            "type": "u64"
+          },
+          {
+            "name": "fees_paid",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "LastAction",
       "type": {
         "kind": "struct",
@@ -1984,6 +2278,90 @@
       }
     },
     {
+      "name": "PlayerStats",
+      "docs": [
+        "Lifetime record of one wallet, updated on Solana when a game settles.",
+        "Created by `register_player`; robots and burner seats never have one."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "games",
+            "docs": [
+              "Games against at least one other human."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "wins",
+            "docs": [
+              "1st places in those games."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "cashes",
+            "docs": [
+              "Finishes in the paid places (1st, or 1st–2nd at 4+ seats)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "practice_games",
+            "docs": [
+              "Games against the house robots only."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "practice_wins",
+            "type": "u32"
+          },
+          {
+            "name": "hands",
+            "docs": [
+              "Hands played across all games."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "won_lamports",
+            "docs": [
+              "Lamports paid out to this wallet by settled prize pools."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "buy_in_lamports",
+            "docs": [
+              "Lamports paid in as buy-ins."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "best_place",
+            "docs": [
+              "Best finishing place (0 = none yet)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "last_played",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Seat",
       "type": {
         "kind": "struct",
@@ -2074,6 +2452,27 @@
               "Hand score at the last showdown (0 when not shown)."
             ],
             "type": "u32"
+          },
+          {
+            "name": "shown",
+            "docs": [
+              "The player chose to show this hand (`show_hand`), rather than a showdown."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "emote",
+            "docs": [
+              "Last table reaction sent by this seat."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "emote_count",
+            "docs": [
+              "Bumped on every reaction so clients can replay a repeated one."
+            ],
+            "type": "u8"
           }
         ]
       }

@@ -95,6 +95,9 @@ export const handPda = (tableId: BN, player: PublicKey) =>
   )[0];
 export const vaultPda = (tableId: BN) =>
   PublicKey.findProgramAddressSync([Buffer.from("vault"), u64(tableId)], PROGRAM_ID)[0];
+export const playerStatsPda = (player: PublicKey) =>
+  PublicKey.findProgramAddressSync([Buffer.from("player"), player.toBuffer()], PROGRAM_ID)[0];
+export const globalStatsPda = () => PublicKey.findProgramAddressSync([Buffer.from("stats")], PROGRAM_ID)[0];
 export const vrfIdentityPda = () =>
   PublicKey.findProgramAddressSync([Buffer.from("identity")], PROGRAM_ID)[0];
 
@@ -144,6 +147,38 @@ export interface SeatState {
   revealed: boolean;
   lastWon: number;
   lastScore: number;
+  /** The player chose to show this hand after it ended. */
+  shown: boolean;
+  emote: number;
+  emoteCount: number;
+}
+
+/** Table reactions, indexed by the on-chain `emote` code. */
+export const EMOTES = ["👏", "😂", "😱", "🤔", "😤", "🫡", "🔥", "🃏"] as const;
+
+export interface PlayerStatsState {
+  address: PublicKey;
+  player: PublicKey;
+  games: number;
+  wins: number;
+  cashes: number;
+  practiceGames: number;
+  practiceWins: number;
+  hands: number;
+  wonLamports: number;
+  buyInLamports: number;
+  bestPlace: number;
+  lastPlayed: number;
+}
+
+export interface GlobalStatsState {
+  tablesCreated: number;
+  gamesSettled: number;
+  rankedGames: number;
+  handsDealt: number;
+  seatsFilled: number;
+  prizePaid: number;
+  feesPaid: number;
 }
 
 export interface TableState {
@@ -233,6 +268,9 @@ export function toTableState(address: PublicKey, raw: any): TableState {
       revealed: s.revealed,
       lastWon: num(s.lastWon),
       lastScore: s.lastScore,
+      shown: s.shown,
+      emote: s.emote,
+      emoteCount: s.emoteCount,
     })),
   };
 }
@@ -371,6 +409,49 @@ export class TeexasClient {
     return out;
   }
 
+  /** Every registered player's lifetime record (base layer). */
+  async listPlayerStats(connection: Connection): Promise<PlayerStatsState[]> {
+    const disc = (idlJson as { accounts: { name: string; discriminator: number[] }[] }).accounts.find(
+      (a) => a.name === "PlayerStats",
+    )!.discriminator;
+    const accounts = await connection.getProgramAccounts(PROGRAM_ID, {
+      commitment: "confirmed",
+      filters: [{ memcmp: { offset: 0, bytes: bs58Encode(Uint8Array.from(disc)) } }],
+    });
+    return accounts.map(({ pubkey, account }) => {
+      const r = this.program.coder.accounts.decode("playerStats", account.data);
+      return {
+        address: pubkey,
+        player: r.player,
+        games: r.games,
+        wins: r.wins,
+        cashes: r.cashes,
+        practiceGames: r.practiceGames,
+        practiceWins: r.practiceWins,
+        hands: r.hands,
+        wonLamports: num(r.wonLamports),
+        buyInLamports: num(r.buyInLamports),
+        bestPlace: r.bestPlace,
+        lastPlayed: num(r.lastPlayed),
+      };
+    });
+  }
+
+  async fetchGlobalStats(connection: Connection): Promise<GlobalStatsState | null> {
+    const info = await connection.getAccountInfo(globalStatsPda(), "confirmed");
+    if (!info) return null;
+    const r = this.program.coder.accounts.decode("globalStats", info.data);
+    return {
+      tablesCreated: num(r.tablesCreated),
+      gamesSettled: num(r.gamesSettled),
+      rankedGames: num(r.rankedGames),
+      handsDealt: num(r.handsDealt),
+      seatsFilled: num(r.seatsFilled),
+      prizePaid: num(r.prizePaid),
+      feesPaid: num(r.feesPaid),
+    };
+  }
+
   async fetchTable(connection: Connection, tableId: BN): Promise<TableState | null> {
     const address = tablePda(tableId);
     const info = await connection.getAccountInfo(address, "confirmed");
@@ -387,8 +468,17 @@ export class TeexasClient {
         creator,
         table: tablePda(tableId),
         deck: deckPda(tableId),
+        stats: globalStatsPda(),
         systemProgram: SystemProgram.programId,
       })
+      .instruction();
+  }
+
+  /** Open the wallet's lifetime record (idempotent); send it with a human's join. */
+  registerPlayerIx(player: PublicKey) {
+    return this.program.methods
+      .registerPlayer()
+      .accountsPartial({ player, stats: playerStatsPda(player), systemProgram: SystemProgram.programId })
       .instruction();
   }
 
@@ -476,8 +566,12 @@ export class TeexasClient {
     const winners: AccountMeta[] = [];
     for (let place = 1; place <= paid; place++) {
       const seat = table.seats.find((s) => s.place === place && s.status !== "empty");
-      if (seat) winners.push({ pubkey: seat.player, isSigner: false, isWritable: true });
+      if (seat && table.buyIn > 0) winners.push({ pubkey: seat.player, isSigner: false, isWritable: true });
     }
+    // Lifetime records of the humans at the table (robots never register).
+    const stats: AccountMeta[] = table.seats
+      .filter((s) => s.status !== "empty" && !s.player.equals(s.sessionKey))
+      .map((s) => ({ pubkey: playerStatsPda(s.player), isSigner: false, isWritable: true }));
     return this.program.methods
       .settle()
       .accountsPartial({
@@ -485,9 +579,10 @@ export class TeexasClient {
         table: table.address,
         vault: vaultPda(table.tableId),
         treasury: TREASURY,
+        stats: globalStatsPda(),
         systemProgram: SystemProgram.programId,
       })
-      .remainingAccounts(winners)
+      .remainingAccounts([...winners, ...stats])
       .instruction();
   }
 
@@ -553,6 +648,30 @@ export class TeexasClient {
   sitInIx(signer: PublicKey, tableId: BN) {
     return this.program.methods
       .sitIn()
+      .accountsPartial({ signer, table: tablePda(tableId) })
+      .instruction();
+  }
+
+  /** Make the player's own hand public once the hand is over. */
+  showHandIx(signer: PublicKey, tableId: BN, player: PublicKey) {
+    const hand = handPda(tableId, player);
+    return this.program.methods
+      .showHand()
+      .accountsPartial({
+        signer,
+        table: tablePda(tableId),
+        hand,
+        permission: permissionPdaFromAccount(hand),
+        permissionProgram: PERMISSION_PROGRAM_ID,
+        ephemeralVault: EPHEMERAL_VAULT_ID,
+        magicProgram: MAGIC_PROGRAM_ID,
+      })
+      .instruction();
+  }
+
+  emoteIx(signer: PublicKey, tableId: BN, code: number) {
+    return this.program.methods
+      .emote(code)
       .accountsPartial({ signer, table: tablePda(tableId) })
       .instruction();
   }

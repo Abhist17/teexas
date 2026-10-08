@@ -23,7 +23,7 @@ import {
   type TableState,
 } from "@teexas/sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HAND_RENT, SESSION_FUNDING } from "./config";
+import { HAND_RENT, SESSION_FUNDING, STATS_RENT } from "./config";
 import { signAndSend } from "./send";
 import { equity } from "./poker";
 import { getOrCreateSessionKey, rememberTable, viewerKey } from "./storage";
@@ -98,6 +98,7 @@ export function useTableController(
       const session = getOrCreateSessionKey(tableId!, wallet.publicKey);
       await sendWithWallet(
         [
+          await client.registerPlayerIx(wallet.publicKey),
           await client.joinTableIx(wallet.publicKey, id, session.publicKey),
           SystemProgram.transfer({
             fromPubkey: wallet.publicKey,
@@ -106,7 +107,7 @@ export function useTableController(
           }),
         ],
         "Took a seat · buy-in sent to the vault",
-        (view.table?.buyIn ?? 0) + SESSION_FUNDING + HAND_RENT,
+        (view.table?.buyIn ?? 0) + SESSION_FUNDING + HAND_RENT + STATS_RENT,
       );
       rememberTable(tableId!);
       return session;
@@ -125,29 +126,33 @@ export function useTableController(
     }
   }, [id, wallet.publicKey, client, sendWithWallet]);
 
+  /** Send a rollup instruction as this player: session key, or the wallet when seated elsewhere. */
+  const sendAsMe = useCallback(
+    async (build: (signer: import("@solana/web3.js").PublicKey) => Promise<TransactionInstruction>) => {
+      const signer = opts.session;
+      if (signer) {
+        const conn = await teeForKeypair(signer);
+        return sendIxs(conn, [await build(signer.publicKey)], [signer]);
+      }
+      if (!opts.walletSigner || !wallet.publicKey || !wallet.signTransaction) throw new Error("No key for this seat here");
+      // No session key in this browser: the wallet signs each move.
+      const conn = await teeFor(opts.walletSigner);
+      const tx = new Transaction().add(await build(wallet.publicKey));
+      tx.feePayer = wallet.publicKey;
+      const latest = await conn.getLatestBlockhash("confirmed");
+      tx.recentBlockhash = latest.blockhash;
+      const signed = await wallet.signTransaction(tx);
+      return submitRaw(conn, signed.serialize(), latest, { skipPreflight: true });
+    },
+    [opts.session, opts.walletSigner, wallet],
+  );
+
   const act = useCallback(
     async (action: PlayerAction) => {
-      const t = view.table;
-      const signer = opts.session;
-      if (!t || !id) return;
-      const viaWallet = !signer && opts.walletSigner && wallet.publicKey && wallet.signTransaction;
-      if (!signer && !viaWallet) return;
+      if (!view.table || !id) return;
       setBusy("act");
       try {
-        let sig: string;
-        if (signer) {
-          const conn = await teeForKeypair(signer);
-          sig = await sendIxs(conn, [await client.actIx(signer.publicKey, id, action)], [signer]);
-        } else {
-          // No session key in this browser: the wallet signs each move.
-          const conn = await teeFor(opts.walletSigner!);
-          const tx = new Transaction().add(await client.actIx(wallet.publicKey!, id, action));
-          tx.feePayer = wallet.publicKey!;
-          const latest = await conn.getLatestBlockhash("confirmed");
-          tx.recentBlockhash = latest.blockhash;
-          const signed = await wallet.signTransaction!(tx);
-          sig = await submitRaw(conn, signed.serialize(), latest, { skipPreflight: true });
-        }
+        const sig = await sendAsMe((pk) => client.actIx(pk, id, action));
         emit("tx", `You: ${Object.keys(action)[0]}`, sig, "er");
       } catch (e) {
         emit("error", (e as Error).message.split("\n")[0]);
@@ -156,7 +161,23 @@ export function useTableController(
         setBusy(null);
       }
     },
-    [view.table, opts.session, opts.walletSigner, wallet, id, client, emit],
+    [view.table, id, client, emit, sendAsMe],
+  );
+
+  /** Flip your own hand public once the hand is over. */
+  const show = useCallback(async () => {
+    if (!id || !wallet.publicKey) return;
+    const me = wallet.publicKey;
+    const sig = await sendAsMe((pk) => client.showHandIx(pk, id, me));
+    emit("tx", "You showed your cards · your hand's permission is now public", sig, "er");
+  }, [id, wallet.publicKey, client, emit, sendAsMe]);
+
+  const emote = useCallback(
+    async (code: number) => {
+      if (!id) return;
+      await sendAsMe((pk) => client.emoteIx(pk, id, code));
+    },
+    [id, client, sendAsMe],
   );
 
   const sitIn = useCallback(async () => {
@@ -340,7 +361,51 @@ export function useTableController(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.table?.seq, view.table?.turn, view.layer]);
 
-  return { join, leave, act, sitIn, startNow, settleWithWallet, busy, chainNow };
+  // ---- robots: show bluffs and react between hands -----------------------
+
+  const reacted = useRef(-1);
+  useEffect(() => {
+    const t = view.table;
+    if (!t || !id || view.layer !== "er" || t.phase !== "handOver" || reacted.current === t.handNumber) return;
+    reacted.current = t.handNumber;
+    const mine = opts.bots.filter((b) => t.seats.some((s) => s.status !== "empty" && s.player.equals(b.keypair.publicKey)));
+    if (!mine.length) return;
+    (async () => {
+      let emoted = false;
+      for (const bot of mine) {
+        const seat = t.seats.find((s) => s.player.equals(bot.keypair.publicKey))!;
+        const p = PERSONALITY[bot.name] ?? PERSONALITY.Perisphere;
+        const cards = botHands.current[bot.keypair.publicKey.toBase58()];
+        try {
+          const conn = await teeForKeypair(bot.keypair);
+          // Won without a showdown holding air: some robots can't resist showing it.
+          if (cards?.hand === t.handNumber && seat.lastWon > 0 && seat.lastScore === 0 && !seat.revealed) {
+            const weak = equity(cards.cards, t.community, 1, 200) < 0.45;
+            if (Math.random() < (weak ? p.showBluff : p.showBluff / 4)) {
+              await new Promise((r) => setTimeout(r, 400 + Math.random() * 600));
+              await sendIxs(conn, [await client.showHandIx(bot.keypair.publicKey, id, bot.keypair.publicKey)], [bot.keypair]);
+            }
+          }
+          if (!emoted && Math.random() < p.chatty) {
+            const big = seat.lastWon >= t.bigBlind * 8;
+            const lost = seat.status === "busted" || (seat.lastWon === 0 && seat.totalBet >= t.bigBlind * 6);
+            const pool = big ? p.winEmotes : lost ? p.loseEmotes : null;
+            if (pool) {
+              emoted = true;
+              await new Promise((r) => setTimeout(r, 300 + Math.random() * 900));
+              const code = pool[Math.floor(Math.random() * pool.length)];
+              await sendIxs(conn, [await client.emoteIx(bot.keypair.publicKey, id, code)], [bot.keypair]);
+            }
+          }
+        } catch {
+          /* the next hand started first; skip */
+        }
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.table?.phase, view.table?.handNumber, view.layer]);
+
+  return { join, leave, act, show, emote, sitIn, startNow, settleWithWallet, busy, chainNow };
 }
 
 /** start_game + delegate table, deck and every hand to the TEE validator. */
@@ -403,15 +468,37 @@ async function sweep(
   if (total) emit("tx", `Returned ${(total / LAMPORTS_PER_SOL).toFixed(4)} SOL of unused session funds to your wallet`, last, "base");
 }
 
-const PERSONALITY: Record<string, { tight: number; aggro: number; bluff: number }> = {
-  Elektro: { tight: 0.05, aggro: 0.6, bluff: 0.06 },
-  Sparko: { tight: -0.05, aggro: 0.8, bluff: 0.14 },
-  Trylon: { tight: 0.12, aggro: 0.4, bluff: 0.03 },
-  Perisphere: { tight: 0.0, aggro: 0.5, bluff: 0.08 },
-  Futurama: { tight: -0.08, aggro: 0.7, bluff: 0.1 },
+interface Personality {
+  /** Shown under the robot's name. */
+  style: string;
+  /** Raises the equity a hand needs before it is played. */
+  tight: number;
+  /** Chance to raise a strong hand rather than flat call. */
+  aggro: number;
+  /** Chance to bet or call with nothing. */
+  bluff: number;
+  /** Extra equity credit when deciding to call (calling stations call light). */
+  sticky: number;
+  /** Chance to shove instead of a sized raise. */
+  shove: number;
+  /** Chance to show a bluff after winning uncontested. */
+  showBluff: number;
+  /** Chance to react after a big pot. */
+  chatty: number;
+  winEmotes: number[];
+  loseEmotes: number[];
+}
+
+// Emote codes: 0 👏 1 😂 2 😱 3 🤔 4 😤 5 🫡 6 🔥 7 🃏
+export const PERSONALITY: Record<string, Personality> = {
+  Elektro: { style: "The machine", tight: 0.05, aggro: 0.6, bluff: 0.06, sticky: 0, shove: 0.05, showBluff: 0.1, chatty: 0.25, winEmotes: [5], loseEmotes: [0, 3] },
+  Sparko: { style: "Maniac", tight: -0.12, aggro: 0.9, bluff: 0.22, sticky: 0.04, shove: 0.2, showBluff: 0.7, chatty: 0.7, winEmotes: [1, 6, 7], loseEmotes: [4, 2] },
+  Trylon: { style: "The rock", tight: 0.15, aggro: 0.35, bluff: 0.02, sticky: -0.04, shove: 0.02, showBluff: 0, chatty: 0.2, winEmotes: [5, 3], loseEmotes: [3] },
+  Perisphere: { style: "Calling station", tight: -0.02, aggro: 0.2, bluff: 0.05, sticky: 0.14, shove: 0.02, showBluff: 0.2, chatty: 0.45, winEmotes: [2, 0], loseEmotes: [2, 1] },
+  Futurama: { style: "Gambler", tight: -0.08, aggro: 0.7, bluff: 0.12, sticky: 0.06, shove: 0.45, showBluff: 0.4, chatty: 0.55, winEmotes: [6, 7], loseEmotes: [4, 1] },
 };
 
-/** Simple equity-vs-pot-odds bot with a little personality. */
+/** Equity-vs-pot-odds bot whose personality bends every threshold. */
 export function decideBot(t: TableState, seatIndex: number, cards: number[], name: string): PlayerAction {
   const p = PERSONALITY[name] ?? PERSONALITY.Perisphere;
   const seat = t.seats[seatIndex];
@@ -423,6 +510,7 @@ export function decideBot(t: TableState, seatIndex: number, cards: number[], nam
   const strong = eq > 0.62 + p.tight;
   const bluff = Math.random() < p.bluff;
   const raiseTo = (frac: number) => {
+    if (Math.random() < p.shove) return Actions.allIn();
     const target = t.currentBet + Math.max(t.minRaise, Math.round((pot + toCall) * frac));
     return target >= seat.streetBet + seat.stack ? Actions.allIn() : Actions.raise(target);
   };
@@ -431,7 +519,7 @@ export function decideBot(t: TableState, seatIndex: number, cards: number[], nam
     return Actions.check();
   }
   if (eq > 0.75 + p.tight && Math.random() < p.aggro) return raiseTo(0.7);
-  if (eq + 0.04 >= potOdds + p.tight * 0.5 || (bluff && toCall < seat.stack * 0.2)) {
+  if (eq + 0.04 + p.sticky >= potOdds + p.tight * 0.5 || (bluff && toCall < seat.stack * 0.2)) {
     return toCall >= seat.stack ? Actions.allIn() : Actions.call();
   }
   return Actions.fold();

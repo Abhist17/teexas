@@ -5,7 +5,7 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
 import { sendIxs, type TableParams, type TableState } from "@teexas/sdk";
 import { useCallback, useEffect, useState } from "react";
-import { BOT_FUNDING, HAND_RENT, SESSION_FUNDING, TABLE_RENT } from "./config";
+import { BOT_FUNDING, HAND_RENT, SESSION_FUNDING, STATS_RENT, TABLE_RENT } from "./config";
 import { signAndSend } from "./send";
 import { getOrCreateSessionKey, rememberTable, saveBots, viewerKey } from "./storage";
 import { teeForKeypair } from "./tee";
@@ -96,13 +96,14 @@ export function useCreateTable() {
         base,
         [
           await client.createTableIx(wallet.publicKey, tableId, params(o)),
+          await client.registerPlayerIx(wallet.publicKey),
           await client.joinTableIx(wallet.publicKey, tableId, session.publicKey),
           SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: session.publicKey, lamports: SESSION_FUNDING }),
           ...botKeys.map((b) =>
             SystemProgram.transfer({ fromPubkey: wallet.publicKey!, toPubkey: b.keypair.publicKey, lamports: BOT_FUNDING }),
           ),
         ],
-        { needLamports: o.buyInLamports + SESSION_FUNDING + bots * BOT_FUNDING + TABLE_RENT + HAND_RENT },
+        { needLamports: o.buyInLamports + SESSION_FUNDING + bots * BOT_FUNDING + TABLE_RENT + HAND_RENT + STATS_RENT },
       );
       rememberTable(id);
 

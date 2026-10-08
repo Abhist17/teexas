@@ -17,6 +17,8 @@ export interface SceneProps {
   revealed: Record<number, number[]>;
   nameOf: (seat: number) => string;
   isBot: (seat: number) => boolean;
+  /** A robot's playing style, if the seat is a robot. */
+  styleOf?: (seat: number) => string | undefined;
   chainNow: () => number;
   onSit?: () => void;
   canSit: boolean;
@@ -66,7 +68,7 @@ const PHASE_LABEL: Record<TableState["phase"], string> = {
   handOver: "Hand complete",
 };
 
-export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, chainNow, onSit, canSit }: SceneProps) {
+export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, styleOf, chainNow, onSit, canSit }: SceneProps) {
   const compact = useCompact();
   const n = table.maxPlayers;
   const anchor = mySeat ?? 0;
@@ -203,6 +205,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, cha
                 name={nameOf(i)}
                 isMe={i === mySeat}
                 isBot={isBot(i)}
+                style={styleOf?.(i)}
                 cards={cards}
                 winning={winning}
                 chainNow={chainNow}
@@ -223,7 +226,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, cha
             exit={{ opacity: 0 }}
           >
             <div className="t-label !text-[10px] text-brass-light text-center">
-              {table.seats.filter((s) => inHand(s)).length} hands shown · folded hands stay sealed
+              {table.seats.filter((s) => inHand(s)).length} hands shown at showdown · folded hands stay sealed
             </div>
           </motion.div>
         )}

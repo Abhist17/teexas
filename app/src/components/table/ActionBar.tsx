@@ -12,6 +12,10 @@ export function ActionBar({
   onAct,
   onSitIn,
   waitingFor,
+  canShow = false,
+  onShow,
+  autoShow = false,
+  onAutoShow,
 }: {
   table: TableState;
   mySeat: number;
@@ -19,6 +23,12 @@ export function ActionBar({
   onAct: (a: PlayerAction) => void;
   onSitIn: () => void;
   waitingFor: string | null;
+  /** The hand is over and the player's cards are still private. */
+  canShow?: boolean;
+  onShow?: () => void;
+  /** Show automatically when the hand ends (armed while folded). */
+  autoShow?: boolean;
+  onAutoShow?: (on: boolean) => void;
 }) {
   const me = table.seats[mySeat];
   const myTurn = table.turn === mySeat && isBetting(table.phase) && me.status === "active";
@@ -41,6 +51,16 @@ export function ActionBar({
       { label: "All-in", v: maxTo },
     ];
   }, [table.pot, table.currentBet, toCall, minTo, maxTo]);
+
+  useEffect(() => {
+    if (!canShow || !onShow) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.key.toLowerCase() === "s") onShow();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canShow, onShow]);
 
   useEffect(() => {
     if (!myTurn) return;
@@ -67,6 +87,21 @@ export function ActionBar({
     );
   }
 
+  if (!myTurn && canShow && onShow) {
+    return (
+      <Shell>
+        <div className="flex items-center gap-3 text-paper/75">
+          <span className="t-label !text-[11px]">
+            {me.lastWon > 0 ? "They folded. Your cards are still sealed." : "Hand over. Your cards are still sealed."}
+          </span>
+        </div>
+        <button className="btn btn-paper !py-2.5 !text-[14px]" onClick={onShow}>
+          Show my cards <kbd className="t-label !text-[9px] opacity-50">S</kbd>
+        </button>
+      </Shell>
+    );
+  }
+
   if (!myTurn) {
     const inHand = me.status === "active" || me.status === "allIn";
     return (
@@ -77,7 +112,7 @@ export function ActionBar({
             {me.status === "busted"
               ? "You're out — watching the rest of the tournament"
               : me.status === "folded"
-                ? "Folded · your cards stay sealed forever"
+                ? "Folded · your cards stay sealed"
                 : me.status === "allIn"
                   ? "You're all-in · running it out"
                   : waitingFor
@@ -89,7 +124,19 @@ export function ActionBar({
                         : "Next hand starting shortly"}
           </span>
         </div>
-        <span className="t-label !text-[10px] text-paper/40 hidden sm:block">Keys · F fold · C check/call · R raise · A all-in</span>
+        {me.status === "folded" && isBetting(table.phase) && onAutoShow ? (
+          <button
+            onClick={() => onAutoShow(!autoShow)}
+            aria-pressed={autoShow}
+            className={`t-label !text-[10px] border px-2.5 py-1.5 transition-colors ${
+              autoShow ? "border-brass-light text-brass-light" : "border-paper/30 text-paper/60 hover:border-paper"
+            }`}
+          >
+            Show them when the hand ends · {autoShow ? "on" : "off"}
+          </button>
+        ) : (
+          <span className="t-label !text-[10px] text-paper/40 hidden sm:block">Keys · F fold · C check/call · R raise · A all-in · 1–8 react</span>
+        )}
       </Shell>
     );
   }

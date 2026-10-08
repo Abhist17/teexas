@@ -1,6 +1,6 @@
 "use client";
 
-import { isBetting, type TableState } from "@teexas/sdk";
+import { EMOTES, isBetting, type TableState } from "@teexas/sdk";
 import { useEffect, useRef, useState } from "react";
 import { cardLabel } from "@/components/cards/PlayingCard";
 import { describeFull } from "./poker";
@@ -113,6 +113,15 @@ export function useLedger(table: TableState | null, nameOf: (seat: number) => st
           }
         }
       }
+    }
+    for (const s of t.seats) {
+      const before = p.seats[s.index];
+      if (s.status === "empty" || before.status === "empty") continue;
+      const who = nameOf(s.index);
+      if (s.shown && !before.shown && t.handNumber === p.handNumber) {
+        push("result", `${who} ${who === "You" ? "show" : "shows"} ${who === "You" ? "your" : "their"} cards by choice`, s.index);
+      }
+      if (s.emoteCount !== before.emoteCount) push("action", `${who} ${EMOTES[s.emote] ?? ""}`, s.index);
     }
     if (t.status !== p.status) {
       if (t.status === "playing") push("system", "Table delegated to the private rollup · cards will be dealt inside the TEE");

@@ -20,6 +20,7 @@ import {
   type TableState,
   PROGRAM_ID,
   isBetting,
+  playerStatsPda,
 } from "../sdk";
 import { airdrop, base, devnet, network, sleep } from "./helpers";
 
@@ -73,6 +74,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
       base,
       [
         await client.createTableIx(p1.publicKey, tableId, params),
+        await client.registerPlayerIx(p1.publicKey),
         await client.joinTableIx(p1.publicKey, tableId, s1.publicKey),
         fundSession(p1.publicKey, s1.publicKey),
       ],
@@ -81,6 +83,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     await sendIxs(
       base,
       [
+        await client.registerPlayerIx(p2.publicKey),
         await client.joinTableIx(p2.publicKey, tableId, s2.publicKey),
         fundSession(p2.publicKey, s2.publicKey),
       ],
@@ -173,6 +176,40 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     expect(await tee1.getAccountInfo(handPda(tableId, p2.publicKey))).to.not.be.null;
   });
 
+  it("lets a player show their own cards after a fold, and send a reaction", async () => {
+    let t = await waitFor((x) => Date.now() / 1000 >= x.nextHandAt, "next hand window");
+    await sendIxs(tee1, [await client.startHandIx(s1.publicKey, t)], [s1]);
+    t = await waitFor((x) => x.phase === "preflop", "VRF deal");
+    const folder = bySeatPlayer(t, t.turn);
+    const other = players.find((p) => p !== folder)!;
+
+    // Mid-hand, nobody may show.
+    let refused = false;
+    await sendIxs(folder.tee(), [await client.showHandIx(folder.session.publicKey, tableId, folder.wallet.publicKey)], [folder.session]).catch(() => (refused = true));
+    expect(refused, "show refused mid-hand").to.eq(true);
+
+    await sendIxs(folder.tee(), [await client.actIx(folder.session.publicKey, tableId, Actions.fold())], [folder.session]);
+    t = await waitFor((x) => x.phase === "handOver", "hand over");
+    expect(await other.tee().getAccountInfo(handPda(tableId, folder.wallet.publicKey)), "folded hand private").to.be.null;
+
+    await sendIxs(folder.tee(), [await client.showHandIx(folder.session.publicKey, tableId, folder.wallet.publicKey)], [folder.session]);
+    const shown = await other.tee().getAccountInfo(handPda(tableId, folder.wallet.publicKey));
+    expect(shown, "shown hand readable by the opponent").to.not.be.null;
+    console.log(`    folder showed ${client.decodeHand(shown!.data).cards.map(cardCode).join(" ")}`);
+    t = await erTable();
+    expect(t.seats.find((s) => s.player.equals(folder.wallet.publicKey))!.shown).to.eq(true);
+
+    // Only the owner can show: the opponent's key can't show someone else's hand.
+    refused = false;
+    await sendIxs(other.tee(), [await client.showHandIx(other.session.publicKey, tableId, folder.wallet.publicKey)], [other.session]).catch(() => (refused = true));
+    expect(refused, "cannot show another player's hand").to.eq(true);
+
+    await sendIxs(other.tee(), [await client.emoteIx(other.session.publicKey, tableId, 6)], [other.session]);
+    const seat = (await erTable()).seats.find((s) => s.player.equals(other.wallet.publicKey))!;
+    expect(seat.emote).to.eq(6);
+    expect(seat.emoteCount).to.eq(1);
+  });
+
   it("re-privatizes hands and plays all-in hands until someone busts", async () => {
     let t = await erTable();
     for (let hand = 0; hand < 25 && t.status === "playing"; hand++) {
@@ -238,6 +275,22 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     expect(after - before).to.eq(prize);
     const settled = (await client.fetchTable(base, tableId))!;
     expect(settled.status).to.eq("settled");
+
+    // Both lifetime records were updated by the settlement.
+    const records = (await client.listPlayerStats(base)).filter((r) =>
+      [p1.publicKey, p2.publicKey].some((p) => p.equals(r.player)),
+    );
+    expect(records.length).to.eq(2);
+    for (const r of records) {
+      expect(r.address.equals(playerStatsPda(r.player))).to.eq(true);
+      expect(r.games).to.eq(1);
+      expect(r.hands).to.eq(settled.handNumber);
+      expect(r.wins).to.eq(r.player.equals(winner.player) ? 1 : 0);
+      expect(r.wonLamports).to.eq(r.player.equals(winner.player) ? prize : 0);
+    }
+    const global = (await client.fetchGlobalStats(base))!;
+    expect(global.gamesSettled).to.be.greaterThan(0);
+    expect(global.handsDealt).to.be.greaterThanOrEqual(settled.handNumber);
 
     // Every lamport of rent goes back: table + deck to the creator, hands to players.
     const creatorBefore = await base.getBalance(settled.creator);

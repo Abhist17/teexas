@@ -87,4 +87,38 @@ export const sfx = {
     if (!a) return;
     [523, 659, 784, 1047].forEach((f, i) => tone(a, f, 0.5, 0.07, i * 0.09, "triangle"));
   },
+  /** A reaction bubble. */
+  pop() {
+    const a = audio();
+    if (!a) return;
+    tone(a, 660, 0.09, 0.07, 0, "sine");
+    tone(a, 990, 0.12, 0.05, 0.05, "sine");
+  },
+  /** Cards turned face up by choice. */
+  flip() {
+    const a = audio();
+    if (!a) return;
+    noise(a, 0.05, 3200, 0.45);
+    noise(a, 0.06, 1800, 0.3, 0.06);
+  },
+  /** Knocked out of the tournament. */
+  bust() {
+    const a = audio();
+    if (!a) return;
+    [392, 330, 262].forEach((f, i) => tone(a, f, 0.42, 0.07, i * 0.16, "triangle"));
+  },
+  /** Won the whole tournament. */
+  fanfare() {
+    const a = audio();
+    if (!a) return;
+    [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(a, f, i === 6 ? 1.1 : 0.32, 0.075, i * 0.11, "triangle"));
+  },
 };
+
+/** Short vibration on phones (ignored elsewhere). */
+export function buzz(pattern: number | number[]) {
+  if (muted) return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {}
+}

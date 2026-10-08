@@ -106,6 +106,10 @@ pub mod teexas {
             ephemeral_rollups_sdk::ephemeral_accounts::rent(EphemeralPermission::size_of(0) as u32),
         )?;
 
+        let stats = &mut ctx.accounts.stats;
+        stats.tables_created += 1;
+        stats.bump = ctx.bumps.stats;
+
         let t = &mut ctx.accounts.table;
         t.table_id = table_id;
         t.creator = ctx.accounts.creator.key();
@@ -196,6 +200,17 @@ pub mod teexas {
         h.bump = ctx.bumps.hand;
 
         engine::stir_entropy(&mut ctx.accounts.deck.entropy, &salt);
+        Ok(())
+    }
+
+    /// Open a lifetime record for a wallet (idempotent). The app sends it with
+    /// a human player's first `join_table`; settled games then update it.
+    pub fn register_player(ctx: Context<RegisterPlayer>) -> Result<()> {
+        let s = &mut ctx.accounts.stats;
+        if s.player == Pubkey::default() {
+            s.player = ctx.accounts.player.key();
+            s.bump = ctx.bumps.stats;
+        }
         Ok(())
     }
 
@@ -390,6 +405,62 @@ pub mod teexas {
         Ok(())
     }
 
+    /// Show your hole cards to the table once a hand is over, for example
+    /// after a bluff. Only the player (or their session key) can make their
+    /// own hand public; the next deal makes it private again.
+    pub fn show_hand(ctx: Context<ShowHand>) -> Result<()> {
+        let signer = ctx.accounts.signer.key();
+        let t = &mut ctx.accounts.table;
+        require!(t.phase == Phase::HandOver, PokerError::CannotShow);
+        let idx = t
+            .seats
+            .iter()
+            .position(|s| !s.is_empty() && (s.player == signer || s.session_key == signer))
+            .ok_or(PokerError::NotSeated)?;
+        let seat = t.seats[idx];
+        require!(!seat.revealed, PokerError::CannotShow);
+        let hand_info = ctx.accounts.hand.to_account_info();
+        require_keys_eq!(hand_info.key(), hand_address(t.table_id, &seat.player), PokerError::WrongAccount);
+        let hand = read_hand(&hand_info)?;
+        require!(
+            hand.hand_number == t.hand_number && hand.cards[0] != NO_CARD,
+            PokerError::CannotShow
+        );
+        UpdateEphemeralPermissionCpi {
+            payer: hand_info.clone(),
+            permissioned_account: hand_info.clone(),
+            permission: ctx.accounts.permission.to_account_info(),
+            vault: ctx.accounts.ephemeral_vault.to_account_info(),
+            magic_program: ctx.accounts.magic_program.to_account_info(),
+            permission_program: ctx.accounts.permission_program.to_account_info(),
+            authority: hand_info.clone(),
+            authority_is_signer: false,
+            args: EphemeralMembersArgs { is_private: false, members: vec![] },
+        }
+        .invoke_signed(&[&[HAND_SEED, &t.table_id.to_le_bytes(), seat.player.as_ref(), &[hand.bump]]])?;
+        t.seats[idx].revealed = true;
+        t.seats[idx].shown = true;
+        t.seq += 1;
+        Ok(())
+    }
+
+    /// Send a table reaction. Free and instant on the rollup.
+    pub fn emote(ctx: Context<SitIn>, code: u8) -> Result<()> {
+        require!(code < EMOTE_COUNT, PokerError::BadEmote);
+        let signer = ctx.accounts.signer.key();
+        let t = &mut ctx.accounts.table;
+        require!(t.status == TableStatus::Playing, PokerError::NotPlaying);
+        let s = t
+            .seats
+            .iter_mut()
+            .find(|s| !s.is_empty() && (s.player == signer || s.session_key == signer))
+            .ok_or(PokerError::NotSeated)?;
+        s.emote = code;
+        s.emote_count = s.emote_count.wrapping_add(1);
+        t.seq += 1;
+        Ok(())
+    }
+
     /// Award the pot(s) and reveal the hands that reached showdown.
     ///
     /// Remaining accounts: `[hand, hand_permission]` for every seat still in
@@ -523,57 +594,119 @@ pub mod teexas {
         Ok(())
     }
 
-    /// Pay the prize pool by finishing place. Anyone can trigger it; funds
-    /// only go to the recorded winners and the treasury.
+    /// Pay the prize pool by finishing place and record the result. Anyone can
+    /// trigger it; funds only go to the recorded winners and the treasury.
     ///
-    /// Remaining accounts: the wallets of the paid places, 1st first.
+    /// Remaining accounts: the wallets of the paid places, 1st first (paid
+    /// tables only), then optionally the `PlayerStats` of seated players.
     pub fn settle<'info>(ctx: Context<'info, Settle<'info>>) -> Result<()> {
+        let now = Clock::get()?.unix_timestamp;
         let t = &mut ctx.accounts.table;
         require!(t.status == TableStatus::Finished, PokerError::NotFinished);
         require!(!t.paid, PokerError::AlreadyPaid);
         t.paid = true;
         t.status = TableStatus::Settled;
         t.seq += 1;
-        if t.buy_in == 0 {
-            return Ok(());
-        }
 
-        let pool = t
-            .buy_in
-            .checked_mul(t.seated as u64)
-            .ok_or(PokerError::MathOverflow)?;
-        let rake = pool * t.rake_bps as u64 / 10_000;
-        let prize = pool - rake;
+        // Payouts by seat index.
         let splits = engine::payout_bps(t.seated);
-        let mut amounts: Vec<u64> = splits.iter().map(|bps| prize * *bps as u64 / 10_000).collect();
-        // Rounding dust goes to the winner.
-        amounts[0] += prize - amounts.iter().sum::<u64>();
+        let mut won = [0u64; MAX_SEATS];
+        let mut rake = 0;
+        if t.buy_in > 0 {
+            let pool = t
+                .buy_in
+                .checked_mul(t.seated as u64)
+                .ok_or(PokerError::MathOverflow)?;
+            rake = pool * t.rake_bps as u64 / 10_000;
+            let prize = pool - rake;
+            let mut amounts: Vec<u64> = splits.iter().map(|bps| prize * *bps as u64 / 10_000).collect();
+            // Rounding dust goes to the winner.
+            amounts[0] += prize - amounts.iter().sum::<u64>();
 
-        for (i, amount) in amounts.iter().enumerate() {
-            let seat = t.seat_with_place(i as u8 + 1).ok_or(PokerError::NotFinished)?;
-            let wallet = ctx
-                .remaining_accounts
-                .get(i)
-                .ok_or(PokerError::WrongAccount)?;
-            require_keys_eq!(wallet.key(), t.seats[seat].player, PokerError::WrongAccount);
-            pay_from_vault(
-                &ctx.accounts.vault,
-                wallet,
-                *amount,
-                &ctx.accounts.system_program,
-                t.table_id,
-                ctx.bumps.vault,
-            )?;
+            for (i, amount) in amounts.iter().enumerate() {
+                let seat = t.seat_with_place(i as u8 + 1).ok_or(PokerError::NotFinished)?;
+                let wallet = ctx
+                    .remaining_accounts
+                    .get(i)
+                    .ok_or(PokerError::WrongAccount)?;
+                require_keys_eq!(wallet.key(), t.seats[seat].player, PokerError::WrongAccount);
+                won[seat] = *amount;
+                pay_from_vault(
+                    &ctx.accounts.vault,
+                    wallet,
+                    *amount,
+                    &ctx.accounts.system_program,
+                    t.table_id,
+                    ctx.bumps.vault,
+                )?;
+            }
+            if rake > 0 {
+                pay_from_vault(
+                    &ctx.accounts.vault,
+                    &ctx.accounts.treasury.to_account_info(),
+                    rake,
+                    &ctx.accounts.system_program,
+                    t.table_id,
+                    ctx.bumps.vault,
+                )?;
+            }
         }
-        if rake > 0 {
-            pay_from_vault(
-                &ctx.accounts.vault,
-                &ctx.accounts.treasury.to_account_info(),
-                rake,
-                &ctx.accounts.system_program,
-                t.table_id,
-                ctx.bumps.vault,
-            )?;
+
+        // Robots play through a burner that is both player and session key.
+        let is_human = |s: &Seat| !s.is_empty() && s.player != s.session_key;
+        let humans = t.seats.iter().filter(|s| is_human(s)).count() as u64;
+        let ranked = humans >= 2;
+        let g = &mut ctx.accounts.stats;
+        g.games_settled += 1;
+        g.ranked_games += ranked as u64;
+        g.hands_dealt += t.hand_number as u64;
+        g.seats_filled += humans;
+        g.prize_paid += won.iter().sum::<u64>();
+        g.fees_paid += rake;
+
+        let mut recorded = [false; MAX_SEATS];
+        for info in ctx.remaining_accounts.iter() {
+            if *info.owner != crate::ID || !info.is_writable {
+                continue;
+            }
+            let mut stats = {
+                let data = info.try_borrow_data()?;
+                if data.len() < 8 || data[..8] != *PlayerStats::DISCRIMINATOR {
+                    continue;
+                }
+                PlayerStats::try_deserialize(&mut &data[..])?
+            };
+            require_keys_eq!(
+                info.key(),
+                Pubkey::find_program_address(&[PLAYER_SEED, stats.player.as_ref()], &crate::ID).0,
+                PokerError::WrongAccount
+            );
+            let Some(i) = t.seats.iter().position(|s| is_human(s) && s.player == stats.player) else {
+                continue;
+            };
+            if recorded[i] {
+                continue;
+            }
+            recorded[i] = true;
+            let seat = t.seats[i];
+            if ranked {
+                stats.games += 1;
+                stats.wins += (seat.place == 1) as u32;
+                stats.cashes += (seat.place as usize <= splits.len()) as u32;
+            } else {
+                stats.practice_games += 1;
+                stats.practice_wins += (seat.place == 1) as u32;
+            }
+            stats.hands += t.hand_number;
+            stats.won_lamports += won[i];
+            stats.buy_in_lamports += t.buy_in;
+            if seat.place > 0 && (stats.best_place == 0 || seat.place < stats.best_place) {
+                stats.best_place = seat.place;
+            }
+            stats.last_played = now;
+            let mut data = info.try_borrow_mut_data()?;
+            let mut cursor: &mut [u8] = &mut data;
+            stats.try_serialize(&mut cursor)?;
         }
         Ok(())
     }
@@ -803,6 +936,29 @@ pub struct CreateTable<'info> {
         bump
     )]
     pub deck: Account<'info, Deck>,
+    #[account(
+        init_if_needed,
+        payer = creator,
+        space = 8 + GlobalStats::INIT_SPACE,
+        seeds = [STATS_SEED],
+        bump
+    )]
+    pub stats: Account<'info, GlobalStats>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct RegisterPlayer<'info> {
+    #[account(mut)]
+    pub player: Signer<'info>,
+    #[account(
+        init_if_needed,
+        payer = player,
+        space = 8 + PlayerStats::INIT_SPACE,
+        seeds = [PLAYER_SEED, player.key().as_ref()],
+        bump
+    )]
+    pub stats: Account<'info, PlayerStats>,
     pub system_program: Program<'info, System>,
 }
 
@@ -920,6 +1076,28 @@ pub struct SitIn<'info> {
 }
 
 #[derive(Accounts)]
+pub struct ShowHand<'info> {
+    pub signer: Signer<'info>,
+    #[account(mut, seeds = [TABLE_SEED, &table.table_id.to_le_bytes()], bump = table.bump)]
+    pub table: Account<'info, Table>,
+    /// CHECK: the signer's hand; address and owner checked in the handler.
+    #[account(mut)]
+    pub hand: UncheckedAccount<'info>,
+    /// CHECK: the hand's ephemeral permission, verified by the permission program.
+    #[account(mut)]
+    pub permission: UncheckedAccount<'info>,
+    /// CHECK: permission program
+    #[account(address = PERMISSION_PROGRAM_ID)]
+    pub permission_program: UncheckedAccount<'info>,
+    /// CHECK: verified by the magic program
+    #[account(mut, address = EPHEMERAL_VAULT_ID)]
+    pub ephemeral_vault: UncheckedAccount<'info>,
+    /// CHECK: magic program
+    #[account(address = MAGIC_PROGRAM_ID)]
+    pub magic_program: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
 pub struct Showdown<'info> {
     pub payer: Signer<'info>,
     #[account(mut, seeds = [TABLE_SEED, &table.table_id.to_le_bytes()], bump = table.bump)]
@@ -977,5 +1155,7 @@ pub struct Settle<'info> {
     /// CHECK: protocol fee recipient.
     #[account(mut, address = TREASURY)]
     pub treasury: UncheckedAccount<'info>,
+    #[account(mut, seeds = [STATS_SEED], bump = stats.bump)]
+    pub stats: Account<'info, GlobalStats>,
     pub system_program: Program<'info, System>,
 }

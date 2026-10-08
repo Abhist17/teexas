@@ -1,9 +1,10 @@
 "use client";
 
-import { type SeatState, type TableState } from "@teexas/sdk";
+import { EMOTES, type SeatState, type TableState } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { chips } from "@/lib/format";
+import { sfx } from "@/lib/sounds";
 import { currentHandName, describeFull } from "@/lib/poker";
 import { Rosette } from "../brand/Rosette";
 import { PlayingCard } from "../cards/PlayingCard";
@@ -19,6 +20,45 @@ export interface SeatProps {
   winning?: Set<number>;
   chainNow: () => number;
   compact?: boolean;
+  /** A robot's playing style, shown under its name. */
+  style?: string;
+}
+
+/** Speech bubble for the seat's latest reaction (replays on every new one). */
+function EmoteBubble({ seat, compact }: { seat: SeatState; compact?: boolean }) {
+  const [bubble, setBubble] = useState<{ code: number; key: number } | null>(null);
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    const first = last.current === null;
+    const changed = last.current !== seat.emoteCount;
+    last.current = seat.emoteCount;
+    if (first || !changed) return;
+    setBubble({ code: seat.emote, key: Date.now() });
+    sfx.pop();
+    const t = setTimeout(() => setBubble(null), 2800);
+    return () => clearTimeout(t);
+  }, [seat.emoteCount, seat.emote]);
+  return (
+    <AnimatePresence>
+      {bubble && (
+        <motion.div
+          key={bubble.key}
+          initial={{ opacity: 0, y: 10, scale: 0.4 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.8 }}
+          transition={{ type: "spring", damping: 14, stiffness: 320 }}
+          className={`absolute z-30 left-1/2 -translate-x-1/2 ${compact ? "-top-11" : "-top-14"} pointer-events-none`}
+        >
+          <div
+            className={`relative paper border border-ink rounded-full ${compact ? "w-10 h-10 text-[22px]" : "w-12 h-12 text-[28px]"} flex items-center justify-center shadow-[2px_3px_0_var(--color-ink)]`}
+          >
+            {EMOTES[bubble.code] ?? "🃏"}
+            <span className="absolute -bottom-[5px] left-1/2 -translate-x-1/2 w-2.5 h-2.5 paper border-r border-b border-ink rotate-45" />
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 }
 
 /** Ring that drains as the shot clock runs out. */
@@ -54,7 +94,7 @@ function TurnRing({ deadline, total, chainNow }: { deadline: number; total: numb
   );
 }
 
-export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, compact, winning }: SeatProps) {
+export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, compact, winning, style }: SeatProps) {
   const onTurn = table.turn === seat.index && table.phase !== "showdown" && table.phase !== "handOver";
   const folded = seat.status === "folded";
   const busted = seat.status === "busted";
@@ -66,7 +106,9 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
 
   const ribbon = busted
     ? `Out · ${seat.place}${["th", "st", "nd", "rd"][seat.place] ?? "th"}`
-    : seat.sittingOut
+    : seat.shown && shown
+      ? "Shown by choice"
+      : seat.sittingOut
       ? "Sitting out"
       : allIn
         ? "All-in"
@@ -76,6 +118,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
 
   return (
     <div className={`relative flex flex-col items-center ${busted ? "opacity-45 grayscale" : ""}`}>
+      <EmoteBubble seat={seat} compact={compact} />
       {/* Hole cards */}
       <div
         className={`flex relative z-0 ${
@@ -89,7 +132,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
                 card={shown ? cards![i] : null}
                 size={isMe ? (compact ? "md" : "lg") : shown ? (compact ? "sm" : "md") : compact ? "xs" : "sm"}
                 backSeed={`${table.address.toBase58()}-${handNo}-${seat.index}`}
-                dim={folded && !isMe}
+                dim={folded && !isMe && !seat.shown}
                 delay={i * 0.08 + seat.index * 0.05}
                 highlight={!!shown && !!winning?.has(cards![i])}
               />
@@ -131,6 +174,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               </span>
               {isBot && <span className="t-label !text-[8px] text-ink-faint">bot</span>}
             </div>
+            {style && !compact && <div className="t-label !text-[8px] text-ink-faint leading-none mt-1 whitespace-nowrap truncate">{style}</div>}
             <div className={`t-num font-semibold leading-none mt-1 ${compact ? "text-[12px]" : "text-[14px]"}`}>
               {chips(seat.stack)}
             </div>
@@ -142,7 +186,9 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className={`t-label !text-[9px] text-center py-0.5 ${allIn ? "bg-seal text-paper" : "bg-ink text-paper"}`}
+              className={`t-label !text-[9px] text-center py-0.5 ${
+                seat.shown && shown && !busted ? "bg-brass-light text-ink" : allIn ? "bg-seal text-paper" : "bg-ink text-paper"
+              }`}
             >
               {ribbon}
             </motion.div>

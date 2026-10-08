@@ -148,6 +148,7 @@ pub fn begin_hand(t: &mut Table) -> Result<()> {
         s.total_bet = 0;
         s.acted = false;
         s.revealed = false;
+        s.shown = false;
         s.last_won = 0;
         s.last_score = 0;
         if s.is_alive() {

@@ -239,6 +239,24 @@ export type Teexas = {
           }
         },
         {
+          "name": "stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "systemProgram",
           "address": "11111111111111111111111111111111"
         }
@@ -535,6 +553,57 @@ export type Teexas = {
               "name": "accountType"
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "emote",
+      "docs": [
+        "Send a table reaction. Free and instant on the rollup."
+      ],
+      "discriminator": [
+        201,
+        94,
+        68,
+        239,
+        133,
+        217,
+        183,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "code",
+          "type": "u8"
         }
       ]
     },
@@ -960,6 +1029,58 @@ export type Teexas = {
       ]
     },
     {
+      "name": "registerPlayer",
+      "docs": [
+        "Open a lifetime record for a wallet (idempotent). The app sends it with",
+        "a human player's first `join_table`; settled games then update it."
+      ],
+      "discriminator": [
+        242,
+        146,
+        194,
+        234,
+        234,
+        145,
+        228,
+        42
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  108,
+                  97,
+                  121,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "releaseHands",
       "docs": [
         "Return wiped hands to Solana after a game (reclaims their rent).",
@@ -1120,10 +1241,11 @@ export type Teexas = {
     {
       "name": "settle",
       "docs": [
-        "Pay the prize pool by finishing place. Anyone can trigger it; funds",
-        "only go to the recorded winners and the treasury.",
+        "Pay the prize pool by finishing place and record the result. Anyone can",
+        "trigger it; funds only go to the recorded winners and the treasury.",
         "",
-        "Remaining accounts: the wallets of the paid places, 1st first."
+        "Remaining accounts: the wallets of the paid places, 1st first (paid",
+        "tables only), then optionally the `PlayerStats` of seated players."
       ],
       "discriminator": [
         175,
@@ -1193,8 +1315,95 @@ export type Teexas = {
           "address": "4u8ckM2U1GBpizKKDVdnb6wfGtenUECDZCbcLMiBHpFc"
         },
         {
+          "name": "stats",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  116,
+                  97,
+                  116,
+                  115
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "systemProgram",
           "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "showHand",
+      "docs": [
+        "Show your hole cards to the table once a hand is over, for example",
+        "after a bluff. Only the player (or their session key) can make their",
+        "own hand public; the next deal makes it private again."
+      ],
+      "discriminator": [
+        201,
+        3,
+        171,
+        37,
+        106,
+        51,
+        94,
+        152
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true
+        },
+        {
+          "name": "permission",
+          "writable": true
+        },
+        {
+          "name": "permissionProgram",
+          "address": "ACLseoPoyC3cBqoUtkbjZ4aDrkurZW86v19pXz2XQnp1"
+        },
+        {
+          "name": "ephemeralVault",
+          "writable": true,
+          "address": "MagicVau1t999999999999999999999999999999999"
+        },
+        {
+          "name": "magicProgram",
+          "address": "Magic11111111111111111111111111111111111111"
         }
       ],
       "args": []
@@ -1564,6 +1773,19 @@ export type Teexas = {
       ]
     },
     {
+      "name": "globalStats",
+      "discriminator": [
+        119,
+        53,
+        78,
+        3,
+        254,
+        129,
+        78,
+        28
+      ]
+    },
+    {
       "name": "playerHand",
       "discriminator": [
         16,
@@ -1574,6 +1796,19 @@ export type Teexas = {
         73,
         250,
         160
+      ]
+    },
+    {
+      "name": "playerStats",
+      "discriminator": [
+        169,
+        146,
+        242,
+        176,
+        102,
+        118,
+        231,
+        172
       ]
     },
     {
@@ -1730,6 +1965,16 @@ export type Teexas = {
       "code": 6027,
       "name": "mathOverflow",
       "msg": "Arithmetic overflow."
+    },
+    {
+      "code": 6028,
+      "name": "cannotShow",
+      "msg": "Cards can only be shown once the hand is over."
+    },
+    {
+      "code": 6029,
+      "name": "badEmote",
+      "msg": "Unknown reaction."
     }
   ],
   "types": [
@@ -1865,6 +2110,55 @@ export type Teexas = {
       }
     },
     {
+      "name": "globalStats",
+      "docs": [
+        "Protocol-wide counters for the public stats page."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tablesCreated",
+            "type": "u64"
+          },
+          {
+            "name": "gamesSettled",
+            "type": "u64"
+          },
+          {
+            "name": "rankedGames",
+            "docs": [
+              "Games settled with at least two humans at the table."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "handsDealt",
+            "type": "u64"
+          },
+          {
+            "name": "seatsFilled",
+            "docs": [
+              "Human seats across settled games."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "prizePaid",
+            "type": "u64"
+          },
+          {
+            "name": "feesPaid",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "lastAction",
       "type": {
         "kind": "struct",
@@ -1990,6 +2284,90 @@ export type Teexas = {
       }
     },
     {
+      "name": "playerStats",
+      "docs": [
+        "Lifetime record of one wallet, updated on Solana when a game settles.",
+        "Created by `register_player`; robots and burner seats never have one."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "games",
+            "docs": [
+              "Games against at least one other human."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "wins",
+            "docs": [
+              "1st places in those games."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "cashes",
+            "docs": [
+              "Finishes in the paid places (1st, or 1st–2nd at 4+ seats)."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "practiceGames",
+            "docs": [
+              "Games against the house robots only."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "practiceWins",
+            "type": "u32"
+          },
+          {
+            "name": "hands",
+            "docs": [
+              "Hands played across all games."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "wonLamports",
+            "docs": [
+              "Lamports paid out to this wallet by settled prize pools."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "buyInLamports",
+            "docs": [
+              "Lamports paid in as buy-ins."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "bestPlace",
+            "docs": [
+              "Best finishing place (0 = none yet)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "lastPlayed",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "seat",
       "type": {
         "kind": "struct",
@@ -2080,6 +2458,27 @@ export type Teexas = {
               "Hand score at the last showdown (0 when not shown)."
             ],
             "type": "u32"
+          },
+          {
+            "name": "shown",
+            "docs": [
+              "The player chose to show this hand (`show_hand`), rather than a showdown."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "emote",
+            "docs": [
+              "Last table reaction sent by this seat."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "emoteCount",
+            "docs": [
+              "Bumped on every reaction so clients can replay a repeated one."
+            ],
+            "type": "u8"
           }
         ]
       }
