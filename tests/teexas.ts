@@ -22,7 +22,7 @@ import {
   isBetting,
   playerStatsPda,
 } from "../sdk";
-import { airdrop, base, devnet, network, sleep } from "./helpers";
+import { airdrop, base, devnet, network, sleep, startHand } from "./helpers";
 
 describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
   const client = new TeexasClient(readonlyProgram(base), network);
@@ -74,7 +74,8 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
       base,
       [
         await client.createTableIx(p1.publicKey, tableId, params),
-        await client.registerPlayerIx(p1.publicKey),
+        // Player records only on the local stack, so test wallets never reach the devnet leaderboard.
+        ...(devnet ? [] : [await client.registerPlayerIx(p1.publicKey)]),
         await client.joinTableIx(p1.publicKey, tableId, s1.publicKey),
         fundSession(p1.publicKey, s1.publicKey),
       ],
@@ -83,7 +84,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     await sendIxs(
       base,
       [
-        await client.registerPlayerIx(p2.publicKey),
+        ...(devnet ? [] : [await client.registerPlayerIx(p2.publicKey)]),
         await client.joinTableIx(p2.publicKey, tableId, s2.publicKey),
         fundSession(p2.publicKey, s2.publicKey),
       ],
@@ -115,7 +116,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
 
   it("deals the first hand with VRF and keeps every secret private", async () => {
     const t = await erTable();
-    await sendIxs(tee1, [await client.startHandIx(s1.publicKey, t)], [s1]);
+    await startHand(tee1, s1, t);
     const dealt = await waitFor((x) => x.phase === "preflop", "VRF deal");
     expect(dealt.handNumber).to.eq(1);
 
@@ -178,7 +179,7 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
 
   it("lets a player show their own cards after a fold, and send a reaction", async () => {
     let t = await waitFor((x) => Date.now() / 1000 >= x.nextHandAt, "next hand window");
-    await sendIxs(tee1, [await client.startHandIx(s1.publicKey, t)], [s1]);
+    await startHand(tee1, s1, t);
     t = await waitFor((x) => x.phase === "preflop", "VRF deal");
     const folder = bySeatPlayer(t, t.turn);
     const other = players.find((p) => p !== folder)!;
@@ -204,17 +205,20 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     await sendIxs(other.tee(), [await client.showHandIx(other.session.publicKey, tableId, folder.wallet.publicKey)], [other.session]).catch(() => (refused = true));
     expect(refused, "cannot show another player's hand").to.eq(true);
 
-    await sendIxs(other.tee(), [await client.emoteIx(other.session.publicKey, tableId, 6)], [other.session]);
+    // The same reaction twice in a row: both land (transactions are unique).
+    for (let i = 0; i < 2; i++) {
+      await sendIxs(other.tee(), [await client.emoteIx(other.session.publicKey, tableId, 6)], [other.session]);
+    }
     const seat = (await erTable()).seats.find((s) => s.player.equals(other.wallet.publicKey))!;
     expect(seat.emote).to.eq(6);
-    expect(seat.emoteCount).to.eq(1);
+    expect(seat.emoteCount).to.eq(2);
   });
 
   it("re-privatizes hands and plays all-in hands until someone busts", async () => {
     let t = await erTable();
     for (let hand = 0; hand < 25 && t.status === "playing"; hand++) {
       t = await waitFor((x) => Date.now() / 1000 >= x.nextHandAt, "next hand window");
-      await sendIxs(tee1, [await client.startHandIx(s1.publicKey, t)], [s1]);
+      await startHand(tee1, s1, t);
       await waitFor((x) => x.phase !== "shuffling", "VRF deal");
       // New hand: opponent's cards are private again.
       expect(await tee1.getAccountInfo(handPda(tableId, p2.publicKey))).to.be.null;
@@ -268,6 +272,15 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     const decoded = client.program.coder.accounts.decode("deck", deck!.data);
     expect((decoded.cards as number[]).every((c) => c === 255)).to.eq(true);
 
+    // Settling while leaving out the players' records is refused, so nobody can
+    // keep a result off the leaderboard.
+    const bare = await client.settleIx(s1.publicKey, onBase!);
+    const recordKeys = [p1, p2].map((p) => playerStatsPda(p.publicKey));
+    bare.keys = bare.keys.filter((k) => !recordKeys.some((r) => r.equals(k.pubkey)));
+    let refused = false;
+    await sendIxs(base, [bare], [s1]).catch(() => (refused = true));
+    expect(refused, "settle without records refused").to.eq(true);
+
     const before = await base.getBalance(winner.player);
     await sendIxs(base, [await client.settleIx(s1.publicKey, onBase!)], [s1]);
     const after = await base.getBalance(winner.player);
@@ -276,11 +289,11 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     const settled = (await client.fetchTable(base, tableId))!;
     expect(settled.status).to.eq("settled");
 
-    // Both lifetime records were updated by the settlement.
+    // Both lifetime records were updated by the settlement (local stack only).
     const records = (await client.listPlayerStats(base)).filter((r) =>
       [p1.publicKey, p2.publicKey].some((p) => p.equals(r.player)),
     );
-    expect(records.length).to.eq(2);
+    expect(records.length).to.eq(devnet ? 0 : 2);
     for (const r of records) {
       expect(r.address.equals(playerStatsPda(r.player))).to.eq(true);
       expect(r.games).to.eq(1);

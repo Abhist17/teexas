@@ -10,9 +10,18 @@ mkdir -p "$LOGS"
 cd "$ROOT"
 
 WALLET=$(solana-keygen pubkey "$HOME/.config/solana/id.json")
+
+# A separate build for the local stack. The devnet/mainnet artifact in
+# target/deploy only accepts MagicBlock's TEE validator.
+echo "Building the localnet program..."
+cargo build-sbf --tools-version v1.52 --manifest-path "$ROOT/programs/teexas/Cargo.toml" \
+  --sbf-out-dir "$ROOT/target/localnet" --features localnet > "$LOGS/build-localnet.log" 2>&1 \
+  || { tail -20 "$LOGS/build-localnet.log"; exit 1; }
+rm -f "$ROOT/target/localnet/teexas-keypair.json"
 PRELOAD=(
   --account mAGicPQYBMvcYveUZA5F5UNNwyHvfYh5xkLS2Fr1mev "$ROOT/scripts/mAGicPQYBMvcYveUZA5F5UNNwyHvfYh5xkLS2Fr1mev.json"
-  --upgradeable-program "$ROOT/target/deploy/teexas-keypair.json" "$ROOT/target/deploy/teexas.so" "$WALLET"
+  # Built with --features localnet: delegation accepts the local validator.
+  --upgradeable-program "$ROOT/target/deploy/teexas-keypair.json" "$ROOT/target/localnet/teexas.so" "$WALLET"
   # Adversarial program used by tests/security.ts.
   --upgradeable-program "$ROOT/target/deploy/rogue-keypair.json" "$ROOT/target/deploy/rogue.so" "$WALLET"
   # Empty VRF test queues: the bundled snapshots ship nearly full of stale requests.

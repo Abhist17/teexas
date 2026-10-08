@@ -10,6 +10,7 @@ import { GuestWalletName } from "@/lib/guest-wallet";
 import { alias, short, sol } from "@/lib/format";
 import { airdrop as requestTestSol } from "@/lib/send";
 import { useAutoFaucet } from "@/lib/useAutoFaucet";
+import { useLeftovers } from "@/lib/useLeftovers";
 import { Rosette } from "../brand/Rosette";
 
 const Ctx = createContext<{ open: () => void }>({ open: () => {} });
@@ -37,6 +38,13 @@ export function WalletModalProvider({ children }: { children: React.ReactNode })
     },
     [select],
   );
+
+  useEffect(() => {
+    if (!visible) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setVisible(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [visible]);
 
   const installed = wallets.filter(
     (w) => w.adapter.name !== GuestWalletName && w.readyState === WalletReadyState.Installed,
@@ -157,6 +165,10 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
 
   const walletCtx = useWallet();
   const auto = useAutoFaucet();
+  const returned = useLeftovers();
+  useEffect(() => {
+    if (returned && publicKey) connection.getBalance(publicKey).then(setBalance).catch(() => {});
+  }, [returned, publicKey, connection]);
   const topUp = async () => {
     if (!publicKey) return;
     setNote("Requesting test SOL…");
@@ -240,6 +252,11 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
                 </a>
               ))}
             {note && <p className="mt-2 text-[13px] text-ink-soft">{note}</p>}
+            {returned > 0 && (
+              <p className="mt-2 text-[13px] text-note">
+                Returned {sol(returned, 4)} of unused table funds to this wallet.
+              </p>
+            )}
             <button
               onClick={() => {
                 setMenu(false);

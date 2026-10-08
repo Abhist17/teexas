@@ -46,6 +46,13 @@ pub const RAKE_BPS: u16 = 250;
 pub const MIN_BUY_IN: u64 = 1_000_000;
 /// Hands returned to Solana per `release_hands` intent.
 pub const MAX_HANDS_PER_RELEASE: usize = 3;
+/// The only validator a table, its deck and its hands may be delegated to:
+/// MagicBlock's TEE (devnet and mainnet share this identity). Local test
+/// builds (`--features localnet`) use the local rollup's identity instead.
+#[cfg(not(feature = "localnet"))]
+pub const TEE_VALIDATOR: Pubkey = pubkey!("MTEWGuqxUpYZGFJQcp8tLN7x5v9BSeoFHYWQQ3n3xzo");
+#[cfg(feature = "localnet")]
+pub const TEE_VALIDATOR: Pubkey = pubkey!("mAGicPQYBMvcYveUZA5F5UNNwyHvfYh5xkLS2Fr1mev");
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug)]
 pub struct TableParams {
@@ -277,12 +284,27 @@ pub mod teexas {
     }
 
     /// Delegate a table PDA to the ephemeral rollup. Only allowed once the
-    /// game has started, so nobody can freeze a lobby by delegating it.
+    /// game has started (so nobody can freeze a lobby), only by someone at the
+    /// table (so a stranger can't front-run the hand delegations), and only to
+    /// the TEE validator (so no account can be sent to a non-private rollup).
     pub fn delegate_pda(ctx: Context<DelegatePda>, account_type: AccountType) -> Result<()> {
         {
             let data = ctx.accounts.table.try_borrow_data()?;
             let table = Table::try_deserialize(&mut &data[..])?;
             require!(table.status == TableStatus::Playing, PokerError::NotPlaying);
+            let payer = ctx.accounts.payer.key();
+            require!(
+                payer == table.creator
+                    || table
+                        .seats
+                        .iter()
+                        .any(|s| !s.is_empty() && (s.player == payer || s.session_key == payer)),
+                PokerError::Unauthorized
+            );
+            require!(
+                ctx.accounts.validator.as_ref().map(|v| v.key()) == Some(TEE_VALIDATOR),
+                PokerError::WrongValidator
+            );
             let table_id = match account_type {
                 AccountType::Table { table_id }
                 | AccountType::Deck { table_id }
@@ -550,7 +572,9 @@ pub mod teexas {
     }
 
     /// Return wiped hands to Solana after a game (reclaims their rent).
-    /// Permissionless; only hands whose cards are already wiped qualify.
+    /// Permissionless; only hands that were dealt and then wiped by
+    /// `finish_game` qualify. (Before the first deal a hand holds no cards
+    /// either, so `hand_number > 0` is what stops an early release.)
     ///
     /// Remaining accounts: up to `MAX_HANDS_PER_RELEASE` hands.
     pub fn release_hands<'info>(ctx: Context<'info, ReleaseHands<'info>>) -> Result<()> {
@@ -561,7 +585,10 @@ pub mod teexas {
         );
         for info in hands {
             let hand = read_hand(info)?;
-            require!(hand.cards == [NO_CARD; 2], PokerError::HandInProgress);
+            require!(
+                hand.hand_number > 0 && hand.cards == [NO_CARD; 2],
+                PokerError::HandInProgress
+            );
             require_keys_eq!(info.key(), hand_address(hand.table_id, &hand.player), PokerError::WrongAccount);
         }
         MagicIntentBundleBuilder::new(
@@ -666,6 +693,15 @@ pub mod teexas {
         // Robots play through a burner that is both player and session key.
         let is_human = |s: &Seat| !s.is_empty() && s.player != s.session_key;
         let humans = t.seats.iter().filter(|s| is_human(s)).count() as u64;
+        // Every human's record must be passed (created or not), so nobody can
+        // settle a table while leaving its results off the leaderboard.
+        for seat in t.seats.iter().filter(|s| is_human(s)) {
+            let record = Pubkey::find_program_address(&[PLAYER_SEED, seat.player.as_ref()], &crate::ID).0;
+            require!(
+                ctx.remaining_accounts.iter().any(|a| a.key() == record && a.is_writable),
+                PokerError::MissingStats
+            );
+        }
         let ranked = humans >= 2;
         let g = &mut ctx.accounts.stats;
         g.games_settled += 1;

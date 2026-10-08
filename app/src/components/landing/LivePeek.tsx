@@ -137,7 +137,7 @@ export function LivePeek() {
                     ? `Target · table ${short(target.address)} · hand #${target.handNumber}`
                     : "No live tables right now"}
               </span>
-              <span className="t-label text-paper/40">viewer key {viewer || "…"}</span>
+              <span className="t-label text-paper/65">viewer key {viewer || "…"}</span>
             </div>
             <div className="grid sm:grid-cols-[200px_1fr]">
               <div className="p-6 flex flex-col items-center justify-center gap-5 border-b sm:border-b-0 sm:border-r border-paper/15">
@@ -157,7 +157,7 @@ export function LivePeek() {
               </div>
               <div className="p-5 min-h-[260px] font-mono text-[13px] leading-relaxed">
                 {lines.length === 0 && (
-                  <p className="text-paper/40">
+                  <p className="text-paper/65">
                     {target
                       ? "› press the button to request this table's secrets from the TEE"
                       : "› once a game is running, this console will try to read its deck and hands"}
@@ -170,11 +170,11 @@ export function LivePeek() {
                       initial={{ opacity: 0, x: -6 }}
                       animate={{ opacity: 1, x: 0 }}
                       className={`flex gap-3 ${
-                        l.tone === "deny" ? "text-seal" : l.tone === "ok" ? "text-mint" : "text-paper/55"
+                        l.tone === "deny" ? "text-seal" : l.tone === "ok" ? "text-mint" : "text-paper/65"
                       }`}
                     >
                       <span className="opacity-60">{l.dir}</span>
-                      <span className="break-all">{l.text}</span>
+                      <span className="break-words min-w-0">{l.text}</span>
                     </motion.div>
                   ))}
                 </AnimatePresence>

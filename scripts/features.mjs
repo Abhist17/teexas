@@ -5,6 +5,15 @@
 import { chromium } from "playwright-core";
 import fs from "fs";
 
+/** Shove: A selects all-in, R confirms (C when a raise isn't possible). */
+async function shove(p) {
+  await p.keyboard.press("a");
+  await p.keyboard.press("r");
+  await p.waitForTimeout(250);
+  if (await p.getByText("Your move").first().isVisible().catch(() => false)) await p.keyboard.press("c");
+}
+
+
 const BASE = process.argv[2] ?? "http://localhost:3100";
 const OUT = process.argv[3] ?? ".localnet/features";
 fs.mkdirSync(OUT, { recursive: true });
@@ -97,7 +106,7 @@ while (Date.now() - start < Number(process.env.GAME_MS ?? 300_000)) {
     } else if (moves < 3) {
       await page.keyboard.press("c");
     } else {
-      await page.keyboard.press("a");
+      await shove(page);
     }
     moves++;
     await page.waitForTimeout(500);
@@ -125,6 +134,30 @@ if (card) {
 // Settlement writes the result into the player's record.
 await page.getByText(/vault paid the winners/).waitFor({ timeout: 120000 }).catch(() => log("settlement not observed"));
 await page.waitForTimeout(3000);
+
+// One-click rematch: a new table against the same robots, played to the end.
+const firstTable = page.url();
+await page.getByRole("button", { name: "Play again" }).click();
+const rematched = await page
+  .waitForURL((u) => u.toString() !== firstTable && /\/table\?id=/.test(u.toString()), { timeout: 90000 })
+  .then(() => true)
+  .catch(() => false);
+check("Play again deals a new table", rematched);
+if (rematched) {
+  // The new game must actually start: wait for its first decision.
+  check("the rematch reaches my first move", await page.getByText("Your move").first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false));
+  const until = Date.now();
+  while (Date.now() - until < 300_000) {
+    if (await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)) break;
+    if (await page.getByText("Your move").first().isVisible().catch(() => false)) await shove(page);
+    await page.waitForTimeout(400);
+  }
+  check("the rematch plays to the end", await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false));
+  await page.getByText(/vault paid the winners/).waitFor({ timeout: 120000 }).catch(() => log("rematch settlement not observed"));
+  await page.waitForTimeout(3000);
+}
+// No raw transaction errors in the ledger.
+check("ledger shows no raw transaction errors", !(await page.getByText(/InstructionError|"Custom":/).first().isVisible().catch(() => false)));
 await page.goto(`${BASE}/leaderboard`);
 await page.getByRole("tab", { name: "vs. Robots" }).click();
 const onBoard = await page.getByText("You", { exact: true }).first().waitFor({ timeout: 30000 }).then(() => true).catch(() => false);

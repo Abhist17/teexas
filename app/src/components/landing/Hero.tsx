@@ -18,26 +18,17 @@ export function Hero() {
 
       <div className="mt-8 grid grid-cols-12 gap-x-8 gap-y-14 items-center">
         <div className="col-span-12 lg:col-span-7">
-          <motion.h1
-            className="t-inline text-[clamp(64px,12.4vw,176px)]"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          >
+          {/* CSS entrance: visible on first paint, before any script runs. */}
+          <h1 className="t-inline text-[clamp(64px,12.4vw,176px)] rise">
             Nobody
             <br />
             sees your
             <br />
             cards<span aria-hidden className="inline-block w-[0.11em] h-[0.11em] ml-[0.05em] bg-seal" /><span className="sr-only">.</span>
-          </motion.h1>
-          <motion.p
-            className="font-serif italic font-medium text-seal text-[clamp(30px,4.2vw,58px)] leading-[1.05] mt-5 tracking-[-0.01em]"
-            initial={{ opacity: 0, x: -16 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.7, delay: 0.35 }}
-          >
+          </h1>
+          <p className="font-serif italic font-medium text-seal text-[clamp(30px,4.2vw,58px)] leading-[1.05] mt-5 tracking-[-0.01em] rise rise-late">
             Not even the house.
-          </motion.p>
+          </p>
           <p className="mt-8 max-w-[36ch] text-[21px] leading-[1.35] text-ink-soft">
             Teexas is No-Limit Hold&apos;em dealt inside a hardware-sealed vault on Solana. Your hole cards are encrypted
             to you alone. The deck is encrypted to <em>no one</em>. Every shuffle is provably random and every pot

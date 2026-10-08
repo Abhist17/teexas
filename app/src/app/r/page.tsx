@@ -17,7 +17,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const title = r.place === 1 ? `${r.name} won a Teexas table` : `${r.name} finished ${placeLine(r.place, r.players)} at Teexas`;
   const image = `/api/card?${q.toString()}`;
   return {
-    title: `${title} · Teexas Hold'em`,
+    title,
     description: "Poker where nobody can see your cards. Not even the house.",
     openGraph: { title, description: "Nobody saw their cards. Not even the house.", images: [{ url: image, width: 1200, height: 630 }] },
     twitter: { card: "summary_large_image", site: "@teexas_", title, images: [image] },

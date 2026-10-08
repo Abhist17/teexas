@@ -1,9 +1,9 @@
 /** Casino chip with dashed edge spots and an engraved inner ring. */
 const PALETTE = [
   { min: 0, body: "#eee6d3", edge: "#17140f", text: "#17140f" },
-  { min: 25, body: "#c2412d", edge: "#eee6d3", text: "#eee6d3" },
+  { min: 25, body: "#a73827", edge: "#eee6d3", text: "#eee6d3" },
   { min: 100, body: "#1b2a44", edge: "#e0bf74", text: "#e0bf74" },
-  { min: 500, body: "#17140f", edge: "#c2412d", text: "#e0bf74" },
+  { min: 500, body: "#17140f", edge: "#a73827", text: "#e0bf74" },
   { min: 2500, body: "#b48a3c", edge: "#17140f", text: "#17140f" },
 ];
 

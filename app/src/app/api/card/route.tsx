@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { cardParams, placeLine } from "@/lib/share";
 
@@ -8,27 +10,22 @@ import { cardParams, placeLine } from "@/lib/share";
 
 const INK = "#17140f";
 const PAPER = "#eee6d3";
-const SEAL = "#c2412d";
+const SEAL = "#a73827";
 const FAINT = "#7a705f";
 const NOTE = "#2f5b4c";
 
-const fonts = new Map<string, Promise<ArrayBuffer>>();
-function googleFont(family: string, weight: number) {
-  const key = `${family}:${weight}`;
-  if (!fonts.has(key)) {
-    fonts.set(
-      key,
-      (async () => {
-        // Without a browser user agent Google Fonts serves TrueType, which Satori reads.
-        const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${family}:wght@${weight}`)).text();
-        const url = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
-        if (!url) throw new Error(`font ${key} not found`);
-        return (await fetch(url)).arrayBuffer();
-      })(),
-    );
-  }
-  return fonts.get(key)!;
-}
+// Fonts ship with the site (SIL Open Font License), so a card never depends on
+// a third-party request. Traced into the function by next.config.ts.
+const FONT_DIR = join(process.cwd(), "src/app/api/card/fonts");
+let fonts: Promise<[Buffer, Buffer]> | null = null;
+const loadFonts = () =>
+  (fonts ??= Promise.all([
+    readFile(join(FONT_DIR, "BigShoulders-Black.ttf")),
+    readFile(join(FONT_DIR, "IBMPlexMono-Medium.ttf")),
+  ]).catch((e) => {
+    fonts = null;
+    throw e;
+  }));
 
 /** Banknote guilloché: layered polar waves, as on the site. */
 function rosette(seed: number, color: string) {
@@ -54,7 +51,7 @@ const LOGO = `data:image/svg+xml;base64,${Buffer.from(
 
 export async function GET(req: Request) {
   const q = cardParams(new URL(req.url).searchParams);
-  const [display, mono] = await Promise.all([googleFont("Big+Shoulders", 900), googleFont("IBM+Plex+Mono", 500)]);
+  const [display, mono] = await loadFonts();
   const won = q.place === 1;
   const headline = won ? "I won." : placeLine(q.place, q.players);
 
@@ -116,8 +113,8 @@ export async function GET(req: Request) {
       width: 1200,
       height: 630,
       fonts: [
-        { name: "Display", data: await display, weight: 900, style: "normal" },
-        { name: "Mono", data: await mono, weight: 500, style: "normal" },
+        { name: "Display", data: display, weight: 900, style: "normal" },
+        { name: "Mono", data: mono, weight: 500, style: "normal" },
       ],
       headers: { "cache-control": "public, max-age=31536000, immutable" },
     },

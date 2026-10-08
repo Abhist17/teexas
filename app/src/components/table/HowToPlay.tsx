@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import { useEffect } from "react";
 import { PlayingCard } from "../cards/PlayingCard";
 
 // card = suit * 13 + rank (suits c d h s, ranks 2..A)
@@ -19,6 +20,12 @@ const RANKINGS: [string, string, number[]][] = [
 ];
 
 export function HowToPlay({ open, onClose }: { open: boolean; onClose: () => void }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   return (
     <AnimatePresence>
       {open && (
@@ -62,7 +69,9 @@ export function HowToPlay({ open, onClose }: { open: boolean; onClose: () => voi
                 <div className="font-display font-extrabold uppercase text-[19px]">Your turn</div>
                 <p className="mt-1 text-ink-soft">
                   <kbd className="t-label">F</kbd> fold · <kbd className="t-label">C</kbd> check or call · <kbd className="t-label">R</kbd> raise ·{" "}
-                  <kbd className="t-label">A</kbd> all-in. The ring around your seat is your shot clock.
+                  <kbd className="t-label">A</kbd> picks all-in, then <kbd className="t-label">R</kbd>. The ring around your seat is the shot
+                  clock. After a hand, <kbd className="t-label">S</kbd> shows your cards; <kbd className="t-label">1</kbd>–<kbd className="t-label">8</kbd>{" "}
+                  send a reaction.
                 </p>
               </div>
             </div>

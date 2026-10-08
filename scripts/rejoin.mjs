@@ -5,6 +5,15 @@ import { chromium } from "playwright-core";
 import fs from "fs";
 import { Connection, Keypair, SystemProgram, Transaction } from "@solana/web3.js";
 
+/** Shove: A selects all-in, R confirms (C when a raise isn't possible). */
+async function shove(p) {
+  await p.keyboard.press("a");
+  await p.keyboard.press("r");
+  await p.waitForTimeout(250);
+  if (await p.getByText("Your move").first().isVisible().catch(() => false)) await p.keyboard.press("c");
+}
+
+
 const BASE = process.argv[2] ?? "http://localhost:3100";
 const OUT = process.argv[3] ?? ".localnet/rejoin";
 fs.mkdirSync(OUT, { recursive: true });
@@ -115,7 +124,7 @@ const start = Date.now();
 while (Date.now() - start < 300_000) {
   const done = await Promise.all([alice, bob2].map((p) => p.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)));
   if (done.some(Boolean)) break;
-  for (const p of [alice, bob2]) if (await p.getByText("Your move").first().isVisible().catch(() => false)) await p.keyboard.press("a");
+  for (const p of [alice, bob2]) if (await p.getByText("Your move").first().isVisible().catch(() => false)) await shove(p);
   await alice.waitForTimeout(500);
 }
 check("game finished", await alice.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false));

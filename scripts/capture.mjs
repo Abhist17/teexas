@@ -4,6 +4,15 @@ import { chromium } from "playwright-core";
 import fs from "fs";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 
+/** Shove: A selects all-in, R confirms (C when a raise isn't possible). */
+async function shove(p) {
+  await p.keyboard.press("a");
+  await p.keyboard.press("r");
+  await p.waitForTimeout(250);
+  if (await p.getByText("Your move").first().isVisible().catch(() => false)) await p.keyboard.press("c");
+}
+
+
 const BASE = process.argv[2] ?? "http://localhost:3100";
 const OUT = process.argv[3] ?? "docs/media";
 const RPC = process.env.RPC ?? "https://rpc.magicblock.app/devnet";
@@ -100,7 +109,7 @@ await page.getByRole("tab", { name: "Ledger" }).click();
 const end = Date.now();
 while (Date.now() - end < 300_000) {
   if (await page.getByText(/Tournament over|You won\./).first().isVisible().catch(() => false)) break;
-  if (await page.getByText("Your move").isVisible().catch(() => false)) await page.keyboard.press("a");
+  if (await page.getByText("Your move").isVisible().catch(() => false)) await shove(page);
   await page.waitForTimeout(700);
 }
 await page.waitForTimeout(3000);

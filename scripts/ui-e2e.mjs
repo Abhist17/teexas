@@ -3,6 +3,15 @@
 import { chromium } from "playwright-core";
 import fs from "fs";
 
+/** Shove: A selects all-in, R confirms (C when a raise isn't possible). */
+async function shove(p) {
+  await p.keyboard.press("a");
+  await p.keyboard.press("r");
+  await p.waitForTimeout(250);
+  if (await p.getByText("Your move").first().isVisible().catch(() => false)) await p.keyboard.press("c");
+}
+
+
 const BASE = process.argv[2] ?? "http://localhost:3100";
 const OUT = process.argv[3] ?? ".localnet/ui";
 fs.mkdirSync(OUT, { recursive: true });
@@ -60,7 +69,7 @@ while (Date.now() - start < Number(process.env.GAME_MS ?? 240_000)) {
     if (moves === 0) await shot("03-my-first-turn");
     // Play the first hand passively so the UI shows a full board, then shove.
     if (moves < 4) await page.keyboard.press("c");
-    else await page.keyboard.press("a");
+    else await shove(page);
     moves++;
     log("moved", moves);
     await page.waitForTimeout(900);

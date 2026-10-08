@@ -97,8 +97,6 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
     return new Set(bestFive([...hole, ...table.community]));
   }, [table.phase, table.seats, table.community, mySeat, myHand, revealed]);
   const visibleBoard = board.filter((c) => c !== 255).length;
-  const streetBets = table.seats.reduce((s, x) => s + x.streetBet, 0);
-  const middle = table.pot - streetBets;
 
   return (
     <div
@@ -148,7 +146,6 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
               <span className="t-num font-semibold text-[15px]">
                 <Counter value={table.pot} />
               </span>
-              {middle > 0 && streetBets > 0 && <span className="t-num text-[11px] text-ink-faint">({chips(middle)} in)</span>}
             </motion.div>
           )}
         </AnimatePresence>

@@ -60,6 +60,21 @@ export async function waitFor(
   throw new Error(`timed out waiting for ${label}`);
 }
 
+/**
+ * Start the next hand. The chain clock can trail the local clock by a second
+ * or two, so a `TooEarly` (6010) refusal is retried rather than failed.
+ */
+export async function startHand(tee: Connection, signer: Keypair, table: TableState) {
+  for (let i = 0; ; i++) {
+    try {
+      return await sendIxs(tee, [await client.startHandIx(signer.publicKey, table)], [signer]);
+    } catch (e) {
+      if (i >= 20 || !/"Custom":6010/.test((e as Error).message)) throw e;
+      await sleep(500);
+    }
+  }
+}
+
 /** Create a table, seat `n` fresh players, start, delegate and deal hand 1. */
 export async function dealtTable(n: number, buyIn = 0) {
   const tableId = new BN(Date.now());
@@ -106,7 +121,7 @@ export async function dealtTable(n: number, buyIn = 0) {
     p.tee = (await teeConnection(network, keypairSigner(p.session))).connection;
   }
   const onEr = await waitFor(players[0].tee, tableId, (x) => x.status === "playing", "table on ER");
-  await sendIxs(players[0].tee, [await client.startHandIx(starter.publicKey, onEr)], [starter]);
+  await startHand(players[0].tee, starter, onEr);
   const dealt = await waitFor(players[0].tee, tableId, (x) => x.phase === "preflop", "VRF deal");
   return { tableId, players, table: dealt };
 }

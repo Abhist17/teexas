@@ -62,4 +62,8 @@ pub enum PokerError {
     CannotShow,
     #[msg("Unknown reaction.")]
     BadEmote,
+    #[msg("Tables can only be delegated to the TEE validator.")]
+    WrongValidator,
+    #[msg("Every human player's record must be passed to settle.")]
+    MissingStats,
 }

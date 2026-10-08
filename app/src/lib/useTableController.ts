@@ -17,7 +17,9 @@ import {
   isAlive,
   isBetting,
   sendIxs,
+  programError,
   submitRaw,
+  uniqueTxIx,
   type PlayerAction,
   type Signer,
   type TableState,
@@ -137,7 +139,7 @@ export function useTableController(
       if (!opts.walletSigner || !wallet.publicKey || !wallet.signTransaction) throw new Error("No key for this seat here");
       // No session key in this browser: the wallet signs each move.
       const conn = await teeFor(opts.walletSigner);
-      const tx = new Transaction().add(await build(wallet.publicKey));
+      const tx = new Transaction().add(uniqueTxIx(), await build(wallet.publicKey));
       tx.feePayer = wallet.publicKey;
       const latest = await conn.getLatestBlockhash("confirmed");
       tx.recentBlockhash = latest.blockhash;
@@ -147,17 +149,28 @@ export function useTableController(
     [opts.session, opts.walletSigner, wallet],
   );
 
+  // One move per table state: a double click or a held key can't send a second
+  // move before the table has caught up with the first.
+  const acting = useRef(false);
+  const actedAt = useRef<number | null>(null);
   const act = useCallback(
     async (action: PlayerAction) => {
-      if (!view.table || !id) return;
+      const t = view.table;
+      if (!t || !id || acting.current || actedAt.current === t.seq) return;
+      acting.current = true;
       setBusy("act");
       try {
         const sig = await sendAsMe((pk) => client.actIx(pk, id, action));
+        actedAt.current = t.seq;
         emit("tx", `You: ${Object.keys(action)[0]}`, sig, "er");
       } catch (e) {
-        emit("error", (e as Error).message.split("\n")[0]);
+        const known = programError(e);
+        // The hand moved on (a timeout, the last caller): nothing to report.
+        const stale = known && ["NotYourTurn", "Unauthorized", "NotBetting", "CannotAct"].includes(known.name);
+        if (!stale) emit("error", known ? `Move refused: ${known.msg}` : "Move didn't go through. Try again.");
         throw e;
       } finally {
+        acting.current = false;
         setBusy(null);
       }
     },

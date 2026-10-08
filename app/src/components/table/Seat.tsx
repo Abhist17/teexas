@@ -172,7 +172,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
       {/* Badge */}
       <motion.div
         layout
-        className={`relative z-10 ${compact ? "w-[124px]" : "w-[164px]"} paper text-ink border ${
+        className={`relative z-10 ${compact ? "w-[128px]" : "w-[176px]"} paper text-ink border ${
           onTurn ? "border-brass-light" : "border-ink"
         } shadow-[0_10px_24px_-10px_rgba(0,0,0,.7)]`}
         animate={won ? { scale: [1, 1.06, 1] } : { scale: 1 }}
@@ -189,7 +189,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
             />
             {table.dealer === seat.index && table.handNumber > 0 && (
               <span
-                className="absolute -right-2 -bottom-1.5 w-[18px] h-[18px] rounded-full bg-paper border border-ink flex items-center justify-center font-display font-black text-[10px]"
+                className="absolute -left-2 -top-2 w-[18px] h-[18px] rounded-full bg-paper border border-ink flex items-center justify-center font-display font-black text-[10px] shadow-[1px_1px_0_var(--color-ink)]"
                 title="Dealer button"
               >
                 D
@@ -201,11 +201,12 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               <span className={`truncate font-display font-extrabold uppercase leading-none ${compact ? "text-[14px]" : "text-[17px]"}`}>
                 {name}
               </span>
-              {isBot && <span className="t-label !text-[10px] text-ink-faint">bot</span>}
+              {isBot && (!style || compact) && <span className="t-label !text-[10px] text-ink-faint">bot</span>}
             </div>
             {style && !compact && <div className="t-label !text-[10px] text-ink-faint leading-none mt-1 whitespace-nowrap truncate">{style}</div>}
             <div className={`t-num font-semibold leading-none mt-1 ${compact ? "text-[12px]" : "text-[14px]"}`}>
-              {chips(seat.stack)}
+              {/* Stacks are set when the game starts; until then show what each player will start with. */}
+              {chips(table.status === "lobby" ? table.startingStack : seat.stack)}
             </div>
           </div>
         </div>
@@ -261,7 +262,7 @@ export function EmptySeat({ onSit, canSit, compact }: { onSit?: () => void; canS
     <button
       onClick={onSit}
       disabled={!canSit}
-      className={`${compact ? "w-[124px] h-[52px]" : "w-[164px] h-[60px]"} border border-dashed border-paper/40 text-paper/70 hover:border-brass-light hover:text-brass-light disabled:hover:border-paper/40 disabled:hover:text-paper/70 disabled:cursor-default transition-colors flex items-center justify-center t-label !text-[11px]`}
+      className={`${compact ? "w-[128px] h-[52px]" : "w-[176px] h-[60px]"} border border-dashed border-paper/40 text-paper/70 hover:border-brass-light hover:text-brass-light disabled:hover:border-paper/40 disabled:hover:text-paper/70 disabled:cursor-default transition-colors flex items-center justify-center t-label !text-[11px]`}
     >
       {canSit ? "Take this seat" : "Open seat"}
     </button>

@@ -4,7 +4,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { isBetting, type TableState } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Rosette } from "@/components/brand/Rosette";
 import { Seal } from "@/components/brand/Seal";
@@ -15,10 +15,11 @@ import { SidePanel } from "@/components/table/SidePanel";
 import { TableScene } from "@/components/table/TableScene";
 import { Nav } from "@/components/ui/Nav";
 import { ErrorNote } from "@/components/ui/ErrorNote";
+import { RollupStatus } from "@/components/ui/RollupStatus";
 import { useWalletModal } from "@/components/ui/WalletModal";
 import { PAID_TABLES } from "@/lib/config";
 import { alias, chips, ordinal, serial, sol } from "@/lib/format";
-import { BOT_NAMES } from "@/lib/useTables";
+import { BOT_NAMES, useCreateTable } from "@/lib/useTables";
 import { buzz, isMuted, setMuted, sfx } from "@/lib/sounds";
 import { getSessionKey, loadBots } from "@/lib/storage";
 import { shareQuery, tweetUrl, type ShareResult } from "@/lib/share";
@@ -163,6 +164,20 @@ function TableInner() {
     document.title = yours ? "● Your move · Teexas" : `Table ${serial(t.tableId.toString())} · Teexas`;
   }, [t, mySeat]);
 
+  // Same table settings (and the same robots) at a fresh table.
+  const { create } = useCreateTable();
+  const router = useRouter();
+  const rematch = useCallback(async () => {
+    if (!t) return;
+    const robots = t.seats.filter((s, i) => s.status !== "empty" && isBotSeat(i)).length;
+    const next = await create(
+      // Blinds have risen by the end of a game; a rematch starts from the app's opening blinds.
+      { maxPlayers: t.maxPlayers, buyInLamports: t.buyIn, blindIncreaseHands: t.blindIncreaseHands, turnTime: t.turnTime, startingStack: t.startingStack },
+      robots,
+    );
+    router.push(`/table?id=${next}`);
+  }, [t, isBotSeat, create, router]);
+
   const [panel, setPanel] = useState(false);
   const [help, setHelp] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -229,6 +244,7 @@ function TableInner() {
         </div>
       </header>
 
+      <RollupStatus tone="night" />
       <div className="flex-1 grid lg:grid-cols-[1fr_380px] min-h-0">
         <main className="relative flex flex-col min-h-0">
           {/* Sized as a container so the table can scale to whatever space is left. */}
@@ -277,6 +293,22 @@ function TableInner() {
               </div>
             </div>
           )}
+          {t.status === "playing" && mySeat === null && (
+            <div className="shrink-0 relative z-20 border-t-2 border-paper/15 bg-felt-night/90 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 min-h-[64px]">
+              <p className="text-[15px] text-paper/80 leading-snug max-w-[62ch]">
+                <span className="t-label !text-[11px] text-brass-light mr-2">Watching</span>
+                Every hand is hidden from you too. Open <strong className="font-semibold text-paper">Proof</strong> and try to peek.
+              </p>
+              <div className="flex gap-2">
+                <button onClick={() => setPanel(true)} className="lg:hidden btn btn-ghost text-paper !border-paper/50 !text-[13px] !py-2 !px-3">
+                  Proof
+                </button>
+                <Link href="/lobby" className="btn btn-paper !text-[13px] !py-2 !px-3">
+                  Find a seat
+                </Link>
+              </div>
+            </div>
+          )}
           <AnimatePresence>
             {t.status === "lobby" && (
               <Boarding
@@ -301,6 +333,7 @@ function TableInner() {
                 myName={publicKey ? alias(publicKey) : ""}
                 practice={t.seats.some((s, i) => s.status !== "empty" && isBotSeat(i))}
                 onSettle={publicKey ? ctl.settleWithWallet : undefined}
+                onRematch={publicKey && (mySeat !== null || bots.length > 0) ? rematch : undefined}
               />
             )}
           </AnimatePresence>
@@ -413,6 +446,7 @@ function Results({
   myName,
   practice,
   onSettle,
+  onRematch,
 }: {
   t: TableState;
   nameOf: (s: number) => string;
@@ -421,8 +455,12 @@ function Results({
   myName: string;
   practice: boolean;
   onSettle?: () => Promise<unknown>;
+  /** Open a new table with the same settings (and robots) and go there. */
+  onRematch?: () => Promise<unknown>;
 }) {
   const [settling, setSettling] = useState(false);
+  const [rematching, setRematching] = useState(false);
+  const [rematchError, setRematchError] = useState<unknown>(null);
   // Anyone may settle; offer it if the table has been waiting on Solana for a while.
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
@@ -435,6 +473,8 @@ function Results({
   const splits = t.seated >= 4 ? [0.65, 0.35] : [1];
   const ranked = t.seats.filter((s) => s.status !== "empty" && s.place > 0).sort((a, b) => a.place - b.place);
   const settled = t.status === "settled";
+  // Five or six finishers: tighter rows so the card fits a laptop screen.
+  const dense = ranked.length >= 5;
   const iWon = mySeat !== null && t.seats[mySeat].place === 1;
   const myPlace = mySeat !== null ? t.seats[mySeat].place : 0;
   const share: ShareResult | null =
@@ -453,37 +493,37 @@ function Results({
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="absolute inset-0 z-30 flex items-center justify-center bg-felt-night/75 backdrop-blur-[3px] p-4"
+      className="absolute inset-0 z-30 flex overflow-y-auto bg-felt-night/75 backdrop-blur-[3px] p-3 sm:p-6"
     >
       <motion.div
         initial={{ y: 24, rotate: -1 }}
         animate={{ y: 0, rotate: 0 }}
-        className="relative w-[min(94vw,560px)] paper frame text-ink p-7 sm:p-9 overflow-hidden"
+        className={`relative m-auto w-[min(94vw,540px)] paper frame text-ink overflow-hidden ${dense ? "p-5 sm:p-6" : "p-6 sm:p-8"}`}
       >
         <Rosette seed={`result-${t.address.toBase58()}`} variant="lace" className="absolute -right-32 -top-32 w-80 h-80 text-note/20" />
         <div className="relative">
           <div className="t-label text-ink-faint">Final standings · {serial(t.tableId.toString())}</div>
-          <h2 className="t-inline text-[64px] mt-2">{iWon ? (
+          <h2 className={`t-inline mt-2 ${dense ? "text-[clamp(36px,5vw,48px)]" : "text-[clamp(40px,6vw,58px)]"}`}>{iWon ? (
               <>
                 You won<span aria-hidden className="inline-block w-[0.11em] h-[0.11em] ml-[0.05em] bg-seal" /><span className="sr-only">.</span>
               </>
             ) : (
               "Tournament over"
             )}</h2>
-          <ol className="mt-6 space-y-2">
+          <ol className={`space-y-1.5 ${dense ? "mt-3" : "mt-5"}`}>
             {ranked.map((s) => (
-              <li key={s.index} className={`flex items-center gap-4 border border-ink px-4 py-3 ${s.place === 1 ? "bg-ink text-paper" : ""}`}>
-                <span className="font-display font-black text-[30px] w-14">{ordinal(s.place)}</span>
-                <span className="font-display font-bold uppercase text-[20px] flex-1 truncate">{nameOf(s.index)}</span>
+              <li key={s.index} className={`flex items-center gap-4 border border-ink px-4 ${dense ? "py-1" : "py-2"} ${s.place === 1 ? "bg-ink text-paper" : ""}`}>
+                <span className="font-display font-black text-[24px] w-12 leading-none">{ordinal(s.place)}</span>
+                <span className="font-display font-bold uppercase text-[18px] flex-1 truncate">{nameOf(s.index)}</span>
                 <span className="t-num text-[14px]">
                   {pool && splits[s.place - 1] ? sol(prize * splits[s.place - 1]) : s.place === 1 ? `${chips(s.stack)} chips` : "—"}
                 </span>
               </li>
             ))}
           </ol>
-          <div className="mt-6 flex items-center gap-4">
+          <div className={`flex items-center gap-4 ${dense ? "mt-3" : "mt-5"}`}>
             {settled ? (
-              <Seal word="PAID" rim="SETTLED ON SOLANA · PRIZE VAULT · " className="w-24 h-24 stamp-in" />
+              <Seal word="PAID" rim="SETTLED ON SOLANA · PRIZE VAULT · " className={`${dense ? "w-14 h-14" : "w-20 h-20"} shrink-0 stamp-in`} />
             ) : (
               <span className="w-3 h-3 rounded-full bg-brass animate-pulse" />
             )}
@@ -508,7 +548,7 @@ function Results({
             </button>
           )}
           {share && (
-            <div className="mt-6 flex gap-3">
+            <div className={`flex gap-3 ${dense ? "mt-3" : "mt-5"}`}>
               <a
                 href={tweetUrl(share, window.location.origin)}
                 target="_blank"
@@ -526,10 +566,31 @@ function Results({
             <Link href="/lobby" className="btn btn-ink flex-1">
               Card room
             </Link>
-            <Link href="/lobby?practice=1" className="btn btn-paper flex-1">
-              Play again
-            </Link>
+            {onRematch ? (
+              <button
+                className="btn btn-paper flex-1"
+                disabled={rematching}
+                onClick={() => {
+                  setRematching(true);
+                  setRematchError(null);
+                  onRematch().catch((e) => {
+                    setRematchError(e);
+                    setRematching(false);
+                  });
+                }}
+              >
+                {rematching ? "Dealing…" : practice ? "Play again" : "Rematch"}
+              </button>
+            ) : (
+              <Link href="/lobby?practice=1" className="btn btn-paper flex-1">
+                Play the robots
+              </Link>
+            )}
           </div>
+          {!practice && onRematch && !rematching && (
+            <p className="mt-2 text-[13px] text-ink-faint leading-snug">Rematch opens a new table with the same settings; share its link with your friends.</p>
+          )}
+          <ErrorNote error={rematchError} />
         </div>
       </motion.div>
     </motion.div>
@@ -563,10 +624,16 @@ function Missing({ text }: { text: string }) {
   );
 }
 
+/** A fresh page per table: nothing (view, ledger, robots, timers) carries over on a rematch. */
+function TableRoute() {
+  const id = useSearchParams().get("id");
+  return <TableInner key={id ?? "none"} />;
+}
+
 export default function TablePage() {
   return (
     <Suspense fallback={<Loading />}>
-      <TableInner />
+      <TableRoute />
     </Suspense>
   );
 }

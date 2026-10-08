@@ -4,6 +4,15 @@
 import { chromium } from "playwright-core";
 import fs from "fs";
 
+/** Shove: A selects all-in, R confirms (C when a raise isn't possible). */
+async function shove(p) {
+  await p.keyboard.press("a");
+  await p.keyboard.press("r");
+  await p.waitForTimeout(250);
+  if (await p.getByText("Your move").first().isVisible().catch(() => false)) await p.keyboard.press("c");
+}
+
+
 const BASE = process.argv[2] ?? "http://localhost:3100";
 const OUT = process.argv[3] ?? ".localnet/layout";
 fs.mkdirSync(OUT, { recursive: true });
@@ -78,9 +87,18 @@ await page.setViewportSize({ width: 1440, height: 900 });
 const start = Date.now();
 while (Date.now() - start < 240_000) {
   if (await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)) break;
-  if (await page.getByText("Your move").first().isVisible().catch(() => false)) await page.keyboard.press("a");
+  if (await page.getByText("Your move").first().isVisible().catch(() => false)) await shove(page);
   await page.waitForTimeout(500);
 }
+// Results must fit (or scroll) on a laptop screen with a full table.
+await page.setViewportSize({ width: 1366, height: 768 });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: `${OUT}/results-1366x768.png` });
+const cardRoom = page.getByRole("link", { name: "Card room" }).last();
+await cardRoom.scrollIntoViewIfNeeded().catch(() => {});
+const box = await cardRoom.boundingBox().catch(() => null);
+check("results buttons reachable at 1366×768", !!box && box.y >= 0 && box.y + box.height <= 768);
+await page.setViewportSize({ width: 1440, height: 900 });
 await page.getByText(/vault paid the winners/).waitFor({ timeout: 120000 }).catch(() => log("settlement not observed"));
 await page.waitForTimeout(4000);
 if (funder) {

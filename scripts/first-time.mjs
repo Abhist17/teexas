@@ -4,6 +4,15 @@
 import { chromium } from "playwright-core";
 import fs from "fs";
 
+/** Shove: A selects all-in, R confirms (C when a raise isn't possible). */
+async function shove(p) {
+  await p.keyboard.press("a");
+  await p.keyboard.press("r");
+  await p.waitForTimeout(250);
+  if (await p.getByText("Your move").first().isVisible().catch(() => false)) await p.keyboard.press("c");
+}
+
+
 const BASE = process.argv[2] ?? "http://localhost:3100";
 const OUT = process.argv[3] ?? ".localnet/first-time";
 fs.mkdirSync(OUT, { recursive: true });
@@ -21,6 +30,16 @@ await page.waitForURL(/\/lobby/);
 await page.getByRole("button", { name: "Connect", exact: true }).click();
 await page.getByRole("button", { name: /Guest pass/ }).click();
 log("guest connected");
+// Note the wallet so scripts/hidden-players.mjs keeps it off the leaderboard.
+const guestKey = await page.evaluate(() => {
+  const key = Object.keys(localStorage).find((k) => k.endsWith(":guest-wallet"));
+  return key ? JSON.parse(localStorage.getItem(key)) : null;
+});
+if (guestKey) {
+  const { Keypair } = await import("@solana/web3.js");
+  fs.mkdirSync(".localnet", { recursive: true });
+  fs.appendFileSync(".localnet/test-wallets.txt", Keypair.fromSecretKey(Uint8Array.from(guestKey)).publicKey.toBase58() + "\n");
+}
 
 // The wallet chip shows the balance; wait for the automatic top-up.
 const funded = await page
@@ -46,7 +65,7 @@ await page.screenshot({ path: `${OUT}/03-first-turn.png` });
 const end = Date.now();
 while (Date.now() - end < 300_000) {
   if (await page.getByText(/Tournament over|You won\./).first().isVisible().catch(() => false)) break;
-  if (await page.getByText("Your move").isVisible().catch(() => false)) await page.keyboard.press("a");
+  if (await page.getByText("Your move").isVisible().catch(() => false)) await shove(page);
   await page.waitForTimeout(600);
 }
 await page.getByText(/vault paid the winners/).waitFor({ timeout: 120000 }).then(() => log("settled on Solana")).catch(() => log("settlement not observed"));

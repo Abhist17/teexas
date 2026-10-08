@@ -18,6 +18,8 @@ idl-build = ["anchor-lang/idl-build"]
 custom-heap = []
 custom-panic = []
 anchor-debug = []
+# Local test stack: accept the local rollup validator instead of the TEE.
+localnet = []
 
 [dependencies]
 anchor-lang = { version = "=1.0.2", features = ["init-if-needed"] }

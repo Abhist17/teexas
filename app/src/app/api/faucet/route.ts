@@ -6,7 +6,8 @@
  * comes from FAUCET_SECRET_KEY (JSON byte array or base58) and never reaches
  * the browser.
  */
-import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
+import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import { submitRaw } from "@teexas/sdk";
 import { utils } from "@coral-xyz/anchor";
 import { BASE_RPC, NETWORK, faucetOpen } from "@/lib/config";
 
@@ -65,12 +66,13 @@ export async function POST(request: Request) {
   try {
     let signature: string;
     if (payer && (await connection.getBalance(payer.publicKey)) > DRIP + 10_000) {
-      signature = await sendAndConfirmTransaction(
-        connection,
-        new Transaction().add(SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: address, lamports: DRIP })),
-        [payer],
-        { commitment: "confirmed" },
+      // Re-broadcast until confirmed: devnet drops transactions under load.
+      const latest = await connection.getLatestBlockhash("confirmed");
+      const tx = new Transaction({ feePayer: payer.publicKey, ...latest }).add(
+        SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: address, lamports: DRIP }),
       );
+      tx.sign(payer);
+      signature = await submitRaw(connection, tx.serialize(), latest);
     } else {
       // No funded faucet key: fall back to the cluster's own airdrop.
       signature = await connection.requestAirdrop(address, Math.min(DRIP, LAMPORTS_PER_SOL));
@@ -87,6 +89,7 @@ export async function POST(request: Request) {
     }
     return reply(200, { signature, lamports: DRIP });
   } catch (e) {
-    return reply(503, { error: "The faucet is busy right now. Use faucet.solana.com instead.", detail: (e as Error).message.slice(0, 200) });
+    console.error("faucet", (e as Error).message);
+    return reply(503, { error: "The faucet is busy right now. Try again in a minute, or use faucet.solana.com." });
   }
 }

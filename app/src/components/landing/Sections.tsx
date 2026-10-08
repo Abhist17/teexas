@@ -222,7 +222,7 @@ export function Footer() {
           <p className="mt-2 text-[15px] max-w-[30ch]">Printed inside a Trusted Execution Environment. Settled on Solana.</p>
         </div>
         <div className="t-label space-y-2">
-          <div className="text-paper/50">Built with</div>
+          <div className="text-paper/65">Built with</div>
           <a className="block hover:text-seal" href="https://docs.magicblock.gg" target="_blank" rel="noreferrer">
             MagicBlock Private Ephemeral Rollups
           </a>
@@ -234,7 +234,7 @@ export function Footer() {
           </a>
         </div>
         <div className="t-label space-y-2 sm:text-right">
-          <div className="text-paper/50">Teexas</div>
+          <div className="text-paper/65">Teexas</div>
           <Link className="block hover:text-seal" href="/lobby">
             Card room
           </Link>

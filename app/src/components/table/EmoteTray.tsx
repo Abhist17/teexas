@@ -3,6 +3,7 @@
 import { EMOTES } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { ignoreShortcut } from "@/lib/keys";
 
 const COOLDOWN_MS = 1500;
 
@@ -27,10 +28,10 @@ export function EmoteTray({ onEmote }: { onEmote: (code: number) => Promise<unkn
   // Number keys 1–8 send a reaction without opening the tray.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Escape") setOpen(false);
+      if (ignoreShortcut(e)) return;
       const n = Number(e.key);
       if (n >= 1 && n <= EMOTES.length) send(n - 1);
-      if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

@@ -3,9 +3,13 @@
 import { useConnection } from "@solana/wallet-adapter-react";
 import type { GlobalStatsState, PlayerStatsState, TableState } from "@teexas/sdk";
 import { useCallback, useEffect, useState } from "react";
+import hiddenPlayers from "./hidden-players.json";
 import { viewerKey } from "./storage";
 import { teeForKeypair } from "./tee";
 import { useClient } from "./useTable";
+
+/** Test wallets (see scripts/hidden-players.mjs). */
+const HIDDEN = new Set<string>(hiddenPlayers);
 
 export interface Stats {
   global: GlobalStatsState;
@@ -41,7 +45,8 @@ export function useStats(refreshMs = 15_000) {
           .then((ts) => ts.filter((t) => t.status === "playing"))
           .catch(() => [] as TableState[]),
       ]);
-      setStats({ global: global ?? ZERO, players, live });
+      // Records from our own automated test runs stay on-chain but off the board.
+      setStats({ global: global ?? ZERO, players: players.filter((p) => !HIDDEN.has(p.player.toBase58())), live });
       setError(null);
     } catch (e) {
       setError((e as Error).message);

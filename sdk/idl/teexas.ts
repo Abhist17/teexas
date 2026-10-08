@@ -370,7 +370,9 @@ export type Teexas = {
       "name": "delegatePda",
       "docs": [
         "Delegate a table PDA to the ephemeral rollup. Only allowed once the",
-        "game has started, so nobody can freeze a lobby by delegating it."
+        "game has started (so nobody can freeze a lobby), only by someone at the",
+        "table (so a stranger can't front-run the hand delegations), and only to",
+        "the TEE validator (so no account can be sent to a non-private rollup)."
       ],
       "discriminator": [
         248,
@@ -1084,7 +1086,9 @@ export type Teexas = {
       "name": "releaseHands",
       "docs": [
         "Return wiped hands to Solana after a game (reclaims their rent).",
-        "Permissionless; only hands whose cards are already wiped qualify.",
+        "Permissionless; only hands that were dealt and then wiped by",
+        "`finish_game` qualify. (Before the first deal a hand holds no cards",
+        "either, so `hand_number > 0` is what stops an early release.)",
         "",
         "Remaining accounts: up to `MAX_HANDS_PER_RELEASE` hands."
       ],
@@ -1976,6 +1980,16 @@ export type Teexas = {
       "code": 6029,
       "name": "badEmote",
       "msg": "Unknown reaction."
+    },
+    {
+      "code": 6030,
+      "name": "wrongValidator",
+      "msg": "Tables can only be delegated to the TEE validator."
+    },
+    {
+      "code": 6031,
+      "name": "missingStats",
+      "msg": "Every human player's record must be passed to settle."
     }
   ],
   "types": [

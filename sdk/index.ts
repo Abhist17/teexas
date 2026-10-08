@@ -9,6 +9,7 @@
  */
 import { AnchorProvider, BN, Program, type Idl } from "@coral-xyz/anchor";
 import {
+  ComputeBudgetProgram,
   Connection,
   Keypair,
   PublicKey,
@@ -523,6 +524,8 @@ export class TeexasClient {
       | { table: { tableId: BN } }
       | { deck: { tableId: BN } }
       | { hand: { tableId: BN; player: PublicKey } },
+    /** The validator to delegate to (the program only accepts the TEE's). */
+    validator: PublicKey | null = this.net.validator,
   ) {
     const pda =
       "table" in accountType
@@ -539,7 +542,7 @@ export class TeexasClient {
         pda,
         table: tablePda(tableId),
         payer,
-        validator: this.net.validator,
+        validator,
         ownerProgram: PROGRAM_ID,
         delegationProgram: DELEGATION_PROGRAM_ID,
         systemProgram: SystemProgram.programId,
@@ -767,6 +770,31 @@ export async function submitRaw(
   }
 }
 
+const PROGRAM_ERRORS = new Map(
+  ((idlJson as { errors?: { code: number; name: string; msg: string }[] }).errors ?? []).map((e) => [e.code, e]),
+);
+
+/**
+ * The program's own message for a failed transaction ("Not your turn."), or
+ * null when the failure didn't come from the Teexas program.
+ */
+export function programError(e: unknown): { code: number; name: string; msg: string } | null {
+  const text = e instanceof Error ? e.message : String(e);
+  const m = text.match(/"Custom":(\d+)/) ?? text.match(/custom program error: 0x([0-9a-f]+)/i);
+  if (!m) return null;
+  const code = m[0].includes("0x") ? parseInt(m[1], 16) : Number(m[1]);
+  return PROGRAM_ERRORS.get(code) ?? null;
+}
+
+/**
+ * A random compute-unit limit makes each transaction unique. Without it, the
+ * same instruction sent twice while the rollup's blockhash is unchanged (the
+ * same reaction twice, a step retried after a refusal) has an identical
+ * signature and is dropped as "already processed".
+ */
+export const uniqueTxIx = () =>
+  ComputeBudgetProgram.setComputeUnitLimit({ units: 1_200_000 + Math.floor(Math.random() * 200_000) });
+
 /** Sign with `signers` and send, without preflight (ER simulation quirks). */
 export async function sendIxs(
   connection: Connection,
@@ -774,10 +802,23 @@ export async function sendIxs(
   signers: Keypair[],
   feePayer = signers[0].publicKey,
 ): Promise<string> {
-  const tx = new Transaction().add(...ixs);
-  tx.feePayer = feePayer;
   const latest = await connection.getLatestBlockhash("confirmed");
-  tx.recentBlockhash = latest.blockhash;
-  tx.sign(...signers);
-  return submitRaw(connection, tx.serialize(), latest, { skipPreflight: true });
+  const build = (unique: boolean) => {
+    const tx = new Transaction();
+    if (unique) tx.add(uniqueTxIx());
+    tx.add(...ixs);
+    tx.feePayer = feePayer;
+    tx.recentBlockhash = latest.blockhash;
+    tx.sign(...signers);
+    return tx.serialize();
+  };
+  const hasBudget = ixs.some((ix) => ix.programId.equals(ComputeBudgetProgram.programId));
+  let raw: Buffer;
+  try {
+    raw = build(!hasBudget);
+  } catch {
+    // Too large with the extra instruction: send it as is.
+    raw = build(false);
+  }
+  return submitRaw(connection, raw, latest, { skipPreflight: true });
 }

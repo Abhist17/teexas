@@ -4,6 +4,7 @@ import { Actions, isBetting, type PlayerAction, type TableState } from "@teexas/
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chips } from "@/lib/format";
+import { ignoreShortcut } from "@/lib/keys";
 import { buzz, sfx } from "@/lib/sounds";
 import { clockColor, useShotClock } from "./Seat";
 
@@ -59,7 +60,7 @@ export function ActionBar({
   useEffect(() => {
     if (!canShow || !onShow) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (ignoreShortcut(e)) return;
       if (e.key.toLowerCase() === "s") onShow();
     };
     window.addEventListener("keydown", onKey);
@@ -69,12 +70,15 @@ export function ActionBar({
   useEffect(() => {
     if (!myTurn) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (ignoreShortcut(e)) return;
       const k = e.key.toLowerCase();
       if (k === "f") onAct(Actions.fold());
-      if (k === "c") onAct(toCall ? Actions.call() : Actions.check());
-      if (k === "r" && canRaise) onAct(to >= maxTo ? Actions.allIn() : Actions.raise(to));
-      if (k === "a") onAct(Actions.allIn());
+      else if (k === "c") onAct(toCall ? Actions.call() : Actions.check());
+      else if (k === "r" && canRaise) onAct(to >= maxTo ? Actions.allIn() : Actions.raise(to));
+      // A only selects all-in; R confirms, so a stray key never shoves.
+      else if (k === "a") (canRaise ? setTo(maxTo) : onAct(Actions.call()));
+      else return;
+      e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -139,7 +143,7 @@ export function ActionBar({
             Show them when the hand ends · {autoShow ? "on" : "off"}
           </button>
         ) : (
-          <span className="t-label !text-[10px] text-paper/40 hidden sm:block">Keys · F fold · C check/call · R raise · A all-in · 1–8 react</span>
+          <span className="t-label !text-[10px] text-paper/65 hidden sm:block">Keys · F fold · C check/call · R raise · A all-in, then R · 1–8 react</span>
         )}
       </Shell>
     );

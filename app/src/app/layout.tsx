@@ -15,7 +15,7 @@ const siteUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Teexas Hold'em — the dealer can't see your cards",
+  title: { default: "Teexas Hold'em · Nobody sees your cards", template: "%s · Teexas Hold'em" },
   description:
     "Trustless No-Limit Hold'em on Solana. Cards are dealt inside a MagicBlock Private Ephemeral Rollup: nobody — not the players, not the house — can see what they shouldn't.",
   icons: { icon: "/favicon.svg", apple: "/icon-192.png" },

@@ -105,13 +105,13 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
         <h2 className="t-display text-[84px] mt-6 text-paper max-w-[18ch]">The dealer is a hardware-sealed vault on Solana</h2>
         <div className="mt-auto grid grid-cols-3 gap-6">
           {[
-            ["I.", "Sealed", "Table, deck and hands are delegated to a MagicBlock Private Ephemeral Rollup on Intel TDX."],
-            ["II.", "Shuffled", "MagicBlock VRF mixed with an entropy pool every player stirs. Nobody can predict a deal."],
-            ["III.", "Settled", "Buy-ins sit in a Solana vault. The winner is paid automatically when the table returns."],
+            ["01", "Sealed", "Table, deck and hands are delegated to a MagicBlock Private Ephemeral Rollup on Intel TDX."],
+            ["02", "Shuffled", "MagicBlock VRF mixed with an entropy pool every player stirs. Nobody can predict a deal."],
+            ["03", "Settled", "Buy-ins sit in a Solana vault. The winner is paid automatically when the table returns."],
           ].map(([n, w, t]) => (
             <div key={w} className="frame-light border p-7">
-              <div className="font-serif text-[56px] text-brass-light leading-none">{n}</div>
-              <div className="t-display text-[44px] text-paper mt-2">{w}</div>
+              <div className="t-label text-brass-light">{n}</div>
+              <div className="t-display text-[48px] text-paper mt-3">{w}</div>
               <p className="mt-3 text-[19px] text-paper/75 leading-snug">{t}</p>
             </div>
           ))}
@@ -132,7 +132,8 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
               ["Your two hole cards", "Your wallet + your session key", "Permission with 2 members"],
               ["The deck", "Nobody — only the program inside the TEE", "Permission with 0 members"],
               ["Hands at showdown", "Everyone", "Flipped public by the program"],
-              ["Folded hands", "Never revealed", "Stay private, wiped at the end"],
+              ["A hand you choose to show", "Everyone, after the hand", "Only your key can flip it public"],
+              ["Folded hands", "Only their owner", "Stay private, wiped at the end"],
             ].map(([what, who, how]) => (
               <tr key={what} className="border-t-2 border-ink/80">
                 <td className="py-5 pr-6 font-display font-extrabold uppercase text-[30px] leading-none">{what}</td>
@@ -197,11 +198,35 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     ),
   },
   {
+    tone: "paper",
+    body: (
+      <div className="h-full flex flex-col">
+        <Kicker n={7}>A table that feels alive</Kicker>
+        <h2 className="t-display text-[84px] mt-6 max-w-[20ch]">Privacy you control, play that&apos;s social</h2>
+        <div className="mt-auto grid grid-cols-3 gap-x-10 gap-y-9">
+          {[
+            ["Show your cards", "After a hand, flip your own hand public, say to show a bluff. It is a permission update only your key can make; the next deal seals it again."],
+            ["Reactions", "Eight emotes, each a rollup transaction: free, about 50 ms, seen by the whole table."],
+            ["Five robot styles", "A maniac who shows his bluffs, a rock, a calling station, a gambler and a machine, all under the same TEE rules."],
+            ["On-chain leaderboard", "Settlement writes every human's result into a per-wallet account. Nobody submits a score; nobody can edit one."],
+            ["Share your win", "One tap posts a generated result card to X: \u201cI won. Nobody saw my cards.\u201d"],
+            ["Rematch in one tap", "Same settings, same robots, a fresh table and a new invite link."],
+          ].map(([t, d]) => (
+            <div key={t} className="border-t-2 border-ink pt-4">
+              <div className="font-display font-extrabold uppercase text-[30px] leading-none">{t}</div>
+              <p className="mt-2 text-[19px] text-ink-soft leading-snug">{d}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    ),
+  },
+  {
     tone: "night",
     body: (
       <div className="h-full grid grid-cols-[0.9fr_1.1fr] gap-10 items-center">
         <div>
-          <Kicker n={7} light>
+          <Kicker n={8} light>
             Proof, not promises
           </Kicker>
           <h2 className="t-display text-[78px] mt-6 text-paper">We attacked our own tables</h2>
@@ -218,6 +243,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
               ["No token at all", "refused"],
               ["Rogue program copies your hand on-chain", "403 · access denied"],
               ["Read the deck after the game", "wiped"],
+              ["Stranger hijacks a hand before the deal", "refused"],
             ].map(([a, r]) => (
               <tr key={a} className="border-t border-paper/20">
                 <td className="py-4 pr-4 text-[22px] text-paper/85">{a}</td>
@@ -233,16 +259,16 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     tone: "night",
     body: (
       <div className="h-full flex flex-col">
-        <Kicker n={8} light>
+        <Kicker n={9} light>
           The product
         </Kicker>
         <div className="mt-6 grid grid-cols-2 gap-6 flex-1 min-h-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/media/table-proof.jpg" alt="A five-seat table with the Proof panel denying every peek" className="w-full h-full object-cover object-left-top border border-paper/30" />
+          <img src="/media/table-midhand.jpg" alt="A five-seat table mid-hand, with the shot clock running on your move" className="w-full h-full object-cover object-left-top border border-paper/30" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/media/landing-proof.jpg" alt="Live peek demo on the landing page returning access denied" className="w-full h-full object-cover object-left-top border border-paper/30" />
+          <img src="/media/table-proof.jpg" alt="The Proof panel: every request for the deck or an opponent's cards is denied" className="w-full h-full object-cover object-right-top border border-paper/30" />
         </div>
-        <p className="mt-5 t-label text-paper/60">Live on devnet · practice against the house robots or play friends with an invite link</p>
+        <p className="mt-5 t-label text-paper/65">Live at teexas.vercel.app · practice against the house robots or play friends with an invite link</p>
       </div>
     ),
   },
@@ -250,7 +276,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     tone: "paper",
     body: (
       <div className="h-full flex flex-col">
-        <Kicker n={9}>Business model</Kicker>
+        <Kicker n={10}>Business model</Kicker>
         <div className="flex items-start justify-between gap-10">
           <h2 className="t-display text-[84px] mt-6 max-w-[14ch]">The house takes a fee, not your trust</h2>
           <div className="text-right">
@@ -278,7 +304,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     tone: "paper",
     body: (
       <div className="h-full flex flex-col">
-        <Kicker n={10}>Built and tested</Kicker>
+        <Kicker n={11}>Built and tested</Kicker>
         <h2 className="t-display text-[84px] mt-6">What&apos;s inside</h2>
         <div className="mt-16 grid grid-cols-3 gap-10 text-[26px] leading-snug">
           <div>
@@ -286,6 +312,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
             <ul className="mt-4 space-y-2.5">
               <li>Private Ephemeral Rollup (TEE)</li>
               <li>Ephemeral permissions via CPI</li>
+              <li>Player-controlled reveals</li>
               <li>VRF inside the rollup</li>
               <li>Delegate · commit · undelegate</li>
               <li>TEE auth tokens &amp; attestation</li>
@@ -297,18 +324,19 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
               <li>Anchor 1.0, NLHE engine in Rust</li>
               <li>Side pots, blinds, timeouts, places</li>
               <li>Fuzz: 400 random tournaments</li>
-              <li>Chip conservation asserted</li>
+              <li>On-chain player records</li>
+              <li>TEE-only delegation, grief-proof steps</li>
               <li>Deployed on devnet</li>
             </ul>
           </div>
           <div>
             <div className="t-label text-ink-faint">Tests</div>
             <ul className="mt-4 space-y-2.5">
-              <li>11 Rust unit + fuzz tests</li>
-              <li>11 integration tests on the devnet TEE</li>
+              <li>12 Rust tests incl. fuzz</li>
+              <li>19 integration tests on the devnet TEE</li>
               <li>Six-max tournament end to end</li>
-              <li>Security suite incl. rogue program</li>
-              <li>Headless browser plays full games</li>
+              <li>Attack suites: rogue program, griefing</li>
+              <li>Browser: full games, rejoin, layout</li>
             </ul>
           </div>
         </div>
@@ -319,11 +347,11 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     tone: "paper",
     body: (
       <div className="h-full flex flex-col">
-        <Kicker n={11}>Roadmap</Kicker>
+        <Kicker n={12}>Roadmap</Kicker>
         <h2 className="t-display text-[84px] mt-6 max-w-[18ch]">From a Sit &amp; Go to a private-game platform</h2>
         <div className="mt-auto grid grid-cols-4 gap-6">
           {[
-            ["Now", "Sit & Go 2–6 players, SOL buy-ins, devnet"],
+            ["Now", "Sit & Go for 2–6, robots, leaderboard, live on devnet"],
             ["Next", "Mainnet beta: freerolls, USDC buy-ins via Ephemeral SPL Token"],
             ["Then", "Cash games: join & leave anytime, Magic Actions pay on exit"],
             ["Later", "Multi-table tournaments, Seeker app, private-game SDK"],
@@ -347,14 +375,18 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
         <LogoMark className="w-20 h-20" />
         <h2 className="t-inline text-[110px] mt-6 text-paper">Take a seat</h2>
         <p className="mt-6 text-[26px] text-paper/75">Nobody sees your cards. Not even the house.</p>
-        <div className="mt-10 grid grid-cols-2 gap-6 text-left">
+        <div className="mt-10 grid grid-cols-3 gap-6 text-left">
+          <div className="frame-light border px-6 py-4">
+            <div className="t-label text-brass-light">Play</div>
+            <div className="font-mono text-[18px] text-paper mt-1">teexas.vercel.app</div>
+          </div>
           <div className="frame-light border px-6 py-4">
             <div className="t-label text-brass-light">Code</div>
             <div className="font-mono text-[18px] text-paper mt-1">github.com/Abhist17/teexas</div>
           </div>
           <div className="frame-light border px-6 py-4">
             <div className="t-label text-brass-light">Program · devnet</div>
-            <div className="font-mono text-[16px] text-paper mt-1">{PROGRAM}</div>
+            <div className="font-mono text-[13px] text-paper mt-1 break-all">{PROGRAM}</div>
           </div>
         </div>
       </div>
@@ -404,10 +436,10 @@ export default function Pitch() {
             <button key={k} aria-label={`Slide ${k + 1}`} onClick={() => setI(k)} className={`h-1.5 transition-all ${k === i ? "w-8 bg-seal" : "w-3 bg-paper/30"}`} />
           ))}
         </div>
-        <Link href="/" className="absolute top-3 left-4 t-label !text-[10px] text-paper/50 hover:text-paper">
+        <Link href="/" className="absolute top-3 left-4 t-label !text-[10px] text-paper/65 hover:text-paper">
           ← teexas
         </Link>
-        <span className="absolute top-3 right-4 t-label !text-[10px] text-paper/50">← → to navigate · print for PDF</span>
+        <span className="absolute top-3 right-4 t-label !text-[10px] text-paper/65">← → to navigate · print for PDF</span>
       </div>
       {/* Print: every slide on its own landscape page. */}
       <div className="hidden print:block">
