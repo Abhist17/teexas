@@ -62,164 +62,170 @@ body {
   color: var(--color-paper);
 }
 
-/* ---------- Typography helpers ---------- */
+/*
+ * Component classes live in the components layer so Tailwind utilities on the
+ * same element (absolute, fixed, colours, sizes) always take precedence.
+ */
+@layer components {
+  /* ---------- Typography helpers ---------- */
 
-.t-display {
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 0.86;
-  text-transform: uppercase;
-  font-variation-settings: "opsz" 72;
-}
-.t-inline {
-  font-family: var(--font-inline);
-  font-weight: 800;
-  line-height: 0.86;
-  text-transform: uppercase;
-  letter-spacing: 0.005em;
-}
-.t-stencil {
-  font-family: var(--font-stencil);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.t-label {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-.t-serial {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--color-seal);
-  font-variant-numeric: tabular-nums;
-}
-.t-num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
+  .t-display {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 0.86;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 72;
+  }
+  .t-inline {
+    font-family: var(--font-inline);
+    font-weight: 800;
+    line-height: 0.86;
+    text-transform: uppercase;
+    letter-spacing: 0.005em;
+  }
+  .t-stencil {
+    font-family: var(--font-stencil);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .t-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .t-serial {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--color-seal);
+    font-variant-numeric: tabular-nums;
+  }
+  .t-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
 
-/* ---------- Surfaces ---------- */
+  /* ---------- Surfaces ---------- */
 
-.paper {
-  background-color: var(--color-paper);
-  background-image: var(--paper-noise);
-}
-.paper-deep {
-  background-color: var(--color-paper-deep);
-  background-image: var(--paper-noise);
-}
-.felt {
-  background-color: var(--color-felt);
-  background-image: var(--felt-noise),
-    radial-gradient(120% 90% at 50% 40%, #145140 0%, var(--color-felt) 45%, var(--color-felt-deep) 100%);
-}
-.night {
-  background-color: var(--color-felt-night);
-  background-image: var(--felt-noise),
-    radial-gradient(80% 60% at 50% 0%, rgba(224, 191, 116, 0.08), transparent 70%);
-}
+  .paper {
+    background-color: var(--color-paper);
+    background-image: var(--paper-noise);
+  }
+  .paper-deep {
+    background-color: var(--color-paper-deep);
+    background-image: var(--paper-noise);
+  }
+  .felt {
+    background-color: var(--color-felt);
+    background-image: var(--felt-noise),
+      radial-gradient(120% 90% at 50% 40%, #145140 0%, var(--color-felt) 45%, var(--color-felt-deep) 100%);
+  }
+  .night {
+    background-color: var(--color-felt-night);
+    background-image: var(--felt-noise),
+      radial-gradient(80% 60% at 50% 0%, rgba(224, 191, 116, 0.08), transparent 70%);
+  }
 
-/* Engraved hairline frame, like the border of a certificate. */
-.frame {
-  position: relative;
-  border: 1px solid var(--color-ink);
-  box-shadow:
-    inset 0 0 0 4px var(--color-paper),
-    inset 0 0 0 5px var(--color-ink);
-}
-.frame-light {
-  border: 1px solid rgba(238, 230, 211, 0.55);
-  box-shadow:
-    inset 0 0 0 4px transparent,
-    inset 0 0 0 5px rgba(238, 230, 211, 0.25);
-}
+  /* Engraved hairline frame, like the border of a certificate. */
+  .frame {
+    position: relative;
+    border: 1px solid var(--color-ink);
+    box-shadow:
+      inset 0 0 0 4px var(--color-paper),
+      inset 0 0 0 5px var(--color-ink);
+  }
+  .frame-light {
+    border: 1px solid rgba(238, 230, 211, 0.55);
+    box-shadow:
+      inset 0 0 0 4px transparent,
+      inset 0 0 0 5px rgba(238, 230, 211, 0.25);
+  }
 
-/* Perforated ticket edge. */
-.perforated {
-  background-image: radial-gradient(circle at 0 50%, var(--color-paper) 5px, transparent 5.5px);
-  background-size: 100% 14px;
-}
-.rule-dots {
-  background-image: radial-gradient(var(--color-ink) 1px, transparent 1.2px);
-  background-size: 6px 6px;
-  height: 6px;
-  opacity: 0.35;
-}
+  /* Perforated ticket edge. */
+  .perforated {
+    background-image: radial-gradient(circle at 0 50%, var(--color-paper) 5px, transparent 5.5px);
+    background-size: 100% 14px;
+  }
+  .rule-dots {
+    background-image: radial-gradient(var(--color-ink) 1px, transparent 1.2px);
+    background-size: 6px 6px;
+    height: 6px;
+    opacity: 0.35;
+  }
 
-/* ---------- Controls ---------- */
+  /* ---------- Controls ---------- */
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  font-family: var(--font-display);
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 1.05rem;
-  line-height: 1;
-  padding: 0.95rem 1.4rem 0.85rem;
-  border: 1.5px solid var(--color-ink);
-  transition:
-    transform 160ms var(--ease-snap),
-    box-shadow 160ms var(--ease-snap),
-    background-color 160ms;
-  cursor: pointer;
-  user-select: none;
-  white-space: nowrap;
-}
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.btn-ink {
-  background: var(--color-ink);
-  color: var(--color-paper);
-  box-shadow: 4px 4px 0 var(--color-seal);
-}
-.btn-ink:not(:disabled):hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--color-seal);
-}
-.btn-ink:not(:disabled):active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--color-seal);
-}
-.btn-paper {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  box-shadow: 4px 4px 0 var(--color-ink);
-}
-.btn-paper:not(:disabled):hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--color-ink);
-}
-.btn-paper:not(:disabled):active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 var(--color-ink);
-}
-.btn-seal {
-  background: var(--color-seal);
-  color: var(--color-paper);
-  border-color: var(--color-seal-deep);
-  box-shadow: 4px 4px 0 var(--color-ink);
-}
-.btn-seal:not(:disabled):hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0 var(--color-ink);
-}
-.btn-ghost {
-  background: transparent;
-  color: inherit;
-  border-color: currentColor;
-  box-shadow: none;
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 1.05rem;
+    line-height: 1;
+    padding: 0.95rem 1.4rem 0.85rem;
+    border: 1.5px solid var(--color-ink);
+    transition:
+      transform 160ms var(--ease-snap),
+      box-shadow 160ms var(--ease-snap),
+      background-color 160ms;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-ink {
+    background: var(--color-ink);
+    color: var(--color-paper);
+    box-shadow: 4px 4px 0 var(--color-seal);
+  }
+  .btn-ink:not(:disabled):hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--color-seal);
+  }
+  .btn-ink:not(:disabled):active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--color-seal);
+  }
+  .btn-paper {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    box-shadow: 4px 4px 0 var(--color-ink);
+  }
+  .btn-paper:not(:disabled):hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--color-ink);
+  }
+  .btn-paper:not(:disabled):active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--color-ink);
+  }
+  .btn-seal {
+    background: var(--color-seal);
+    color: var(--color-paper);
+    border-color: var(--color-seal-deep);
+    box-shadow: 4px 4px 0 var(--color-ink);
+  }
+  .btn-seal:not(:disabled):hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--color-ink);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: inherit;
+    border-color: currentColor;
+    box-shadow: none;
+  }
 }
 
 :focus-visible {

@@ -1519,8 +1519,9 @@ export type Teexas = {
     {
       "name": "startGame",
       "docs": [
-        "Lock the seats. The client then delegates table, deck and hands to the",
-        "TEE validator with `delegate_pda`."
+        "Lock the seats. Allowed when the table is full, by the creator, or by any",
+        "seated player once the creator has left. The client then delegates",
+        "table, deck and hands to the TEE validator with `delegate_pda`."
       ],
       "discriminator": [
         249,

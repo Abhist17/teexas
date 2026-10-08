@@ -101,7 +101,11 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
   const middle = table.pot - streetBets;
 
   return (
-    <div className={`relative w-full ${compact ? "aspect-[3/4]" : "aspect-[16/10]"} max-h-[calc(100dvh-210px)] mx-auto`}>
+    <div
+      className={`relative ${compact ? "aspect-[3/4]" : "aspect-[16/10]"} mx-auto`}
+      // Largest table that fits the container in both directions.
+      style={{ width: compact ? "min(100cqw, calc(100cqh * 0.75))" : "min(100cqw, calc(100cqh * 1.6))" }}
+    >
       {/* Rail + felt */}
       <div
         className="absolute rounded-[50%] border-[10px] sm:border-[14px] border-[#3a2615]"

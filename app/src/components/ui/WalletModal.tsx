@@ -3,6 +3,7 @@
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { AnimatePresence, motion } from "motion/react";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { NETWORK, PUBLIC_FAUCET_URL, faucetOpen } from "@/lib/config";
 import { GuestWalletName } from "@/lib/guest-wallet";
@@ -122,6 +123,25 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
   const [balance, setBalance] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const path = usePathname();
+
+  // Close the account panel on an outside click, Escape, or navigation.
+  useEffect(() => setMenu(false), [path]);
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
 
   useEffect(() => {
     if (!publicKey) return;
@@ -163,9 +183,11 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
     );
   }
   return (
-    <div className="relative">
+    <div className="relative" ref={box}>
       <button
         onClick={() => setMenu((m) => !m)}
+        aria-expanded={menu}
+        aria-haspopup="dialog"
         className={`flex items-center gap-3 border px-3 py-2 ${night ? "border-paper/40 text-paper hover:border-paper" : "border-ink hover:bg-paper-deep"} transition-colors`}
       >
         <Rosette seed={publicKey.toBase58()} variant="medallion" lines={6} className={`w-7 h-7 ${night ? "text-brass-light" : "text-note"}`} />
@@ -182,16 +204,30 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="absolute right-0 mt-2 w-64 paper frame p-4 z-50 text-ink"
+            className="absolute right-0 mt-2 w-64 paper frame p-4 z-[60] text-ink"
+            role="dialog"
+            aria-label="Your account"
           >
+            <button
+              onClick={() => setMenu(false)}
+              aria-label="Close"
+              className="absolute right-2 top-2 w-8 h-8 flex items-center justify-center text-[20px] leading-none text-ink-faint hover:text-seal"
+            >
+              ×
+            </button>
             <div className="t-label text-ink-faint">{wallet?.adapter.name}</div>
             <div className="font-display font-extrabold uppercase text-[22px] leading-none mt-2">{alias(publicKey)}</div>
             <div className="text-[12px] text-ink-faint">Your table name, the same on every device</div>
             <button
               className="mt-2 block w-full text-left t-num text-[12px] break-all hover:text-seal"
-              onClick={() => navigator.clipboard.writeText(publicKey.toBase58())}
+              onClick={() => {
+                navigator.clipboard.writeText(publicKey.toBase58()).catch(() => {});
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+              title="Copy address"
             >
-              {publicKey.toBase58()}
+              {copied ? "Address copied" : publicKey.toBase58()}
             </button>
             {NETWORK !== "mainnet" &&
               (faucetOpen() ? (

@@ -187,9 +187,9 @@ function TableInner() {
   const turnName = t.turn !== 255 && t.turn !== mySeat ? nameOf(t.turn) : null;
 
   return (
-    <div className="min-h-dvh night text-paper flex flex-col">
+    <div className="h-dvh overflow-hidden night text-paper flex flex-col">
       <Nav tone="night" />
-      <header className="border-y border-paper/15 bg-felt-night/60">
+      <header className="shrink-0 border-y border-paper/15 bg-felt-night/60">
         <div className="mx-auto max-w-[1600px] px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-x-6 gap-y-1.5">
           <span className="t-serial !text-[12px]">Table {serial(t.tableId.toString())}</span>
           <span className="t-label !text-[11px] text-paper/70">Sit &amp; Go · {t.maxPlayers} seats</span>
@@ -226,7 +226,8 @@ function TableInner() {
 
       <div className="flex-1 grid lg:grid-cols-[1fr_380px] min-h-0">
         <main className="relative flex flex-col min-h-0">
-          <div className="flex-1 flex items-center justify-center px-3 sm:px-8 py-6 sm:py-10 min-h-[520px]">
+          {/* Sized as a container so the table can scale to whatever space is left. */}
+          <div className="flex-1 min-h-0 flex items-center justify-center px-3 sm:px-8 py-3 sm:py-5 [container-type:size]">
             <TableScene
               table={t}
               mySeat={mySeat}
@@ -241,7 +242,7 @@ function TableInner() {
             />
           </div>
           {t.status === "playing" && mySeat !== null && !session && !walletMode && (
-            <div className="sticky bottom-0 z-30 bg-felt-night border-t-2 border-brass-light px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="shrink-0 relative z-30 bg-felt-night border-t-2 border-brass-light px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
               <p className="text-[15px] text-paper/85 max-w-[60ch]">
                 You took this seat in another browser, which holds your table key. Continue there, or play here with your
                 wallet approving each move.
@@ -252,7 +253,7 @@ function TableInner() {
             </div>
           )}
           {t.status === "playing" && mySeat !== null && view.layer === "er" && (session || walletMode) && (
-            <div className="sticky bottom-0 z-20">
+            <div className="shrink-0 relative z-20">
               <ActionBar
                 table={t}
                 mySeat={mySeat}
@@ -264,6 +265,7 @@ function TableInner() {
                 onShow={show}
                 autoShow={autoShow}
                 onAutoShow={setAutoShow}
+                chainNow={ctl.chainNow}
               />
               <div className="absolute right-0 bottom-full">
                 <EmoteTray onEmote={ctl.emote} />
@@ -275,7 +277,8 @@ function TableInner() {
               <Boarding
                 t={t}
                 mySeat={mySeat}
-                isCreator={!!publicKey && t.creator.equals(publicKey)}
+                // Once the creator leaves, any seated player may start early.
+                isCreator={!!publicKey && (t.creator.equals(publicKey) || !t.seats.some((s) => s.status !== "empty" && s.player.equals(t.creator)))}
                 busy={ctl.busy}
                 onJoin={join}
                 onLeave={() => ctl.leave().catch((e) => setError(e))}
@@ -297,7 +300,7 @@ function TableInner() {
             )}
           </AnimatePresence>
         </main>
-        <aside className="hidden lg:block min-h-0 h-[calc(100dvh-125px)] sticky top-0">
+        <aside className="hidden lg:block min-h-0 overflow-hidden">
           <SidePanel table={t} entries={entries} activity={activity} nameOf={nameOf} mySeat={mySeat} layer={view.layer === "er" ? "er" : "base"} />
         </aside>
       </div>

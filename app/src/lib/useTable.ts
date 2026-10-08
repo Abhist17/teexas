@@ -67,6 +67,9 @@ export function useTable(
     const address = tablePda(id);
     let layer: Layer = "loading";
     let lastBaseCheck = 0;
+    // Consecutive empty reads. RPC nodes occasionally answer null for an
+    // account that exists, so one miss must never hide a table.
+    let misses = 0;
 
     const apply = (table: TableState, newLayer: Layer) => {
       if (cancelled) return;
@@ -89,17 +92,22 @@ export function useTable(
       const info = await base.getAccountInfo(address, "confirmed");
       lastBaseCheck = Date.now();
       if (!info) {
-        // A settled table whose rent was refunded: keep showing the final state.
+        misses++;
         const last = latest.current.table;
-        if (last && (last.status === "settled" || last.status === "finished")) {
+        // A settled table whose rent was refunded: keep showing the final state.
+        if (last && (last.status === "settled" || last.status === "finished") && misses >= 2) {
           layer = "base";
           setView((v) => ({ ...v, layer: "base", table: { ...last, status: "settled", paid: true } }));
           return null;
         }
+        // Keep showing a known table through a few empty reads; only a table we
+        // have never seen (or one gone for ~10 s) is reported as missing.
+        if ((last && misses < 6) || (!last && misses < 3)) return null;
         layer = "missing";
         setView((v) => ({ ...v, layer: "missing", table: null }));
         return null;
       }
+      misses = 0;
       if (info.owner.equals(PROGRAM_ID)) {
         layer = "base";
         apply(client.decodeTable(address, info.data), "base");
@@ -188,7 +196,8 @@ export function useTable(
           if (!cancelled) setView((v) => ({ ...v, error: (e as Error).message }));
         }
         const playing = latest.current.table?.status === "playing";
-        await new Promise((r) => setTimeout(r, layer === "er" && playing ? 650 : 1800));
+        const wait = layer === "er" && playing ? 650 : misses > 0 && layer !== "missing" ? 900 : layer === "missing" ? 4000 : 1800;
+        await new Promise((r) => setTimeout(r, wait));
       }
     };
     loop();

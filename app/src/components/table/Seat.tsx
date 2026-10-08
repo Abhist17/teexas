@@ -61,36 +61,65 @@ function EmoteBubble({ seat, compact }: { seat: SeatState; compact?: boolean }) 
   );
 }
 
-/** Ring that drains as the shot clock runs out. */
-function TurnRing({ deadline, total, chainNow }: { deadline: number; total: number; chainNow: () => number }) {
-  const [left, setLeft] = useState(1);
+/** Seconds left on the shot clock, updated every animation frame. */
+export function useShotClock(deadline: number, total: number, chainNow: () => number) {
+  const [left, setLeft] = useState(total);
   useEffect(() => {
     let raf = 0;
     const loop = () => {
-      setLeft(Math.max(0, Math.min(1, (deadline - chainNow()) / total)));
+      setLeft(Math.max(0, Math.min(total, deadline - chainNow())));
       raf = requestAnimationFrame(loop);
     };
     loop();
     return () => cancelAnimationFrame(raf);
   }, [deadline, total, chainNow]);
+  return left;
+}
+
+/** Brass while there is time, amber past half, vermilion in the last quarter. */
+export const clockColor = (frac: number) =>
+  frac < 0.25 ? "var(--color-seal)" : frac < 0.5 ? "#f0a23a" : "#f5d27a";
+
+/** Ring that drains around the badge, plus a seconds chip. */
+function TurnRing({ deadline, total, chainNow }: { deadline: number; total: number; chainNow: () => number }) {
+  const left = useShotClock(deadline, total, chainNow);
+  const frac = total ? left / total : 0;
+  const color = clockColor(frac);
+  const urgent = frac < 0.25;
   return (
-    <svg viewBox="0 0 100 100" className="absolute -inset-[6px] w-[calc(100%+12px)] h-[calc(100%+12px)] pointer-events-none" preserveAspectRatio="none" aria-hidden>
-      <rect x="3" y="3" width="94" height="94" rx="10" fill="none" stroke="rgba(224,191,116,.18)" strokeWidth="3" pathLength={1} />
-      <rect
-        x="3"
-        y="3"
-        width="94"
-        height="94"
-        rx="10"
-        fill="none"
-        stroke={left < 0.25 ? "var(--color-seal)" : "var(--color-brass-light)"}
-        strokeWidth="3"
-        pathLength={1}
-        strokeDasharray={`${left} 1`}
-        style={{ transition: "stroke .3s" }}
-      />
-      <title>{Math.ceil(left * total)}s</title>
-    </svg>
+    <>
+      <svg
+        viewBox="0 0 100 100"
+        className="absolute -inset-[7px] w-[calc(100%+14px)] h-[calc(100%+14px)] pointer-events-none"
+        preserveAspectRatio="none"
+        aria-hidden
+        style={{ filter: `drop-shadow(0 0 6px ${color})` }}
+      >
+        <rect x="3" y="3" width="94" height="94" rx="10" fill="none" stroke="rgba(245,210,122,.22)" strokeWidth="5" pathLength={1} vectorEffect="non-scaling-stroke" />
+        <rect
+          x="3"
+          y="3"
+          width="94"
+          height="94"
+          rx="10"
+          fill="none"
+          stroke={color}
+          strokeWidth="5"
+          strokeLinecap="round"
+          pathLength={1}
+          strokeDasharray={`${frac} 1`}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <span
+        className={`absolute -top-3 -right-3 z-20 min-w-[34px] h-[26px] px-1.5 rounded-full border-2 border-ink flex items-center justify-center t-num font-bold text-[13px] text-ink ${urgent ? "animate-pulse" : ""}`}
+        style={{ background: color }}
+        role="timer"
+        aria-label={`${Math.ceil(left)} seconds left`}
+      >
+        {Math.ceil(left)}s
+      </span>
+    </>
   );
 }
 

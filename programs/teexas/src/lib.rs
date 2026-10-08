@@ -240,8 +240,9 @@ pub mod teexas {
         Ok(())
     }
 
-    /// Lock the seats. The client then delegates table, deck and hands to the
-    /// TEE validator with `delegate_pda`.
+    /// Lock the seats. Allowed when the table is full, by the creator, or by any
+    /// seated player once the creator has left. The client then delegates
+    /// table, deck and hands to the TEE validator with `delegate_pda`.
     pub fn start_game(ctx: Context<StartGame>) -> Result<()> {
         let t = &mut ctx.accounts.table;
         require!(t.status == TableStatus::Lobby, PokerError::NotInLobby);
@@ -252,7 +253,17 @@ pub mod teexas {
                 .seats
                 .iter()
                 .any(|s| !s.is_empty() && s.player == t.creator && s.session_key == signer);
-        require!(t.seated == t.max_players || is_creator, PokerError::NotCreator);
+        // If the creator has left the lobby, any seated player may start early,
+        // so the table isn't stuck waiting for seats that may never fill.
+        let creator_left = !t.seats.iter().any(|s| !s.is_empty() && s.player == t.creator);
+        let is_seated = t
+            .seats
+            .iter()
+            .any(|s| !s.is_empty() && (s.player == signer || s.session_key == signer));
+        require!(
+            t.seated == t.max_players || is_creator || (creator_left && is_seated),
+            PokerError::NotCreator
+        );
         let stack = t.starting_stack;
         for s in t.seats.iter_mut() {
             if !s.is_empty() {

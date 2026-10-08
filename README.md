@@ -129,12 +129,14 @@ npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.confi
 | Suite | What it covers |
 |---|---|
 | `cargo test -p teexas` | 12 Rust tests. Hand evaluator categories and ordering; heads-up and 3-way side pots; uncalled-bet refunds; min-raise rules; timeouts and sit-out; blind levels. Plus a **fuzz test: 400 random tournaments of 2–6 players** (random folds, raises, all-ins and timeouts) asserting chip conservation, empty busted seats, unique cards and a single winner. |
-| `yarn test:local` / `yarn test:devnet` | 12 integration tests on a real rollup: a full heads-up Sit & Go from lobby to payout (including showing a folded hand, refusing to show mid-hand or someone else's hand, reactions, and the player records written at settlement), a **six-player tournament** (many all-ins, side pots, bust order, batched hand release), and the security suite. **All pass on devnet against the real TEE.** |
+| `yarn test:local` / `yarn test:devnet` | 15 integration tests on a real rollup: lobby rules (leave and rejoin a seat; once the creator leaves, any seated player can start, a stranger can't), a full heads-up Sit & Go from lobby to payout (including showing a folded hand, refusing to show mid-hand or someone else's hand, reactions, and the player records written at settlement), a **six-player tournament** (many all-ins, side pots, bust order, batched hand release), and the security suite. **All pass on devnet against the real TEE.** |
 | `node scripts/ui-e2e.mjs` | Headless Chrome plays a full practice tournament through the UI: guest wallet, robots, delegation, play, settlement. |
 | `node scripts/first-time.mjs` | A brand-new visitor with an empty wallet: auto-funded by the faucet, first decision in under 20 s. |
 | `node scripts/two-players.mjs` | Two humans in separate browsers plus a spectator: invite link, paid buy-in, play, payout, rent refunds. |
 | `node scripts/cross-device.mjs` | A player reopens their seat on a second device and keeps playing with their wallet. |
 | `node scripts/features.mjs` | Reactions, folding and showing your cards, the share card, and the leaderboard entry after settlement. |
+| `node scripts/rejoin.mjs` | Two friends: leave and rejoin a lobby seat, reload, start, close the tab mid-game and come back through the invite link. |
+| `node scripts/layout.mjs` | The table fits the window with no page scroll at 1280×720 to 1920×1080 and on a phone; the shot clock shows; the account panel closes. |
 | `node scripts/overflow.mjs <url>` | Lists anything wider than the screen at desktop and phone widths. |
 
 The fuzz test earns its keep: it caught a bug where a busted player's stale bets leaked into later side pots. Without the fix it fails on game 1.

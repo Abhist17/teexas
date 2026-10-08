@@ -2,8 +2,10 @@
 
 import { Actions, isBetting, type PlayerAction, type TableState } from "@teexas/sdk";
 import { motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { chips } from "@/lib/format";
+import { buzz, sfx } from "@/lib/sounds";
+import { clockColor, useShotClock } from "./Seat";
 
 export function ActionBar({
   table,
@@ -16,6 +18,7 @@ export function ActionBar({
   onShow,
   autoShow = false,
   onAutoShow,
+  chainNow,
 }: {
   table: TableState;
   mySeat: number;
@@ -29,6 +32,7 @@ export function ActionBar({
   /** Show automatically when the hand ends (armed while folded). */
   autoShow?: boolean;
   onAutoShow?: (on: boolean) => void;
+  chainNow: () => number;
 }) {
   const me = table.seats[mySeat];
   const myTurn = table.turn === mySeat && isBetting(table.phase) && me.status === "active";
@@ -143,7 +147,7 @@ export function ActionBar({
 
   const raiseLabel = to >= maxTo ? "All-in" : table.currentBet === 0 ? "Bet" : "Raise to";
   return (
-    <Shell active>
+    <Shell active clock={{ deadline: table.actionDeadline, total: table.turnTime, chainNow }}>
       <div className="flex flex-col lg:flex-row lg:items-center gap-3 w-full">
         <div className="flex gap-2 sm:gap-3 shrink-0">
           <button disabled={busy} onClick={() => onAct(Actions.fold())} className="btn btn-ghost text-paper !border-paper/60 hover:!border-seal hover:text-seal flex-1">
@@ -201,21 +205,53 @@ export function ActionBar({
   );
 }
 
-function Shell({ children, active }: { children: React.ReactNode; active?: boolean }) {
+/** Draining bar across the top of the action bar, with ticks in the last five seconds. */
+function ClockBar({ deadline, total, chainNow }: { deadline: number; total: number; chainNow: () => number }) {
+  const left = useShotClock(deadline, total, chainNow);
+  const frac = total ? left / total : 0;
+  const secs = Math.ceil(left);
+  const lastTick = useRef<number | null>(null);
+  useEffect(() => {
+    if (secs <= 5 && secs > 0 && lastTick.current !== secs) {
+      lastTick.current = secs;
+      sfx.tick();
+      if (secs <= 3) buzz(25);
+    }
+  }, [secs]);
+  const color = clockColor(frac);
+  return (
+    <>
+      <div className="absolute left-0 right-0 -top-[2px] h-[5px] bg-paper/10" aria-hidden>
+        <div className="h-full" style={{ width: `${frac * 100}%`, background: color, boxShadow: `0 0 10px ${color}` }} />
+      </div>
+      <motion.span
+        className="absolute -top-[15px] left-6 text-ink t-label !text-[11px] px-2 py-0.5 flex items-center gap-2 border border-ink"
+        style={{ background: color }}
+        initial={{ y: 6, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        role="timer"
+      >
+        Your move <span className="t-num font-bold !tracking-normal">{secs}s</span>
+      </motion.span>
+    </>
+  );
+}
+
+function Shell({
+  children,
+  active,
+  clock,
+}: {
+  children: React.ReactNode;
+  active?: boolean;
+  clock?: { deadline: number; total: number; chainNow: () => number };
+}) {
   return (
     <motion.div
       layout
       className={`relative border-t-2 ${active ? "border-brass-light bg-[#0b1d16]" : "border-paper/15 bg-felt-night/90"} backdrop-blur px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 min-h-[76px]`}
     >
-      {active && (
-        <motion.span
-          className="absolute -top-[13px] left-6 bg-brass-light text-ink t-label !text-[10px] px-2 py-0.5"
-          initial={{ y: 6, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-        >
-          Your move
-        </motion.span>
-      )}
+      {active && clock && <ClockBar {...clock} />}
       {children}
     </motion.div>
   );

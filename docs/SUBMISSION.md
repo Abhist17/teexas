@@ -51,7 +51,7 @@ Teexas Hold'em
 
 - A security suite attacks live tables as an opponent, as a stranger, without a token, and with a **rogue on-chain program that copies a private hand into a public account**. On devnet, MagicBlock's production TEE answers that last attack with `403 Access denied`.
 - The landing page sends real requests for a live table's deck and a player's hand, and shows the enclave refusing. The browser also verifies the TEE's Intel TDX attestation.
-- 12 Rust tests, including a fuzz test of 400 random tournaments that checks chip conservation, plus 12 integration tests that all pass on devnet against the real TEE (heads-up, six-max, show-your-cards, reactions, stats and the security suite).
+- 12 Rust tests, including a fuzz test of 400 random tournaments that checks chip conservation, plus 15 integration tests that all pass on devnet against the real TEE (lobby rules, heads-up, six-max, show-your-cards, reactions, stats and the security suite).
 
 **Design.** The art direction is "security printing at the 1939 World's Fair": procedurally generated banknote guilloché (every player and every hand gets its own rosette), vermilion seals, and Art Deco *Big Shoulders* type. The practice robots are named after the stars of the 1939 fair: Elektro, Sparko, Trylon, Perisphere and Futurama.
 

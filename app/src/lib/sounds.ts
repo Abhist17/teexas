@@ -87,6 +87,12 @@ export const sfx = {
     if (!a) return;
     [523, 659, 784, 1047].forEach((f, i) => tone(a, f, 0.5, 0.07, i * 0.09, "triangle"));
   },
+  /** Shot clock running out. */
+  tick() {
+    const a = audio();
+    if (!a) return;
+    tone(a, 1760, 0.05, 0.05, 0, "square");
+  },
   /** A reaction bubble. */
   pop() {
     const a = audio();

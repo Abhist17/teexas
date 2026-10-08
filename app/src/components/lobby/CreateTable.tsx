@@ -182,15 +182,15 @@ export function PracticeTable({ highlight = false }: { highlight?: boolean }) {
             <button
               key={name}
               onClick={() => setBots(i + 1)}
-              className={`flex items-center gap-2 border px-2.5 py-1.5 transition-colors ${
-                i < bots ? "border-brass-light bg-brass-light/10 text-paper" : "border-paper/25 text-paper/45"
+              className={`relative flex items-center gap-2 border px-2.5 py-1.5 transition-colors ${
+                i < bots ? "border-brass-light bg-[#2a2418] text-paper" : "border-paper/30 bg-ink text-paper/70 hover:border-paper/60 hover:text-paper"
               }`}
               aria-pressed={i < bots}
             >
               <Rosette seed={`bot-${name}`} variant="medallion" lines={6} className="w-5 h-5 text-brass-light" />
               <span className="flex flex-col items-start leading-none">
                 <span className="font-display font-bold uppercase text-[15px] tracking-wide">{name}</span>
-                <span className="t-label !text-[8px] opacity-70 mt-0.5">{PERSONALITY[name]?.style}</span>
+                <span className="t-label !text-[8px] opacity-80 mt-1">{PERSONALITY[name]?.style}</span>
               </span>
             </button>
           ))}
