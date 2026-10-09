@@ -52,12 +52,16 @@ export function CreateTable() {
   const { open } = useWalletModal();
   const { create } = useCreateTable();
   const router = useRouter();
+  const [game, setGame] = useState<"cash" | "sng">("cash");
+  const cashGame = game === "cash";
   const [seats, setSeats] = useState(4);
   const [buyIn, setBuyIn] = useState(PAID_TABLES ? 0.05 : 0);
   const [speed, setSpeed] = useState(6);
   const [clock, setClock] = useState(30);
   const [stack, setStack] = useState(1500);
-  const stackOk = Number.isInteger(stack) && stack >= 200 && stack <= 100_000;
+  // Cash tables: 10 to 1,000 big blinds at 10/20.
+  const maxStack = cashGame ? 20_000 : 100_000;
+  const stackOk = Number.isInteger(stack) && stack >= 200 && stack <= maxStack;
   const [state, setState] = useState<"idle" | "busy">("idle");
   const [error, setError] = useState<unknown>(null);
 
@@ -69,7 +73,7 @@ export function CreateTable() {
       const id = await create({
         maxPlayers: seats,
         buyInLamports: Math.round(buyIn * LAMPORTS_PER_SOL),
-        blindIncreaseHands: speed,
+        blindIncreaseHands: cashGame ? 0 : speed,
         turnTime: clock,
         startingStack: stack,
       });
@@ -88,9 +92,29 @@ export function CreateTable() {
         <div className="t-label text-ink-faint">Certificate of table</div>
         <h2 className="t-display text-[40px] mt-1">Open a table</h2>
         <div className="mt-6 space-y-5">
+          <Segmented
+            label="Game"
+            value={game}
+            onChange={setGame}
+            options={[
+              { v: "cash", label: "Cash game", hint: "Join and leave any time; chips are paid back in SOL" },
+              { v: "sng", label: "Sit & Go", hint: "Tournament: rising blinds, last one standing wins" },
+            ]}
+          />
+          <p className="-mt-2 text-[14px] text-ink-soft leading-snug">
+            {cashGame
+              ? "Anyone can sit in an empty seat with the chips they choose, and leave whenever they like. Your chips are paid back to your wallet in SOL."
+              : "A tournament: everyone starts with the same chips, blinds rise, and the last player standing wins the pool."}
+          </p>
           <Segmented label="Seats" value={seats} onChange={setSeats} options={[2, 3, 4, 5, 6].map((n) => ({ v: n, label: String(n) }))} />
           <Segmented
-            label={PAID_TABLES ? `Buy-in (${NETWORK === "mainnet" ? "SOL" : "test SOL"})` : "Buy-in · free rolls only"}
+            label={
+              !PAID_TABLES
+                ? "Buy-in · free rolls only"
+                : cashGame
+                  ? `Value of your chips (${NETWORK === "mainnet" ? "SOL" : "test SOL"})`
+                  : `Buy-in (${NETWORK === "mainnet" ? "SOL" : "test SOL"})`
+            }
             value={buyIn}
             onChange={setBuyIn}
             options={
@@ -104,18 +128,22 @@ export function CreateTable() {
                 : [{ v: 0, label: "Free roll" }]
             }
           />
-          <Segmented
-            label="Blind structure"
-            value={speed}
-            onChange={setSpeed}
-            options={[
-              { v: 4, label: "Turbo", hint: "Blinds double every 4 hands" },
-              { v: 6, label: "Standard", hint: "Blinds double every 6 hands" },
-              { v: 10, label: "Deep", hint: "Blinds double every 10 hands" },
-            ]}
-          />
+          {!cashGame && (
+            <Segmented
+              label="Blind structure"
+              value={speed}
+              onChange={setSpeed}
+              options={[
+                { v: 4, label: "Turbo", hint: "Blinds double every 4 hands" },
+                { v: 6, label: "Standard", hint: "Blinds double every 6 hands" },
+                { v: 10, label: "Deep", hint: "Blinds double every 10 hands" },
+              ]}
+            />
+          )}
           <fieldset>
-            <legend className="t-label text-ink-faint">Starting chips · everyone gets the same</legend>
+            <legend className="t-label text-ink-faint">
+              {cashGame ? "Your buy-in · others pick their own" : "Starting chips · everyone gets the same"}
+            </legend>
             <div className="mt-2 flex border border-ink">
               {[1000, 1500, 3000, 5000].map((v) => (
                 <button
@@ -134,7 +162,7 @@ export function CreateTable() {
                 type="number"
                 inputMode="numeric"
                 min={200}
-                max={100000}
+                max={maxStack}
                 step={100}
                 value={stack}
                 onChange={(e) => setStack(Math.round(Number(e.target.value)))}
@@ -142,7 +170,7 @@ export function CreateTable() {
                 className={`w-[92px] px-2 font-display font-bold text-[17px] text-center bg-paper outline-none ${stackOk ? "" : "text-seal"}`}
               />
             </div>
-            {!stackOk && <p className="mt-1 text-[13px] text-seal">Between 200 and 100,000 chips.</p>}
+            {!stackOk && <p className="mt-1 text-[13px] text-seal">Between 200 and {maxStack.toLocaleString("en-US")} chips.</p>}
           </fieldset>
           <Segmented
             label="Shot clock"
@@ -155,6 +183,27 @@ export function CreateTable() {
             ]}
           />
         </div>
+        {cashGame ? (
+          <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-t border-ink/30 pt-4 t-label !text-[11px]">
+            <dt className="text-ink-faint">Blinds</dt>
+            <dd className="text-right">10/20 · fixed</dd>
+            <dt className="text-ink-faint">Buy-ins</dt>
+            <dd className="text-right">200 to 20,000 chips · each player picks</dd>
+            {buyIn > 0 && stackOk && (
+              <>
+                <dt className="text-ink-faint">Chip value</dt>
+                <dd className="text-right">
+                  {stack.toLocaleString("en-US")} chips = {buyIn} SOL
+                  <span className="block text-ink-faint">1 chip = {(buyIn / stack).toPrecision(2)} SOL</span>
+                </dd>
+              </>
+            )}
+            <dt className="text-ink-faint">Leaving</dt>
+            <dd className="text-right">Any time between hands · {buyIn > 0 ? "chips paid in SOL" : "free chips"}</dd>
+            <dt className="text-ink-faint">Fee</dt>
+            <dd className="text-right">None</dd>
+          </dl>
+        ) : (
         <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-t border-ink/30 pt-4 t-label !text-[11px]">
           <dt className="text-ink-faint">Starting stack</dt>
           <dd className="text-right">{stackOk ? stack.toLocaleString("en-US") : "—"} chips · blinds 10/20</dd>
@@ -178,8 +227,9 @@ export function CreateTable() {
             </>
           )}
         </dl>
+        )}
         <button onClick={submit} disabled={state === "busy" || !stackOk} className="btn btn-ink w-full mt-6">
-          {state === "busy" ? "Signing…" : publicKey ? "Open table & take seat 1" : "Connect to open a table"}
+          {state === "busy" ? "Signing…" : !publicKey ? "Connect to open a table" : cashGame ? "Open table & sit down" : "Open table & take seat 1"}
         </button>
         <ErrorNote error={error} onRetry={submit} />
       </div>

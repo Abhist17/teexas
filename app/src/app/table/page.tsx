@@ -1,7 +1,7 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { isBetting, type TableState } from "@teexas/sdk";
+import { isBetting, isCash, type TableState } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,6 +9,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { Rosette } from "@/components/brand/Rosette";
 import { Seal } from "@/components/brand/Seal";
 import { ActionBar } from "@/components/table/ActionBar";
+import { BuyInDialog } from "@/components/table/BuyIn";
 import { EmoteTray } from "@/components/table/EmoteTray";
 import { HowToPlay } from "@/components/table/HowToPlay";
 import { InviteButton } from "@/components/table/InviteButton";
@@ -28,7 +29,7 @@ import { shareQuery, tweetUrl, type ShareResult } from "@/lib/share";
 import { useLedger } from "@/lib/useLedger";
 import { useNames } from "@/lib/useNames";
 import { useTable } from "@/lib/useTable";
-import { PERSONALITY, useTableController, type Activity, type Bot } from "@/lib/useTableController";
+import { PERSONALITY, useTableController, type Activity, type Bot, type CashedOut, type CashStep } from "@/lib/useTableController";
 import { Stop } from "@/components/brand/Stop";
 
 function TableInner() {
@@ -199,6 +200,23 @@ function TableInner() {
   const [help, setHelp] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
+  // Cash tables: the seat being bought (255 = any free seat), and a rebuy waiting on the cash-out.
+  const [buyFor, setBuyFor] = useState<number | null>(null);
+  const [rebuy, setRebuy] = useState<number | null>(null);
+  useEffect(() => {
+    if (rebuy !== null && ctl.cashedOut) {
+      setBuyFor(rebuy);
+      setRebuy(null);
+      ctl.clearCashedOut();
+    }
+  }, [rebuy, ctl]);
+  const buyIn = async (chipCount: number) => {
+    await ctl.buyIn(chipCount, buyFor ?? 255);
+    setSessionNonce((n) => n + 1);
+    setWatching(false);
+  };
+  const leaveCash = () => ctl.leaveCash().catch((e) => setError(e));
+
   const join = async () => {
     if (!publicKey) return openWallet();
     setError(null);
@@ -215,7 +233,15 @@ function TableInner() {
   if (view.layer === "missing") return <Missing text="This table doesn't exist on this cluster." />;
   if (!t) return <Loading />;
 
-  const canSit = t.status === "lobby" && mySeat === null && t.seated < t.maxPlayers;
+  const cash = isCash(t);
+  const canSit = cash
+    ? t.status === "playing" && mySeat === null && ctl.cashStep === "idle" && t.seated < t.maxPlayers
+    : t.status === "lobby" && mySeat === null && t.seated < t.maxPlayers;
+  const onSit = (seat: number) => {
+    if (!publicKey) return openWallet();
+    if (cash) setBuyFor(seat);
+    else join();
+  };
   const turnName = t.turn !== 255 && t.turn !== mySeat ? nameOf(t.turn) : null;
 
   return (
@@ -224,19 +250,25 @@ function TableInner() {
       <header className="shrink-0 border-y border-paper/15 bg-felt-night/60">
         <div className="mx-auto max-w-[1600px] px-3 sm:px-6 py-1.5 sm:py-2.5 flex sm:flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-1.5 whitespace-nowrap">
           <span className="t-label !text-[11px] text-brass-light">
-            Sit &amp; Go<span className="hidden sm:inline"> · {t.maxPlayers} seats</span>
+            {cash ? "Cash game" : <>Sit &amp; Go</>}
+            <span className="hidden sm:inline"> · {t.maxPlayers} seats</span>
           </span>
           <span className="t-label !text-[11px] text-paper/70">
             <span className="hidden sm:inline">Blinds </span>
             {t.smallBlind}/{t.bigBlind}
           </span>
           {t.handNumber > 0 && <span className="hidden sm:inline t-label !text-[11px] text-paper/70">Hand #{t.handNumber}</span>}
-          <span className="hidden sm:inline t-label !text-[11px] text-paper/70">{t.buyIn ? `Buy-in ${sol(t.buyIn)}` : "Free roll"}</span>
+          <span className="hidden sm:inline t-label !text-[11px] text-paper/70">
+            {cash ? (t.buyIn ? `1K chips = ${sol(t.buyIn * 1000, 5)}` : "Free chips") : t.buyIn ? `Buy-in ${sol(t.buyIn)}` : "Free roll"}
+          </span>
           <span className="ml-auto flex items-center gap-2 t-label !text-[10px]">
             <span className={`w-1.5 h-1.5 rounded-full ${view.layer === "er" ? "bg-[#4caf7d]" : "bg-brass-light"}`} />
             <span className="hidden sm:inline text-paper/70">{view.layer === "er" ? "Private rollup · TEE" : "Solana base layer"}</span>
 
           </span>
+          {cash && t.seated < t.maxPlayers && (
+            <InviteButton className="hidden sm:inline t-label !text-[10px] text-brass-light hover:text-paper border border-brass-light/60 px-2 py-1" label="Invite" seatsLeft={t.maxPlayers - t.seated} />
+          )}
           <button
             onClick={() => setHelp(true)}
             className="t-label !text-[10px] text-paper/80 hover:text-paper border border-paper/40 px-2 py-1"
@@ -283,7 +315,7 @@ function TableInner() {
               isBot={isBotSeat}
               styleOf={styleOf}
               chainNow={ctl.chainNow}
-              onSit={join}
+              onSit={onSit}
               canSit={canSit}
             />
           </div>
@@ -312,13 +344,25 @@ function TableInner() {
                 autoShow={autoShow}
                 onAutoShow={setAutoShow}
                 chainNow={ctl.chainNow}
+                onLeave={cash ? leaveCash : undefined}
+                leaving={ctl.leaveAfterHand}
+                onCancelLeave={ctl.cancelLeave}
               />
               <div className="hidden sm:block absolute right-0 bottom-full">
                 <EmoteTray onEmote={ctl.emote} targets={throwTargets} />
               </div>
             </div>
           )}
-          {t.status === "playing" && mySeat === null && (
+          {cash && t.status === "playing" && mySeat === null && (
+            <CashBar
+              step={ctl.cashStep}
+              seatsLeft={t.maxPlayers - t.seated}
+              connected={!!publicKey}
+              onSit={() => (publicKey ? setBuyFor(255) : openWallet())}
+              onCancel={leaveCash}
+            />
+          )}
+          {!cash && t.status === "playing" && mySeat === null && (
             <div className="shrink-0 relative z-20 border-t-2 border-paper/15 bg-felt-night/90 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 min-h-[64px]">
               <p className="text-[15px] text-paper/80 leading-snug max-w-[62ch]">
                 <span className="t-label !text-[11px] text-brass-light mr-2">Watching</span>
@@ -335,7 +379,31 @@ function TableInner() {
             </div>
           )}
           <AnimatePresence>
-            {t.status === "playing" && mySeat !== null && t.seats[mySeat].status === "busted" && !watching && (
+            {cash && t.status === "playing" && mySeat !== null && t.seats[mySeat].status === "busted" && !watching && rebuy === null && (
+              <CashBusted
+                onRebuy={() => {
+                  setRebuy(mySeat);
+                  leaveCash();
+                }}
+                onLeave={leaveCash}
+                onWatch={() => setWatching(true)}
+              />
+            )}
+            {cash && mySeat === null && ctl.cashedOut && rebuy === null && buyFor === null && (
+              <CashedOutCard
+                out={ctl.cashedOut}
+                canSit={t.seated < t.maxPlayers}
+                onSit={() => {
+                  ctl.clearCashedOut();
+                  setBuyFor(255);
+                }}
+                onClose={ctl.clearCashedOut}
+              />
+            )}
+            {buyFor !== null && cash && (
+              <BuyInDialog key="buyin" table={t} seat={buyFor} onConfirm={buyIn} onClose={() => setBuyFor(null)} />
+            )}
+            {!cash && t.status === "playing" && mySeat !== null && t.seats[mySeat].status === "busted" && !watching && (
               <Busted place={t.seats[mySeat].place} players={t.seated} practice={t.seats.some((s, i) => s.status !== "empty" && isBotSeat(i))} onWatch={() => setWatching(true)} onRematch={publicKey ? rematch : undefined} />
             )}
             {t.status === "lobby" && (
@@ -371,7 +439,7 @@ function TableInner() {
         </aside>
       </div>
 
-      <HowToPlay open={help} onClose={() => setHelp(false)} />
+      <HowToPlay open={help} onClose={() => setHelp(false)} cash={cash} />
       <AnimatePresence>
         {panel && (
           <motion.div className="lg:hidden fixed inset-0 z-50 bg-ink/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPanel(false)}>
@@ -610,6 +678,138 @@ function Results({
             <p className="mt-2 text-[13px] text-ink-faint leading-snug">Rematch opens a new table with the same settings; share its link with your friends.</p>
           )}
           <ErrorNote error={rematchError} />
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/** Cash table, not seated: sit down, or follow a buy-in / cash-out in progress. */
+function CashBar({
+  step,
+  seatsLeft,
+  connected,
+  onSit,
+  onCancel,
+}: {
+  step: CashStep;
+  seatsLeft: number;
+  connected: boolean;
+  onSit: () => void;
+  onCancel: () => void;
+}) {
+  const progress: Partial<Record<CashStep, string>> = {
+    moving: "Moving your chips and your sealed hand into the TEE…",
+    seating: "Taking your seat…",
+    leaving: "Standing up · your chips are on their way back to Solana…",
+    collecting: "Paying your chips from the vault to your wallet…",
+  };
+  return (
+    <div className="shrink-0 relative z-20 border-t-2 border-paper/15 bg-felt-night/90 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 min-h-[64px]">
+      {progress[step] ? (
+        <>
+          <p className="flex items-center gap-3 text-[15px] text-paper/85">
+            <span className="w-2 h-2 rounded-full bg-brass-light animate-pulse shrink-0" />
+            {progress[step]}
+          </p>
+          {step === "moving" && (
+            <button onClick={onCancel} className="t-label !text-[10px] border border-paper/40 text-paper/80 px-2.5 py-1.5">
+              Cancel &amp; refund
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="text-[15px] text-paper/80 leading-snug max-w-[62ch]">
+            <span className="t-label !text-[11px] text-brass-light mr-2">Cash game</span>
+            {seatsLeft > 0
+              ? "Tap an empty seat and buy in for the chips you want. Leave whenever you like; your chips are paid back."
+              : "Every seat is taken. Watch, or wait for someone to leave."}
+          </p>
+          <div className="flex gap-2">
+            <InviteButton className="btn btn-ghost text-paper !border-paper/50 !text-[13px] !py-2 !px-3" label="Invite" seatsLeft={seatsLeft} />
+            {seatsLeft > 0 && (
+              <button onClick={onSit} className="btn btn-paper !text-[13px] !py-2 !px-3">
+                {connected ? "Sit down" : "Connect to sit"}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Cash table, out of chips: buy back in, leave, or watch. */
+function CashBusted({ onRebuy, onLeave, onWatch }: { onRebuy: () => void; onLeave: () => void; onWatch: () => void }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="absolute inset-0 z-30 flex overflow-y-auto bg-felt-night/70 backdrop-blur-[2px] p-4"
+    >
+      <motion.div initial={{ y: 20 }} animate={{ y: 0 }} role="dialog" aria-label="Out of chips" className="relative m-auto w-[min(92vw,420px)] paper frame text-ink p-6 sm:p-7 text-center">
+        <div className="t-label text-ink-faint">Cash game</div>
+        <div className="t-display text-[52px] mt-1">Out of chips</div>
+        <p className="mt-2 text-[16px] text-ink-soft leading-snug">
+          Buy back in to keep playing, or leave. Your seat is freed in a few seconds either way.
+        </p>
+        <div className="mt-5 flex flex-col gap-2.5">
+          <button className="btn btn-seal" onClick={onRebuy}>
+            Buy back in
+          </button>
+          <button className="btn btn-ink" onClick={onLeave}>
+            Leave table
+          </button>
+          <button className="btn btn-paper !text-[14px]" onClick={onWatch}>
+            Keep watching
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/** Cash table: what you took home. */
+function CashedOutCard({ out, canSit, onSit, onClose }: { out: CashedOut; canSit: boolean; onSit: () => void; onClose: () => void }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="absolute inset-0 z-30 flex overflow-y-auto bg-felt-night/70 backdrop-blur-[2px] p-4"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ y: 20 }}
+        animate={{ y: 0 }}
+        role="dialog"
+        aria-label="You left the table"
+        onClick={(e) => e.stopPropagation()}
+        className="relative m-auto w-[min(92vw,420px)] paper frame text-ink p-6 sm:p-7 text-center"
+      >
+        <div className="t-label text-ink-faint">You left the table</div>
+        <div className="t-display text-[52px] mt-1">{chips(out.chips)} chips</div>
+        <p className="mt-2 text-[16px] text-ink-soft leading-snug">
+          {out.lamports > 0
+            ? `${sol(out.lamports, 5)} was paid from the table's vault to your wallet.`
+            : out.chips > 0
+              ? "Free chips: nothing to pay out. Thanks for playing."
+              : "Nothing left to pay out this time. Thanks for playing."}
+        </p>
+        <div className="mt-5 flex flex-col gap-2.5">
+          {canSit && (
+            <button className="btn btn-seal" onClick={onSit}>
+              Sit down again
+            </button>
+          )}
+          <Link href="/lobby" className="btn btn-ink">
+            Card room
+          </Link>
+          <button className="btn btn-paper !text-[14px]" onClick={onClose}>
+            Keep watching
+          </button>
         </div>
       </motion.div>
     </motion.div>

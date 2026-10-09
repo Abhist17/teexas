@@ -1,7 +1,7 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import type { TableState } from "@teexas/sdk";
+import { isCash, type TableState } from "@teexas/sdk";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { sol } from "@/lib/format";
@@ -25,13 +25,16 @@ export function speedLabel(hands: number) {
 export function TableTicket({ t, index }: { t: TableState; index: number }) {
   const { publicKey } = useWallet();
   const seatedHere = !!publicKey && t.seats.some((s) => s.status !== "empty" && s.player.equals(publicKey));
-  const open = t.status === "lobby" && t.seated < t.maxPlayers;
-  const st = STATUS[t.status];
+  const cash = isCash(t);
+  const open = (t.status === "lobby" || (cash && t.status === "playing")) && t.seated < t.maxPlayers;
+  const st = cash && t.status === "playing" ? { label: "Cash game", tone: "bg-note text-paper" } : STATUS[t.status];
   const cta =
     seatedHere && (t.status === "lobby" || t.status === "playing" || t.status === "finished")
       ? "Return to seat"
       : open
-        ? "Take a seat"
+        ? cash
+          ? "Sit down"
+          : "Take a seat"
         : t.status === "playing"
           ? "Watch"
           : "View";
@@ -57,12 +60,16 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
           {seatedHere && <span className="t-label !text-[10px] px-2 py-1 border border-ink">Your seat</span>}
           {t.status === "playing" && (
             <span className="t-label !text-[10px] text-ink-faint">
-              Hand #{t.handNumber} · {alive} left
+              {cash ? (t.handNumber ? `Hand #${t.handNumber} · join any time` : "Join any time") : `Hand #${t.handNumber} · ${alive} left`}
             </span>
           )}
         </div>
         <div className="mt-3 grid grid-cols-3 gap-4 max-w-[520px]">
-          <Field k="Buy-in" v={t.buyIn ? sol(t.buyIn) : "Free"} />
+          {cash ? (
+            <Field k={t.buyIn ? "1K chips · SOL" : "Chips"} v={t.buyIn ? sol(t.buyIn * 1000, 4).replace(" SOL", "") : "Free"} />
+          ) : (
+            <Field k="Buy-in" v={t.buyIn ? sol(t.buyIn) : "Free"} />
+          )}
           <Field k="Blinds" v={`${t.smallBlind}/${t.bigBlind}`} />
           <Field k="Clock" v={`${t.turnTime} sec`} />
         </div>
@@ -78,7 +85,7 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
               />
             );
           })}
-          <span className="ml-2 t-label !text-[10px] text-ink-faint whitespace-nowrap">{speedLabel(t.blindIncreaseHands)}</span>
+          <span className="ml-2 t-label !text-[10px] text-ink-faint whitespace-nowrap">{cash ? "Fixed blinds · leave any time" : speedLabel(t.blindIncreaseHands)}</span>
         </div>
       </div>
       <div className="col-span-2 sm:col-span-1 border-t sm:border-t-0 sm:border-l border-ink/20 p-4 flex items-center justify-end">

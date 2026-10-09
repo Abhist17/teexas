@@ -70,4 +70,10 @@ pub enum PokerError {
     NoRabbit,
     #[msg("Names are 3 to 16 letters, digits, spaces, '-' or '_'.")]
     BadName,
+    #[msg("Only cash tables allow this.")]
+    NotCash,
+    #[msg("Buy in for 10 to 1,000 big blinds.")]
+    BadBuyIn,
+    #[msg("This buy-in has already been used.")]
+    TicketUsed,
 }

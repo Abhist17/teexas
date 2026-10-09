@@ -101,6 +101,257 @@ export type Teexas = {
       ]
     },
     {
+      "name": "buyIn",
+      "docs": [
+        "Buy chips at a cash table, any time it is running: `chips` × the chip",
+        "value goes into the vault, and the player gets a hand and a ticket,",
+        "which the client delegates to the TEE and seats with `take_seat`."
+      ],
+      "discriminator": [
+        126,
+        94,
+        133,
+        165,
+        163,
+        236,
+        161,
+        152
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "tableId"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  97,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "tableId"
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ticket",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  99,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "tableId"
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "tableId"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "tableId",
+          "type": "u64"
+        },
+        {
+          "name": "chips",
+          "type": "u64"
+        },
+        {
+          "name": "sessionKey",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "cashOut",
+      "docs": [
+        "Pay a ticket's chips from the vault and close it (and the hand, if it",
+        "is back) to the player. Anyone may trigger it once the player has left;",
+        "before the ticket was ever delegated, the player may call it to cancel",
+        "the buy-in for a full refund."
+      ],
+      "discriminator": [
+        1,
+        110,
+        57,
+        58,
+        159,
+        157,
+        243,
+        192
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "signer": true
+        },
+        {
+          "name": "player",
+          "writable": true
+        },
+        {
+          "name": "ticket",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  99,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ticket.table_id",
+                "account": "ticket"
+              },
+              {
+                "kind": "account",
+                "path": "ticket.player",
+                "account": "ticket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  97,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ticket.table_id",
+                "account": "ticket"
+              },
+              {
+                "kind": "account",
+                "path": "ticket.player",
+                "account": "ticket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "ticket.table_id",
+                "account": "ticket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "closeTable",
       "docs": [
         "Return all rent after a game: the table and deck to the creator, each",
@@ -252,6 +503,28 @@ export type Teexas = {
                   116,
                   115
                 ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "tableId"
               }
             ]
           }
@@ -1652,6 +1925,122 @@ export type Teexas = {
       "args": []
     },
     {
+      "name": "standUp",
+      "docs": [
+        "Leave a cash table with your chips: between hands, or any time you are",
+        "not in the hand. Anyone may stand up a player who is out of chips or",
+        "away; their chips still only ever go to them. The ticket and the wiped",
+        "hand return to Solana, where `cash_out` pays the chips from the vault.",
+        "A ticket that never got a seat is refunded in full."
+      ],
+      "discriminator": [
+        0,
+        17,
+        202,
+        143,
+        95,
+        210,
+        199,
+        229
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ticket",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  99,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              },
+              {
+                "kind": "account",
+                "path": "ticket.player",
+                "account": "ticket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  97,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              },
+              {
+                "kind": "account",
+                "path": "ticket.player",
+                "account": "ticket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "magicProgram",
+          "address": "Magic11111111111111111111111111111111111111"
+        },
+        {
+          "name": "magicContext",
+          "writable": true,
+          "address": "MagicContext1111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "startGame",
       "docs": [
         "Lock the seats. Allowed when the table is full, by the creator, or by any",
@@ -1826,6 +2215,118 @@ export type Teexas = {
       "args": []
     },
     {
+      "name": "takeSeat",
+      "docs": [
+        "Sit down at a cash table with a delegated ticket, even mid-hand: the",
+        "player is dealt in from the next hand. Takes `seat` if it is empty,",
+        "otherwise the first empty seat."
+      ],
+      "discriminator": [
+        7,
+        166,
+        54,
+        232,
+        71,
+        160,
+        121,
+        122
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "ticket",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  99,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              },
+              {
+                "kind": "account",
+                "path": "ticket.player",
+                "account": "ticket"
+              }
+            ]
+          }
+        },
+        {
+          "name": "hand",
+          "docs": [
+            "until the hand is delegated and can be dealt to."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  104,
+                  97,
+                  110,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              },
+              {
+                "kind": "account",
+                "path": "ticket.player",
+                "account": "ticket"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "seat",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "timeout",
       "docs": [
         "Anyone may force the player on turn to check/fold once time is up."
@@ -1971,6 +2472,19 @@ export type Teexas = {
         129,
         230,
         112
+      ]
+    },
+    {
+      "name": "ticket",
+      "discriminator": [
+        41,
+        228,
+        24,
+        165,
+        78,
+        90,
+        235,
+        200
       ]
     }
   ],
@@ -2144,6 +2658,21 @@ export type Teexas = {
       "code": 6033,
       "name": "badName",
       "msg": "Names are 3 to 16 letters, digits, spaces, '-' or '_'."
+    },
+    {
+      "code": 6034,
+      "name": "notCash",
+      "msg": "Only cash tables allow this."
+    },
+    {
+      "code": 6035,
+      "name": "badBuyIn",
+      "msg": "Buy in for 10 to 1,000 big blinds."
+    },
+    {
+      "code": 6036,
+      "name": "ticketUsed",
+      "msg": "This buy-in has already been used."
     }
   ],
   "types": [
@@ -2172,6 +2701,19 @@ export type Teexas = {
           },
           {
             "name": "hand",
+            "fields": [
+              {
+                "name": "tableId",
+                "type": "u64"
+              },
+              {
+                "name": "player",
+                "type": "pubkey"
+              }
+            ]
+          },
+          {
+            "name": "ticket",
             "fields": [
               {
                 "name": "tableId",
@@ -2954,6 +3496,68 @@ export type Teexas = {
           },
           {
             "name": "cancelled"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ticket",
+      "docs": [
+        "One buy-in at a cash table, from deposit to cash-out. `buy_in` creates it on",
+        "Solana with the chips paid into the vault; it is delegated with the",
+        "player's hand, `take_seat` seats it, and `stand_up` sends it back to Solana",
+        "with the chips the player leaves with, which `cash_out` pays and closes."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tableId",
+            "type": "u64"
+          },
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "sessionKey",
+            "type": "pubkey"
+          },
+          {
+            "name": "chipsIn",
+            "docs": [
+              "Chips bought."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "chipValue",
+            "docs": [
+              "Lamports per chip, fixed at the buy-in."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "chipsOut",
+            "docs": [
+              "Chips to pay out, final once `done`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "seated",
+            "type": "bool"
+          },
+          {
+            "name": "done",
+            "docs": [
+              "The player has left the table."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }

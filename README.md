@@ -6,7 +6,7 @@
 
 <img src="app/public/icon-192.png" width="72" alt="Teexas keyhole-spade logo" />
 
-Trustless No-Limit Hold'em on Solana. Cards are dealt inside a **MagicBlock Private Ephemeral Rollup** running on Intel TDX, shuffled by **MagicBlock VRF** mixed with player entropy, and paid out by a Solana vault.
+Trustless No-Limit Hold'em on Solana: **cash games** you can join and leave at any time, and **Sit & Go** tournaments. Cards are dealt inside a **MagicBlock Private Ephemeral Rollup** running on Intel TDX, shuffled by **MagicBlock VRF** mixed with player entropy, and paid out by a Solana vault.
 
 **Play it: [teexas.vercel.app](https://teexas.vercel.app)** · live on devnet · program [`6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme`](https://explorer.solana.com/address/6J5ifUZP2CyDqoxMrdeFWBgMyfc4L1Q8E87wZvE8oyme?cluster=devnet)
 
@@ -26,8 +26,9 @@ Solana Blitz v9 · Crypto World's Fair
 2. In the **Card Room**, pick some robots and press **Deal me in**. That's one signature; then play with the buttons or the keys `F` `C` `R` `A`.
 3. Open the **Proof** tab and press **Try to peek** on any opponent or the deck. The TEE refuses.
 4. Fold a hand, then press **Show my cards** (or `S`): only your key can make your hand public. Send a reaction with the ☺ button or keys `1`–`8`.
-5. When the game ends, **Post to X** shares a generated result card, and your result appears on the **[leaderboard](https://teexas.vercel.app/leaderboard)**, written on-chain at settlement.
-6. On the landing page, **Go ahead. Try to peek.** sends the same requests to a live table and shows the Intel TDX attestation check.
+5. When the game ends, **Post to X** shares a generated result card, and your result appears on the **[leaderboard](https://teexas.vercel.app/leaderboard)**, written on-chain at settlement. Winners can mint a **trophy NFT**.
+6. With a friend: open a **Cash game** and press **Invite**. They tap any empty seat (even mid-hand), choose their own buy-in, and leave whenever they like; their chips are paid back to their wallet in SOL.
+7. On the landing page, **Go ahead. Try to peek.** sends the same requests to a live table and shows the Intel TDX attestation check.
 
 ## Why this exists
 
@@ -75,6 +76,15 @@ flowchart LR
 4. **Showdown reveals only what poker reveals.** Hands that reach showdown flip to public. Folded hands are never revealed.
 5. **Settle on Solana.** When one player holds every chip, the program wipes the deck and every hand, then commits and undelegates the table and deck. The vault pays the winners: 100% for 2–3 players, 65/35 for 4–6, minus a 2.5% protocol fee on paid tables. The wiped hands come back to Solana afterwards in small batches (`release_hands`), because one commit intent can only carry a few accounts.
 
+### Cash games: sit down and leave at any time
+
+A Sit & Go locks its seats and plays until one player has every chip. A cash game (`blind_increase_hands = 0`) never locks: blinds are fixed, there are no places, and players come and go while the table stays inside the TEE.
+
+1. **Buy in on Solana.** `buy_in` takes the chips you choose (10 to 1,000 big blinds) and pays `chips × chip value` into the table's vault. It creates your hand and a `Ticket` that records what you bought. One wallet signature.
+2. **Join the running table.** Your session key delegates the ticket and hand to the TEE (only your own ticket proves you may). Then `take_seat` sits you in the seat you tapped, even mid-hand: you are dealt in from the next hand. Away players are skipped and post no blinds.
+3. **Leave whenever you like.** `stand_up` (between hands, or any time you're not in the hand) frees the seat, writes your final stack onto the ticket, wipes your hand and commits both back to Solana. `cash_out` then pays your chips from the vault to your wallet and returns all rent. Chips are conserved and there is no fee, so the vault always holds exactly what the seated players own.
+4. **Nobody gets stuck.** A player who runs out of chips gets a moment to buy back in; one who has walked away is stood up after a minute. Their chips still go only to them, and any browser at the table (or the keeper) pays them out without them coming back.
+
 ### A table that feels alive
 
 - **Show your cards, by choice.** Once a hand is over, `show_hand` updates the caller's own hand permission to public, for example to show a bluff. It checks that the signer is that seat's wallet or session key, so nobody can show someone else's cards. The next deal makes the hand private again.
@@ -84,6 +94,8 @@ flowchart LR
 - **Robots with styles.** Sparko the maniac (shows his bluffs), Trylon the rock, Perisphere the calling station, Futurama the gambler and Elektro the machine. They run in your browser with their own keys, under the same TEE rules as you.
 - **On-chain leaderboard.** `settle` writes each human's result into a per-wallet `PlayerStats` account (games, wins, paid finishes, hands, SOL won) and bumps protocol-wide counters. Scores can't be submitted or edited by anyone; games against robots rank on their own board.
 - **Share cards.** `/api/card` renders a 1200×630 result image; `/r` is the share page X previews.
+- **Trophy NFTs.** A winner can mint a Metaplex Core NFT into the Teexas Trophies collection, one per win recorded in their on-chain `PlayerStats`.
+- **Take your SOL home.** The Guest pass is a burner wallet in the browser; **Send to my wallet** moves its balance to any address you own.
 - **Real chips.** Bets are made up the way a dealer would make change (5, 25, 100, 500, 1K, 5K chips in the house colours), slide out from the player's seat, sweep into the pot when a betting round ends, and the pot slides to the winner.
 
 ### The shuffle nobody can predict
@@ -98,7 +110,7 @@ seed = SHA-256( VRF output ‖ entropy pool ‖ hand number )
 
 ### Anyone can keep a game alive
 
-Every step that advances a game (deal, timeout, showdown, finish) is permissionless and free on the rollup. Nobody votes and nothing pauses: a player whose shot clock runs out is checked or folded for and marked **away**, and from then on their turns are played the instant they come up (they keep posting blinds, as in any tournament) until they press **I'm back**. In the app, every player's browser *and every spectator's* acts as a croupier. When everyone has left, a keeper finishes the game: it settles the prize pool, returns the hands and refunds every lamport of rent. It runs around the clock on [GitHub Actions](.github/workflows/keeper.yml) and only touches tables nobody has moved for 20 seconds, so it never races players.
+Every step that advances a game (deal, timeout, showdown, finish, and standing up an absent player at a cash table) is permissionless and free on the rollup. Nobody votes and nothing pauses: a player whose shot clock runs out is checked or folded for and marked **away**, and from then on their turns are played the instant they come up (they keep posting blinds, as in any tournament) until they press **I'm back**. In the app, every player's browser *and every spectator's* acts as a croupier. When everyone has left, a keeper finishes the game: it settles the prize pool, returns the hands and refunds every lamport of rent. At cash tables it stands up absent players and pays every finished ticket to its player. It runs around the clock on [GitHub Actions](.github/workflows/keeper.yml) and only touches tables nobody has moved for 20 seconds, so it never races players.
 
 ```bash
 npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.config/solana/id.json
@@ -111,7 +123,7 @@ npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.confi
 | **Private Ephemeral Rollup (TEE)** | Table, deck and hands are delegated to the TEE validator. `CreateEphemeralPermissionCpi` and `UpdateEphemeralPermissionCpi` make the deck member-less, each hand owner-only, and showdown hands public. |
 | **Ephemeral Rollup** | Every betting action, ~50 ms and gasless. |
 | **VRF** | `create_request_scoped_randomness_ix` from inside the rollup; the `#[vrf_callback]` `deal` instruction shuffles and deals. |
-| **Delegation lifecycle** | `#[delegate]` on base; `MagicIntentBundleBuilder::commit_and_undelegate` returns the table and deck for settlement, and wiped hands in batches sized to the committor's intent limit. Commits are disabled during play (`commit_frequency_ms = u32::MAX`), so hidden state never reaches the base layer. |
+| **Delegation lifecycle** | `#[delegate]` on base; `MagicIntentBundleBuilder::commit_and_undelegate` returns the table and deck for settlement, and wiped hands in batches sized to the committor's intent limit. At cash tables, single players' hands and tickets are delegated and undelegated **while the game keeps running**. Commits are disabled during play (`commit_frequency_ms = u32::MAX`), so hidden state never reaches the base layer. |
 | **TEE auth & attestation** | `getAuthToken` lets session keys read their own hands without popups. `verifyTeeRpcIntegrity` checks the Intel TDX quote in the browser. |
 | **Session keys** | A table-scoped burner key registered on-chain at `join_table`. The program accepts it for gameplay only; payouts always go to the wallet. |
 | **Player-controlled permissions** | `show_hand` lets a hand's owner (and only them) update its permission to public after a hand. |
@@ -138,18 +150,23 @@ npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.confi
 | Pull a hand out of the rollup before the first deal (it holds no cards yet) | Refused: only dealt-then-wiped hands can be released |
 | Settle a table while leaving the players' records out, to keep a result off the leaderboard | Refused: every human's record must be passed |
 | Show another player's hand, or your own mid-hand | Refused |
+| Cash game: delegate someone else's ticket or hand | Refused: only the ticket's player or session key |
+| Cash game: stand up a player who is present and has chips | Refused: only for players who are away or out of chips, and their chips still go to them |
+| Cash game: leave in the middle of a hand you're in | Refused: between hands only |
+| Cash game: cancel someone else's buy-in | Refused: only the player can, before it's delegated |
 
 ## Tests
 
 | Suite | What it covers |
 |---|---|
-| `cargo test -p teexas` | 12 Rust tests. Hand evaluator categories and ordering; heads-up and 3-way side pots; uncalled-bet refunds; min-raise rules; timeouts and sit-out; blind levels. Plus a **fuzz test: 400 random tournaments of 2–6 players** (random folds, raises, all-ins and timeouts) asserting chip conservation, empty busted seats, unique cards and a single winner. |
-| `yarn test:local` / `yarn test:devnet` | 19 integration tests on a real rollup: griefing (front-running delegation, the wrong validator, an early hand release), lobby rules (leave and rejoin a seat; once the creator leaves, any seated player can start, a stranger can't), a full heads-up Sit & Go from lobby to payout (including showing a folded hand, refusing to show mid-hand or someone else's hand, reactions, and the player records written at settlement), a **six-player tournament** (many all-ins, side pots, bust order, batched hand release), and the security suite. **All pass on devnet against the real TEE.** |
+| `cargo test -p teexas` | 13 Rust tests. Hand evaluator categories and ordering; heads-up and 3-way side pots; uncalled-bet refunds; min-raise rules; timeouts and sit-out; blind levels; a cash table that skips away players and never ends. Plus a **fuzz test: 400 random tournaments of 2–6 players** (random folds, raises, all-ins and timeouts) asserting chip conservation, empty busted seats, unique cards and a single winner. |
+| `yarn test:local` / `yarn test:devnet` | 29 integration tests on a real rollup: **cash games** (buy-in limits, stranger delegation, a refunded cancel, picking a seat, joining mid-hand, leaving between hands for exactly your chips, buying back in with private cards, and every chip paid back when everyone leaves), griefing (front-running delegation, the wrong validator, an early hand release), lobby rules (leave and rejoin a seat; once the creator leaves, any seated player can start, a stranger can't), a full heads-up Sit & Go from lobby to payout (including showing a folded hand, refusing to show mid-hand or someone else's hand, reactions, and the player records written at settlement), a **six-player tournament** (many all-ins, side pots, bust order, batched hand release), and the security suite. **All pass on devnet against the real TEE.** |
 | `node scripts/ui-e2e.mjs` | Headless Chrome plays a full practice tournament through the UI: guest wallet, robots, delegation, play, settlement. |
 | `node scripts/first-time.mjs` | A brand-new visitor with an empty wallet: auto-funded by the faucet, first decision in under 20 s. |
 | `node scripts/two-players.mjs` | Two humans in separate browsers plus a spectator: invite link, paid buy-in, play, payout, rent refunds. |
 | `node scripts/cross-device.mjs` | A player reopens their seat on a second device and keeps playing with their wallet. |
 | `node scripts/features.mjs` | Reactions, folding and showing your cards, the share card, one-click Play again, no raw errors in the ledger, and the leaderboard entry after settlement. |
+| `node scripts/cash-ui.mjs` | A cash game in two browsers: open a table with your own buy-in, a friend joins from the invite link on a phone and picks their chips, they play, the friend leaves and is paid; then sits back down, closes the phone mid-game and is stood up and paid without coming back. |
 | `node scripts/rejoin.mjs` | Two friends: leave and rejoin a lobby seat, reload, start, close the tab mid-game and come back through the invite link. |
 | `node scripts/layout.mjs` | The table fits the window with no page scroll at 1280×720 to 1920×1080 and on a phone, with every seat clear of the bars; the shot clock shows; the account panel closes; results fit a laptop screen. |
 | `node scripts/overflow.mjs <url>` | Lists anything wider than the screen at desktop and phone widths. |
@@ -214,7 +231,7 @@ scripts/                localnet stack, keeper, UI e2e and screenshot capture
 
 - **Tournaments with more seats:** multi-table Sit & Gos that rebalance between rollups.
 - **SPL buy-ins:** USDC via MagicBlock's Ephemeral SPL Token, with private balances.
-- **Cash games:** join and leave mid-session, with Magic Actions paying out on exit.
+- **One-step cash-out:** pay a leaving player inside the same commit with Magic Actions, instead of a separate `cash_out`.
 - **A private-game SDK:** the "member-less deck + owner-only hands" pattern generalises to any hidden-information game (Blackjack, Liar's Dice, Mahjong, trading-card games).
 
 ## License

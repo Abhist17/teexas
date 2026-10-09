@@ -8,7 +8,7 @@ import { Footer } from "@/components/landing/Sections";
 import { FaucetBanner } from "@/components/ui/FaucetBanner";
 import { RollupStatus } from "@/components/ui/RollupStatus";
 import { Nav } from "@/components/ui/Nav";
-import { isStale, useTables } from "@/lib/useTables";
+import { isOpenCash, isStale, useTables } from "@/lib/useTables";
 
 type Filter = "open" | "playing" | "closed";
 
@@ -21,8 +21,11 @@ function LobbyInner() {
   const groups = useMemo(() => {
     const all = tables ?? [];
     return {
-      open: all.filter((t) => t.status === "lobby"),
-      playing: all.filter((t) => (t.status === "playing" && !isStale(t)) || t.status === "finished"),
+      // Boarding tournaments, and cash games with a free seat (join any time).
+      open: all.filter((t) => t.status === "lobby" || isOpenCash(t)),
+      playing: all.filter(
+        (t) => (t.status === "playing" && !isStale(t) && !isOpenCash(t) && t.seated > 0) || t.status === "finished",
+      ),
       closed: all.filter((t) => t.status === "settled" || t.status === "cancelled"),
     };
   }, [tables]);
@@ -38,8 +41,8 @@ function LobbyInner() {
             <h1 className="t-inline text-[clamp(64px,10vw,140px)] mt-3">The card room</h1>
           </div>
           <p className="col-span-12 lg:col-span-4 text-[18px] text-ink-soft leading-snug">
-            Every table here is an account on Solana. Boarding tables wait on the base layer; once seated, a table
-            moves into the private rollup and plays at 50 ms a move.
+            Every table here is an account on Solana that plays inside the private rollup at 50 ms a move. Cash games
+            take players any time; Sit &amp; Go tournaments deal once their seats fill.
           </p>
         </section>
         <FaucetBanner />
@@ -50,7 +53,7 @@ function LobbyInner() {
             <div className="flex items-center gap-1 border-b-2 border-ink" role="tablist">
               {(
                 [
-                  ["open", "Boarding", groups.open.length],
+                  ["open", "Open seats", groups.open.length],
                   ["playing", "In play", groups.playing.length],
                   ["closed", "Closed", groups.closed.length],
                 ] as const
@@ -79,7 +82,7 @@ function LobbyInner() {
             ) : shown.length === 0 ? (
               <div className="mt-6 border border-dashed border-ink/50 p-10 text-center">
                 <p className="font-serif italic text-[24px]">
-                  {filter === "open" ? "No tables boarding. Open one — or deal yourself in against the robots." : "Nothing here yet."}
+                  {filter === "open" ? "No open seats right now. Open a table — or deal yourself in against the robots." : "Nothing here yet."}
                 </p>
               </div>
             ) : (

@@ -32,6 +32,8 @@ export const BOT_FUNDING = 6_000_000;
 export const TABLE_RENT = 10_000_000;
 /** Rough rent for a player's hand account (with permission deposit). */
 export const HAND_RENT = 2_000_000;
+/** Rough rent for a cash-table ticket, refunded at cash-out. */
+export const TICKET_RENT = 1_800_000;
 /** One-time rent for a wallet's lifetime record (leaderboard). */
 export const STATS_RENT = 1_600_000;
 

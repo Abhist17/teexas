@@ -1,4 +1,5 @@
-//! Teexas Hold'em — trustless No-Limit Hold'em Sit & Go on MagicBlock.
+//! Teexas Hold'em — trustless No-Limit Hold'em on MagicBlock: Sit & Go
+//! tournaments and cash tables.
 //!
 //! Lobby and settlement run on Solana. Once a game starts, the table, the deck
 //! and every player's hand are delegated to a Private Ephemeral Rollup (TEE):
@@ -69,6 +70,7 @@ pub enum AccountType {
     Table { table_id: u64 },
     Deck { table_id: u64 },
     Hand { table_id: u64, player: Pubkey },
+    Ticket { table_id: u64, player: Pubkey },
 }
 
 #[ephemeral]
@@ -86,20 +88,35 @@ pub mod teexas {
             PokerError::BadSeatCount
         );
         require!(params.small_blind > 0, PokerError::BadParams);
-        require!(
-            params.starting_stack >= params.small_blind.saturating_mul(4),
-            PokerError::BadParams
-        );
         require!((5..=300).contains(&params.turn_time), PokerError::BadParams);
-        // Blinds must rise, or a table of sitting-out players could never end.
-        require!(
-            (1..=100).contains(&params.blind_increase_hands),
-            PokerError::BadParams
-        );
-        require!(
-            params.buy_in == 0 || params.buy_in >= MIN_BUY_IN,
-            PokerError::BadParams
-        );
+        // `blind_increase_hands == 0` makes a cash table: fixed blinds, no
+        // places, players come and go with their own chips. `buy_in` is then
+        // the value of one chip in lamports, and `starting_stack` the
+        // suggested buy-in.
+        let cash = params.blind_increase_hands == 0;
+        let big_blind = params.small_blind.checked_mul(2).ok_or(PokerError::MathOverflow)?;
+        if cash {
+            let max_chips = big_blind.checked_mul(CASH_MAX_BB).ok_or(PokerError::MathOverflow)?;
+            require!(
+                (big_blind * CASH_MIN_BB..=max_chips).contains(&params.starting_stack),
+                PokerError::BadBuyIn
+            );
+            max_chips.checked_mul(params.buy_in).ok_or(PokerError::MathOverflow)?;
+        } else {
+            require!(
+                params.starting_stack >= params.small_blind.saturating_mul(4),
+                PokerError::BadParams
+            );
+            // Blinds must rise, or a table of sitting-out players could never end.
+            require!(
+                params.blind_increase_hands <= 100,
+                PokerError::BadParams
+            );
+            require!(
+                params.buy_in == 0 || params.buy_in >= MIN_BUY_IN,
+                PokerError::BadParams
+            );
+        }
 
         // The deck pays for its own ephemeral permission once delegated.
         transfer(
@@ -112,6 +129,20 @@ pub mod teexas {
             ),
             ephemeral_rollups_sdk::ephemeral_accounts::rent(EphemeralPermission::size_of(0) as u32),
         )?;
+        if cash && params.buy_in > 0 {
+            // Keep the vault rent-exempt whatever the players hold, so the
+            // last cash-out of exactly their chips can never fail.
+            transfer(
+                CpiContext::new(
+                    ctx.accounts.system_program.key(),
+                    Transfer {
+                        from: ctx.accounts.creator.to_account_info(),
+                        to: ctx.accounts.vault.to_account_info(),
+                    },
+                ),
+                Rent::get()?.minimum_balance(0),
+            )?;
+        }
 
         let stats = &mut ctx.accounts.stats;
         stats.tables_created += 1;
@@ -123,13 +154,16 @@ pub mod teexas {
         t.buy_in = params.buy_in;
         t.starting_stack = params.starting_stack;
         t.small_blind = params.small_blind;
-        t.big_blind = params.small_blind * 2;
+        t.big_blind = big_blind;
         t.blind_increase_hands = params.blind_increase_hands;
         t.turn_time = params.turn_time;
-        t.rake_bps = if params.buy_in > 0 { RAKE_BPS } else { 0 };
+        t.rake_bps = if params.buy_in > 0 && !cash { RAKE_BPS } else { 0 };
         t.max_players = params.max_players;
         t.seated = 0;
-        t.status = TableStatus::Lobby;
+        // A cash table is open from the start: it goes straight to the TEE and
+        // players buy in and sit down there whenever they like.
+        t.status = if cash { TableStatus::Playing } else { TableStatus::Lobby };
+        t.next_hand_at = Clock::get()?.unix_timestamp;
         t.phase = Phase::Idle;
         t.hand_number = 0;
         t.dealer = NO_SEAT;
@@ -294,28 +328,54 @@ pub mod teexas {
             require!(table.status == TableStatus::Playing, PokerError::NotPlaying);
             let payer = ctx.accounts.payer.key();
             require!(
-                payer == table.creator
-                    || table
-                        .seats
-                        .iter()
-                        .any(|s| !s.is_empty() && (s.player == payer || s.session_key == payer)),
-                PokerError::Unauthorized
-            );
-            require!(
                 ctx.accounts.validator.as_ref().map(|v| v.key()) == Some(TEE_VALIDATOR),
                 PokerError::WrongValidator
             );
             let table_id = match account_type {
                 AccountType::Table { table_id }
                 | AccountType::Deck { table_id }
-                | AccountType::Hand { table_id, .. } => table_id,
+                | AccountType::Hand { table_id, .. }
+                | AccountType::Ticket { table_id, .. } => table_id,
             };
             require!(table.table_id == table_id, PokerError::WrongAccount);
-            if let AccountType::Hand { player, .. } = account_type {
+            if table.is_cash() {
+                // Anyone may send a running cash table and its deck to the TEE.
+                // A hand or a ticket goes only with its player's unused ticket
+                // (passed as the first remaining account for a hand).
+                if let AccountType::Hand { player, .. } | AccountType::Ticket { player, .. } = account_type {
+                    let address = ticket_address(table_id, &player);
+                    let ticket = match account_type {
+                        AccountType::Ticket { .. } => read_ticket(&ctx.accounts.pda.to_account_info(), &address)?,
+                        _ => read_ticket(
+                            ctx.remaining_accounts.first().ok_or(PokerError::WrongAccount)?,
+                            &address,
+                        )?,
+                    };
+                    require!(!ticket.seated && !ticket.done, PokerError::TicketUsed);
+                    require!(
+                        payer == ticket.player || payer == ticket.session_key,
+                        PokerError::Unauthorized
+                    );
+                }
+            } else {
                 require!(
-                    table.seats.iter().any(|s| !s.is_empty() && s.player == player),
-                    PokerError::NotSeated
+                    !matches!(account_type, AccountType::Ticket { .. }),
+                    PokerError::NotCash
                 );
+                require!(
+                    payer == table.creator
+                        || table
+                            .seats
+                            .iter()
+                            .any(|s| !s.is_empty() && (s.player == payer || s.session_key == payer)),
+                    PokerError::Unauthorized
+                );
+                if let AccountType::Hand { player, .. } = account_type {
+                    require!(
+                        table.seats.iter().any(|s| !s.is_empty() && s.player == player),
+                        PokerError::NotSeated
+                    );
+                }
             }
         }
         let seeds = seeds_for(&account_type);
@@ -330,6 +390,199 @@ pub mod teexas {
                 commit_frequency_ms: u32::MAX,
             },
         )?;
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------
+    // Cash tables: buy in, sit, stand up, cash out
+    // ------------------------------------------------------------------
+
+    /// Buy chips at a cash table, any time it is running: `chips` × the chip
+    /// value goes into the vault, and the player gets a hand and a ticket,
+    /// which the client delegates to the TEE and seats with `take_seat`.
+    pub fn buy_in(ctx: Context<BuyIn>, table_id: u64, chips: u64, session_key: Pubkey) -> Result<()> {
+        let player = ctx.accounts.player.key();
+        // Usually delegated: the Solana copy still holds the fixed blinds and
+        // chip value the table was created with.
+        let table = {
+            let data = ctx.accounts.table.try_borrow_data()?;
+            Table::try_deserialize(&mut &data[..])?
+        };
+        require!(table.table_id == table_id, PokerError::WrongAccount);
+        require!(table.is_cash(), PokerError::NotCash);
+        require!(table.status == TableStatus::Playing, PokerError::NotPlaying);
+        require!(
+            chips >= table.big_blind.saturating_mul(CASH_MIN_BB)
+                && chips <= table.big_blind.saturating_mul(CASH_MAX_BB),
+            PokerError::BadBuyIn
+        );
+        let cost = chips.checked_mul(table.chip_value()).ok_or(PokerError::MathOverflow)?;
+        if cost > 0 {
+            transfer(
+                CpiContext::new(
+                    ctx.accounts.system_program.key(),
+                    Transfer {
+                        from: ctx.accounts.player.to_account_info(),
+                        to: ctx.accounts.vault.to_account_info(),
+                    },
+                ),
+                cost,
+            )?;
+        }
+        // The hand pays for its own ephemeral permission once delegated.
+        transfer(
+            CpiContext::new(
+                ctx.accounts.system_program.key(),
+                Transfer {
+                    from: ctx.accounts.player.to_account_info(),
+                    to: ctx.accounts.hand.to_account_info(),
+                },
+            ),
+            ephemeral_rollups_sdk::ephemeral_accounts::rent(EphemeralPermission::size_of(2) as u32),
+        )?;
+
+        let h = &mut ctx.accounts.hand;
+        h.table_id = table_id;
+        h.player = player;
+        h.cards = [NO_CARD; 2];
+        h.bump = ctx.bumps.hand;
+
+        let ticket = &mut ctx.accounts.ticket;
+        ticket.table_id = table_id;
+        ticket.player = player;
+        ticket.session_key = session_key;
+        ticket.chips_in = chips;
+        ticket.chip_value = table.chip_value();
+        ticket.chips_out = 0;
+        ticket.seated = false;
+        ticket.done = false;
+        ticket.bump = ctx.bumps.ticket;
+        Ok(())
+    }
+
+    /// Sit down at a cash table with a delegated ticket, even mid-hand: the
+    /// player is dealt in from the next hand. Takes `seat` if it is empty,
+    /// otherwise the first empty seat.
+    pub fn take_seat(ctx: Context<TakeSeat>, seat: u8) -> Result<()> {
+        let signer = ctx.accounts.signer.key();
+        let ticket = &mut ctx.accounts.ticket;
+        let t = &mut ctx.accounts.table;
+        require!(t.is_cash(), PokerError::NotCash);
+        require!(t.status == TableStatus::Playing, PokerError::NotPlaying);
+        require!(
+            signer == ticket.player || signer == ticket.session_key,
+            PokerError::Unauthorized
+        );
+        require!(!ticket.seated && !ticket.done, PokerError::TicketUsed);
+        require!(
+            !t.seats.iter().any(|s| !s.is_empty() && s.player == ticket.player),
+            PokerError::AlreadySeated
+        );
+        let open = |i: usize| i < t.max_players as usize && t.seats[i].is_empty();
+        let idx = if open(seat as usize) {
+            seat as usize
+        } else {
+            (0..t.max_players as usize).find(|&i| open(i)).ok_or(PokerError::TableFull)?
+        };
+        t.seats[idx] = Seat {
+            player: ticket.player,
+            session_key: ticket.session_key,
+            stack: ticket.chips_in,
+            status: SeatStatus::Waiting,
+            ..Seat::default()
+        };
+        t.seated += 1;
+        t.seq += 1;
+        ticket.seated = true;
+        Ok(())
+    }
+
+    /// Leave a cash table with your chips: between hands, or any time you are
+    /// not in the hand. Anyone may stand up a player who is out of chips or
+    /// away; their chips still only ever go to them. The ticket and the wiped
+    /// hand return to Solana, where `cash_out` pays the chips from the vault.
+    /// A ticket that never got a seat is refunded in full.
+    pub fn stand_up(ctx: Context<StandUp>) -> Result<()> {
+        let signer = ctx.accounts.payer.key();
+        let t = &mut ctx.accounts.table;
+        let ticket = &mut ctx.accounts.ticket;
+        require!(t.is_cash(), PokerError::NotCash);
+        require!(!ticket.done, PokerError::TicketUsed);
+        let owner = signer == ticket.player || signer == ticket.session_key;
+        let chips = match t.seats.iter().position(|s| !s.is_empty() && s.player == ticket.player) {
+            Some(i) => {
+                let s = t.seats[i];
+                require!(
+                    matches!(t.phase, Phase::Idle | Phase::HandOver)
+                        || matches!(s.status, SeatStatus::Waiting | SeatStatus::Busted),
+                    PokerError::HandInProgress
+                );
+                require!(
+                    owner || s.status == SeatStatus::Busted || s.sitting_out,
+                    PokerError::Unauthorized
+                );
+                t.seats[i] = Seat::default();
+                t.seated -= 1;
+                t.seq += 1;
+                s.stack
+            }
+            None => {
+                require!(owner && !ticket.seated, PokerError::Unauthorized);
+                ticket.chips_in
+            }
+        };
+        ticket.chips_out = chips;
+        ticket.seated = false;
+        ticket.done = true;
+
+        let hand_info = ctx.accounts.hand.to_account_info();
+        let mut hand = read_hand(&hand_info)?;
+        hand.cards = [NO_CARD; 2];
+        write_hand(&hand_info, &hand)?;
+        ticket.exit(&crate::ID)?;
+
+        MagicIntentBundleBuilder::new(
+            ctx.accounts.payer.to_account_info(),
+            ctx.accounts.magic_context.to_account_info(),
+            ctx.accounts.magic_program.to_account_info(),
+        )
+        .commit_and_undelegate(&[ticket.to_account_info(), hand_info])
+        .build_and_invoke()?;
+        Ok(())
+    }
+
+    /// Pay a ticket's chips from the vault and close it (and the hand, if it
+    /// is back) to the player. Anyone may trigger it once the player has left;
+    /// before the ticket was ever delegated, the player may call it to cancel
+    /// the buy-in for a full refund.
+    pub fn cash_out(ctx: Context<CashOut>) -> Result<()> {
+        let ticket = &ctx.accounts.ticket;
+        let signer = ctx.accounts.payer.key();
+        let chips = if ticket.done {
+            ticket.chips_out
+        } else {
+            require!(
+                signer == ticket.player || signer == ticket.session_key,
+                PokerError::Unauthorized
+            );
+            ticket.chips_in
+        };
+        let amount = chips.checked_mul(ticket.chip_value).ok_or(PokerError::MathOverflow)?;
+        let player = ctx.accounts.player.to_account_info();
+        if amount > 0 {
+            pay_from_vault(
+                &ctx.accounts.vault,
+                &player,
+                amount,
+                &ctx.accounts.system_program,
+                ticket.table_id,
+                ctx.bumps.vault,
+            )?;
+        }
+        let hand = ctx.accounts.hand.to_account_info();
+        if *hand.owner == crate::ID && hand.lamports() > 0 {
+            close_account(&hand, &player)?;
+        }
         Ok(())
     }
 
@@ -840,7 +1093,23 @@ fn seeds_for(account_type: &AccountType) -> Vec<Vec<u8>> {
             table_id.to_le_bytes().to_vec(),
             player.to_bytes().to_vec(),
         ],
+        AccountType::Ticket { table_id, player } => vec![
+            TICKET_SEED.to_vec(),
+            table_id.to_le_bytes().to_vec(),
+            player.to_bytes().to_vec(),
+        ],
     }
+}
+
+fn ticket_address(table_id: u64, player: &Pubkey) -> Pubkey {
+    Pubkey::find_program_address(&[TICKET_SEED, &table_id.to_le_bytes(), player.as_ref()], &crate::ID).0
+}
+
+/// A ticket at `address`, delegated or not (delegation keeps its data).
+fn read_ticket(info: &AccountInfo, address: &Pubkey) -> Result<Ticket> {
+    require_keys_eq!(info.key(), *address, PokerError::WrongAccount);
+    let data = info.try_borrow_data()?;
+    Ticket::try_deserialize(&mut &data[..])
 }
 
 fn hand_address(table_id: u64, player: &Pubkey) -> Pubkey {
@@ -943,7 +1212,8 @@ fn ensure_privacy<'info>(ctx: &Context<'info, RequestShuffle<'info>>) -> Result<
     let seats = ctx.accounts.table.seats;
     let mut updated = seats;
     for (i, seat) in seats.iter().enumerate() {
-        if !seat.is_alive() {
+        // Away players at a cash table are not dealt in.
+        if !ctx.accounts.table.dealable(seat) {
             continue;
         }
         let (hand, permission) = find_hand_pair(ctx.remaining_accounts, table_id, &seat.player)?;
@@ -953,7 +1223,9 @@ fn ensure_privacy<'info>(ctx: &Context<'info, RequestShuffle<'info>>) -> Result<
             Member { flags: TX_LOGS_FLAG, pubkey: seat.session_key },
         ];
         let signer: &[&[u8]] = &[HAND_SEED, &id, seat.player.as_ref(), &[bump]];
-        if !seat.permission_ready {
+        // A player back at a cash table after leaving still has the permission
+        // from their last buy-in: update it (new session key) instead.
+        if !seat.permission_ready && permission.data_is_empty() {
             CreateEphemeralPermissionCpi {
                 payer: hand.clone(),
                 permissioned_account: hand.clone(),
@@ -964,7 +1236,7 @@ fn ensure_privacy<'info>(ctx: &Context<'info, RequestShuffle<'info>>) -> Result<
                 args: EphemeralMembersArgs { is_private: true, members },
             }
             .invoke_signed(&[signer])?;
-        } else if seat.revealed {
+        } else if !seat.permission_ready || seat.revealed {
             UpdateEphemeralPermissionCpi {
                 payer: hand.clone(),
                 permissioned_account: hand.clone(),
@@ -1059,6 +1331,9 @@ pub struct CreateTable<'info> {
         bump
     )]
     pub stats: Account<'info, GlobalStats>,
+    /// CHECK: system-owned SOL escrow; a cash table with chip value funds its rent.
+    #[account(mut, seeds = [VAULT_SEED, &table_id.to_le_bytes()], bump)]
+    pub vault: SystemAccount<'info>,
     pub system_program: Program<'info, System>,
 }
 
@@ -1138,6 +1413,93 @@ pub struct StartGame<'info> {
     pub signer: Signer<'info>,
     #[account(mut, seeds = [TABLE_SEED, &table.table_id.to_le_bytes()], bump = table.bump)]
     pub table: Account<'info, Table>,
+}
+
+#[derive(Accounts)]
+#[instruction(table_id: u64)]
+pub struct BuyIn<'info> {
+    #[account(mut)]
+    pub player: Signer<'info>,
+    /// CHECK: the cash table, only read. Usually delegated to the TEE.
+    #[account(seeds = [TABLE_SEED, &table_id.to_le_bytes()], bump)]
+    pub table: UncheckedAccount<'info>,
+    #[account(
+        init,
+        payer = player,
+        space = 8 + PlayerHand::INIT_SPACE,
+        seeds = [HAND_SEED, &table_id.to_le_bytes(), player.key().as_ref()],
+        bump
+    )]
+    pub hand: Account<'info, PlayerHand>,
+    #[account(
+        init,
+        payer = player,
+        space = 8 + Ticket::INIT_SPACE,
+        seeds = [TICKET_SEED, &table_id.to_le_bytes(), player.key().as_ref()],
+        bump
+    )]
+    pub ticket: Account<'info, Ticket>,
+    /// CHECK: system-owned SOL escrow for the chips.
+    #[account(mut, seeds = [VAULT_SEED, &table_id.to_le_bytes()], bump)]
+    pub vault: SystemAccount<'info>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct TakeSeat<'info> {
+    pub signer: Signer<'info>,
+    #[account(mut, seeds = [TABLE_SEED, &table.table_id.to_le_bytes()], bump = table.bump)]
+    pub table: Account<'info, Table>,
+    #[account(
+        mut,
+        seeds = [TICKET_SEED, &table.table_id.to_le_bytes(), ticket.player.as_ref()],
+        bump = ticket.bump
+    )]
+    pub ticket: Account<'info, Ticket>,
+    /// CHECK: the player's hand. Writable, so the rollup refuses the seat
+    /// until the hand is delegated and can be dealt to.
+    #[account(mut, seeds = [HAND_SEED, &table.table_id.to_le_bytes(), ticket.player.as_ref()], bump)]
+    pub hand: UncheckedAccount<'info>,
+}
+
+#[commit]
+#[derive(Accounts)]
+pub struct StandUp<'info> {
+    #[account(mut)]
+    pub payer: Signer<'info>,
+    #[account(mut, seeds = [TABLE_SEED, &table.table_id.to_le_bytes()], bump = table.bump)]
+    pub table: Account<'info, Table>,
+    #[account(
+        mut,
+        seeds = [TICKET_SEED, &table.table_id.to_le_bytes(), ticket.player.as_ref()],
+        bump = ticket.bump
+    )]
+    pub ticket: Account<'info, Ticket>,
+    /// CHECK: the player's hand: wiped, then returned to Solana with the ticket.
+    #[account(mut, seeds = [HAND_SEED, &table.table_id.to_le_bytes(), ticket.player.as_ref()], bump)]
+    pub hand: UncheckedAccount<'info>,
+}
+
+#[derive(Accounts)]
+pub struct CashOut<'info> {
+    pub payer: Signer<'info>,
+    /// CHECK: the ticket's player; receives the chips and all rent.
+    #[account(mut, address = ticket.player)]
+    pub player: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        close = player,
+        seeds = [TICKET_SEED, &ticket.table_id.to_le_bytes(), ticket.player.as_ref()],
+        bump = ticket.bump
+    )]
+    pub ticket: Account<'info, Ticket>,
+    /// CHECK: the player's hand; closed if it is back on Solana.
+    #[account(mut, seeds = [HAND_SEED, &ticket.table_id.to_le_bytes(), ticket.player.as_ref()], bump)]
+    pub hand: UncheckedAccount<'info>,
+    /// CHECK: system-owned SOL escrow for the chips.
+    #[account(mut, seeds = [VAULT_SEED, &ticket.table_id.to_le_bytes()], bump)]
+    pub vault: SystemAccount<'info>,
+    pub system_program: Program<'info, System>,
 }
 
 #[delegate]

@@ -22,7 +22,8 @@ export interface SceneProps {
   /** A robot's playing style, if the seat is a robot. */
   styleOf?: (seat: number) => string | undefined;
   chainNow: () => number;
-  onSit?: () => void;
+  /** Tap an empty seat (its index). */
+  onSit?: (seat: number) => void;
   canSit: boolean;
 }
 
@@ -314,7 +315,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
         return (
           <div key={i} className="absolute -translate-x-1/2 -translate-y-1/2" style={pos(i)}>
             {s.status === "empty" ? (
-              <EmptySeat onSit={onSit} canSit={canSit} compact={compact} />
+              <EmptySeat onSit={() => onSit?.(i)} canSit={canSit} compact={compact} />
             ) : (
               <SeatBadge
                 seat={s}

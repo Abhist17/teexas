@@ -1,6 +1,6 @@
 "use client";
 
-import { Actions, isBetting, type PlayerAction, type TableState } from "@teexas/sdk";
+import { Actions, dealableCount, isBetting, type PlayerAction, type TableState } from "@teexas/sdk";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -21,6 +21,9 @@ export function ActionBar({
   autoShow = false,
   onAutoShow,
   chainNow,
+  onLeave,
+  leaving = false,
+  onCancelLeave,
 }: {
   table: TableState;
   mySeat: number;
@@ -35,6 +38,11 @@ export function ActionBar({
   autoShow?: boolean;
   onAutoShow?: (on: boolean) => void;
   chainNow: () => number;
+  /** Cash tables: stand up with your chips (now, or after the hand you're in). */
+  onLeave?: () => void;
+  /** Leaving once this hand is over. */
+  leaving?: boolean;
+  onCancelLeave?: () => void;
 }) {
   const me = table.seats[mySeat];
   const myTurn = table.turn === mySeat && isBetting(table.phase) && me.status === "active";
@@ -85,16 +93,33 @@ export function ActionBar({
     return () => window.removeEventListener("keydown", onKey);
   }, [myTurn, toCall, to, maxTo, canRaise, onAct]);
 
+  const inHand = me.status === "active" || me.status === "allIn" || me.status === "folded";
+  const handRunning = table.phase !== "idle" && table.phase !== "handOver";
+  const leaveButton = onLeave ? (
+    leaving ? (
+      <button onClick={onCancelLeave} className="shrink-0 t-label !text-[10px] border border-brass-light text-brass-light px-2.5 py-1.5">
+        Leaving after this hand · stay
+      </button>
+    ) : (
+      <button onClick={onLeave} className="shrink-0 t-label !text-[10px] border border-paper/40 text-paper/80 hover:border-paper hover:text-paper px-2.5 py-1.5">
+        {inHand && handRunning ? "Leave after this hand" : "Leave table"}
+      </button>
+    )
+  ) : null;
+
   if (me.sittingOut) {
     return (
       <Shell>
         <p className="text-[16px] sm:text-[18px] text-paper/85 leading-snug">
           <span className="font-semibold text-brass-light">You&apos;re marked away.</span> Your clock ran out, so the table checks
-          or folds for you and nobody waits. Come back in whenever you&apos;re ready.
+          or folds for you and nobody waits.{onLeave ? " Away seats are freed after a minute, with your chips paid back." : " Come back in whenever you're ready."}
         </p>
-        <button className="btn btn-seal" onClick={onSitIn}>
-          I&apos;m back
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+          <button className="btn btn-seal" onClick={onSitIn}>
+            I&apos;m back
+          </button>
+          {leaveButton}
+        </div>
       </Shell>
     );
   }
@@ -114,6 +139,15 @@ export function ActionBar({
     );
   }
 
+  if (me.status === "busted" && onLeave) {
+    return (
+      <Shell>
+        <span className="t-label !text-[11px] text-paper/70">Out of chips · buy back in or leave</span>
+        {leaveButton}
+      </Shell>
+    );
+  }
+
   if (me.status === "busted") {
     return (
       <Shell>
@@ -128,7 +162,7 @@ export function ActionBar({
   }
 
   if (!myTurn) {
-    const inHand = me.status === "active" || me.status === "allIn";
+    const live = me.status === "active" || me.status === "allIn";
     return (
       <Shell>
         <div className="flex items-center gap-3 text-paper/70">
@@ -142,9 +176,13 @@ export function ActionBar({
                     ? `Waiting for ${waitingFor}…`
                     : table.phase === "shuffling"
                       ? "VRF shuffle in progress"
-                      : inHand
-                        ? "Waiting…"
-                        : "Next hand starting shortly"}
+                      : onLeave && !handRunning && dealableCount(table) < 2
+                        ? "Waiting for another player to sit down"
+                        : live
+                          ? "Waiting…"
+                          : me.status === "waiting" && handRunning
+                            ? "You're dealt in from the next hand"
+                            : "Next hand starting shortly"}
           </span>
         </div>
         {me.status === "folded" && isBetting(table.phase) && onAutoShow ? (
@@ -158,8 +196,9 @@ export function ActionBar({
             Show them when the hand ends · {autoShow ? "on" : "off"}
           </button>
         ) : (
-          <span className="t-label !text-[10px] text-paper/65 hidden sm:block">Keys · F fold · C check/call · R raise · A all-in, then R · 1–8 react</span>
+          <span className={`t-label !text-[10px] text-paper/65 hidden ${onLeave ? "xl:block" : "sm:block"}`}>Keys · F fold · C check/call · R raise · A all-in, then R · 1–8 react</span>
         )}
+        {leaveButton}
       </Shell>
     );
   }

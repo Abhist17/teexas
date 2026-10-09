@@ -130,7 +130,7 @@ fn post(t: &mut Table, seat: u8, amount: u64, kind: ActionKind) {
 /// The table moves to `Shuffling`; cards are dealt by `deal_hand` once the VRF
 /// callback lands.
 pub fn begin_hand(t: &mut Table) -> Result<()> {
-    require!(t.alive_count() >= 2, PokerError::NotEnoughPlayers);
+    require!(t.dealable_count() >= 2, PokerError::NotEnoughPlayers);
 
     if t.blind_increase_hands > 0
         && t.hand_number > 0
@@ -143,6 +143,7 @@ pub fn begin_hand(t: &mut Table) -> Result<()> {
 
     // Reset every seat, including busted ones, so stale bets from a player's
     // last hand can never leak into this hand's pots.
+    let cash = t.is_cash();
     for s in t.seats.iter_mut() {
         s.street_bet = 0;
         s.total_bet = 0;
@@ -152,20 +153,22 @@ pub fn begin_hand(t: &mut Table) -> Result<()> {
         s.last_won = 0;
         s.last_score = 0;
         if s.is_alive() {
-            s.status = SeatStatus::Active;
+            let away = cash && (s.sitting_out || s.stack == 0);
+            s.status = if away { SeatStatus::Waiting } else { SeatStatus::Active };
         }
     }
     t.community = [NO_CARD; 5];
     t.pot = 0;
     t.entropy_stirs = 0;
 
-    let alive = |s: &Seat| s.is_alive();
+    // Seats dealt in this hand (everyone alive, except away players at a cash table).
+    let alive = |s: &Seat| s.status == SeatStatus::Active;
     t.dealer = if t.hand_number == 1 {
         next_seat(t, NO_SEAT, alive).unwrap()
     } else {
         next_seat(t, t.dealer, alive).unwrap()
     };
-    if t.alive_count() == 2 {
+    if t.seats.iter().filter(|s| alive(s)).count() == 2 {
         // Heads-up: the button posts the small blind and acts first preflop.
         t.sb_seat = t.dealer;
         t.bb_seat = next_seat(t, t.dealer, alive).unwrap();
@@ -573,6 +576,20 @@ fn finish_hand(t: &mut Table, now: i64, delay: i64) {
     t.current_bet = 0;
     t.next_hand_at = now + delay;
 
+    // Chips are in stacks now; nothing stays in front of anyone.
+    for s in t.seats.iter_mut() {
+        s.street_bet = 0;
+    }
+    if t.is_cash() {
+        // No places at a cash table: an empty stack is out of chips (rebuy
+        // or leave), and the table plays on with whoever is seated.
+        for s in t.seats.iter_mut() {
+            if s.is_alive() && s.stack == 0 {
+                s.status = SeatStatus::Busted;
+            }
+        }
+        return;
+    }
     let alive_before = t.alive_count() as u8;
     let mut busted: Vec<usize> = (0..MAX_SEATS)
         .filter(|&i| t.seats[i].is_alive() && t.seats[i].stack == 0)
@@ -584,10 +601,6 @@ fn finish_hand(t: &mut Table, now: i64, delay: i64) {
         t.seats[i].status = SeatStatus::Busted;
         t.seats[i].place = place;
         place -= 1;
-    }
-    // Chips are in stacks now; nothing stays in front of anyone.
-    for s in t.seats.iter_mut() {
-        s.street_bet = 0;
     }
     if t.alive_count() == 1 {
         let w = t.seats.iter().position(|s| s.is_alive()).unwrap();
@@ -623,7 +636,8 @@ mod tests {
             starting_stack: 1000,
             small_blind: 10,
             big_blind: 20,
-            blind_increase_hands: 0,
+            // Sit & Go with blinds that never rise inside these short tests.
+            blind_increase_hands: 1000,
             turn_time: 30,
             rake_bps: 0,
             max_players: 6,
@@ -934,5 +948,45 @@ mod tests {
         }
         begin_hand(&mut t).unwrap();
         assert_eq!((t.small_blind, t.big_blind), (20, 40));
+    }
+
+    #[test]
+    fn cash_table_skips_away_players_and_never_ends() {
+        let mut t = table(&[1000, 1000, 1000]);
+        t.blind_increase_hands = 0; // cash
+        let mut d = deck();
+        // Seat 2 is away: not dealt in, posts no blind.
+        t.seats[2].sitting_out = true;
+        begin_hand(&mut t).unwrap();
+        assert_eq!(t.seats[2].status, SeatStatus::Waiting);
+        assert_eq!(t.seats[2].total_bet, 0);
+        assert_ne!(t.sb_seat, 2);
+        assert_ne!(t.bb_seat, 2);
+        let mut holes = deal_hand(&mut t, &mut d, &[3; 32], 0);
+        assert!(!t.seats[2].in_hand());
+        // Shove and call until someone is out of chips: the table keeps going.
+        for _ in 0..40 {
+            if t.phase == Phase::HandOver {
+                if t.dealable_count() < 2 {
+                    break;
+                }
+                begin_hand(&mut t).unwrap();
+                let seed = [t.hand_number as u8; 32];
+                holes = deal_hand(&mut t, &mut d, &seed, 0);
+            }
+            while t.turn != NO_SEAT {
+                let turn = t.turn;
+                apply_action(&mut t, &mut d, turn, PlayerAction::AllIn, 0).unwrap();
+            }
+            if t.phase == Phase::Showdown {
+                resolve_showdown(&mut t, &holes, 0).unwrap();
+            }
+        }
+        assert_eq!(t.status, TableStatus::Playing, "a cash table never finishes on its own");
+        assert!(t.seats.iter().all(|s| s.place == 0), "no places at a cash table");
+        let total: u64 = t.seats.iter().map(|s| s.stack).sum::<u64>() + t.pot;
+        assert_eq!(total, 3000, "chips are conserved");
+        // Not enough players to deal: the hand doesn't start.
+        assert!(t.dealable_count() < 2 || begin_hand(&mut t).is_ok());
     }
 }

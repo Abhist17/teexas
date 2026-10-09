@@ -94,6 +94,11 @@ export const handPda = (tableId: BN, player: PublicKey) =>
     [Buffer.from("hand"), u64(tableId), player.toBuffer()],
     PROGRAM_ID,
   )[0];
+export const ticketPda = (tableId: BN, player: PublicKey) =>
+  PublicKey.findProgramAddressSync(
+    [Buffer.from("ticket"), u64(tableId), player.toBuffer()],
+    PROGRAM_ID,
+  )[0];
 export const vaultPda = (tableId: BN) =>
   PublicKey.findProgramAddressSync([Buffer.from("vault"), u64(tableId)], PROGRAM_ID)[0];
 export const playerStatsPda = (player: PublicKey) =>
@@ -311,7 +316,31 @@ export function toTableState(address: PublicKey, raw: any): TableState {
   };
 }
 
+/** Cash tables: fixed blinds, no places; players buy in, sit and leave whenever they like. */
+export const isCash = (t: Pick<TableState, "blindIncreaseHands">) => t.blindIncreaseHands === 0;
+/** Lamports one chip is worth at a cash table (0 at a free table). */
+export const chipValue = (t: Pick<TableState, "blindIncreaseHands" | "buyIn">) => (isCash(t) ? t.buyIn : 0);
+/** Cash-table buy-in range, in big blinds. */
+export const CASH_MIN_BB = 10;
+export const CASH_MAX_BB = 1000;
+
+/** One cash-table buy-in, from deposit to cash-out (mirrors `Ticket`). */
+export interface TicketState {
+  address: PublicKey;
+  tableId: BN;
+  player: PublicKey;
+  sessionKey: PublicKey;
+  chipsIn: number;
+  chipValue: number;
+  chipsOut: number;
+  seated: boolean;
+  done: boolean;
+}
+
 export const isAlive = (s: SeatState) => s.status !== "empty" && s.status !== "busted";
+/** Seats the next hand deals in: at a cash table, away or broke players sit it out. */
+export const dealable = (t: TableState, s: SeatState) => isAlive(s) && !(isCash(t) && (s.sittingOut || s.stack === 0));
+export const dealableCount = (t: TableState) => t.seats.filter((s) => dealable(t, s)).length;
 export const inHand = (s: SeatState) => s.status === "active" || s.status === "allIn";
 export const isBetting = (p: Phase) =>
   p === "preflop" || p === "flop" || p === "turn" || p === "river";
@@ -445,6 +474,18 @@ export class TeexasClient {
     return out;
   }
 
+  /** Cash-table tickets on the given connection (on Solana: buy-ins not yet seated, or left and unpaid). */
+  async listTickets(connection: Connection): Promise<(TicketState & { owner: PublicKey })[]> {
+    const disc = (idlJson as { accounts: { name: string; discriminator: number[] }[] }).accounts.find(
+      (a) => a.name === "Ticket",
+    )!.discriminator;
+    const accounts = await connection.getProgramAccounts(PROGRAM_ID, {
+      commitment: "confirmed",
+      filters: [{ memcmp: { offset: 0, bytes: bs58Encode(Uint8Array.from(disc)) } }],
+    });
+    return accounts.map(({ pubkey, account }) => ({ ...this.decodeTicket(pubkey, account.data), owner: account.owner }));
+  }
+
   /** Every registered player's lifetime record (base layer). */
   async listPlayerStats(connection: Connection): Promise<PlayerStatsState[]> {
     const disc = (idlJson as { accounts: { name: string; discriminator: number[] }[] }).accounts.find(
@@ -505,6 +546,29 @@ export class TeexasClient {
     return out;
   }
 
+  decodeTicket(address: PublicKey, data: Buffer): TicketState {
+    const r = this.program.coder.accounts.decode("ticket", data);
+    return {
+      address,
+      tableId: r.tableId,
+      player: r.player,
+      sessionKey: r.sessionKey,
+      chipsIn: num(r.chipsIn),
+      chipValue: num(r.chipValue),
+      chipsOut: num(r.chipsOut),
+      seated: r.seated,
+      done: r.done,
+    };
+  }
+
+  /** A player's ticket at a table, wherever it lives (`owner` says which layer). */
+  async fetchTicket(connection: Connection, tableId: BN, player: PublicKey) {
+    const address = ticketPda(tableId, player);
+    const info = await connection.getAccountInfo(address, "confirmed");
+    if (!info) return null;
+    return { ...this.decodeTicket(address, info.data), owner: info.owner };
+  }
+
   async fetchTable(connection: Connection, tableId: BN): Promise<TableState | null> {
     const address = tablePda(tableId);
     const info = await connection.getAccountInfo(address, "confirmed");
@@ -522,6 +586,45 @@ export class TeexasClient {
         table: tablePda(tableId),
         deck: deckPda(tableId),
         stats: globalStatsPda(),
+        vault: vaultPda(tableId),
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+  }
+
+  /** Cash table: pay `chips` × chip value into the vault and get a ticket and a hand. */
+  buyInIx(player: PublicKey, tableId: BN, chips: number, sessionKey: PublicKey) {
+    return this.program.methods
+      .buyIn(tableId, new BN(chips), sessionKey)
+      .accountsPartial({
+        player,
+        table: tablePda(tableId),
+        hand: handPda(tableId, player),
+        ticket: ticketPda(tableId, player),
+        vault: vaultPda(tableId),
+        systemProgram: SystemProgram.programId,
+      })
+      .instruction();
+  }
+
+  /** Cash table: delegate a buy-in's hand and ticket to the TEE (player or session signs). */
+  async delegateTicketIxs(payer: PublicKey, tableId: BN, player: PublicKey) {
+    return [
+      await this.delegateIx(payer, tableId, { hand: { tableId, player } }, this.net.validator, [ticketPda(tableId, player)]),
+      await this.delegateIx(payer, tableId, { ticket: { tableId, player } }),
+    ];
+  }
+
+  /** Pay a ticket's chips and close it; before delegation, the player's refund. */
+  cashOutIx(payer: PublicKey, tableId: BN, player: PublicKey) {
+    return this.program.methods
+      .cashOut()
+      .accountsPartial({
+        payer,
+        player,
+        ticket: ticketPda(tableId, player),
+        hand: handPda(tableId, player),
+        vault: vaultPda(tableId),
         systemProgram: SystemProgram.programId,
       })
       .instruction();
@@ -575,16 +678,21 @@ export class TeexasClient {
     accountType:
       | { table: { tableId: BN } }
       | { deck: { tableId: BN } }
-      | { hand: { tableId: BN; player: PublicKey } },
+      | { hand: { tableId: BN; player: PublicKey } }
+      | { ticket: { tableId: BN; player: PublicKey } },
     /** The validator to delegate to (the program only accepts the TEE's). */
     validator: PublicKey | null = this.net.validator,
+    /** Cash tables: the player's ticket, proving a hand may be delegated. */
+    extra: PublicKey[] = [],
   ) {
     const pda =
       "table" in accountType
         ? tablePda(tableId)
         : "deck" in accountType
           ? deckPda(tableId)
-          : handPda(tableId, accountType.hand.player);
+          : "hand" in accountType
+            ? handPda(tableId, accountType.hand.player)
+            : ticketPda(tableId, accountType.ticket.player);
     return this.program.methods
       .delegatePda(accountType)
       .accountsPartial({
@@ -599,6 +707,7 @@ export class TeexasClient {
         delegationProgram: DELEGATION_PROGRAM_ID,
         systemProgram: SystemProgram.programId,
       })
+      .remainingAccounts(extra.map((pubkey) => ({ pubkey, isSigner: false, isWritable: false })))
       .instruction();
   }
 
@@ -735,6 +844,34 @@ export class TeexasClient {
     return this.program.methods
       .rabbitHunt()
       .accountsPartial({ signer, table: tablePda(tableId), deck: deckPda(tableId) })
+      .instruction();
+  }
+
+  /** Cash table: sit down with a delegated ticket (`seat` preferred, else the first empty one). */
+  takeSeatIx(signer: PublicKey, tableId: BN, player: PublicKey, seat: number = NO_SEAT) {
+    return this.program.methods
+      .takeSeat(seat)
+      .accountsPartial({
+        signer,
+        table: tablePda(tableId),
+        ticket: ticketPda(tableId, player),
+        hand: handPda(tableId, player),
+      })
+      .instruction();
+  }
+
+  /** Cash table: leave with your chips; the ticket goes back to Solana for `cash_out`. */
+  standUpIx(payer: PublicKey, tableId: BN, player: PublicKey) {
+    return this.program.methods
+      .standUp()
+      .accountsPartial({
+        payer,
+        table: tablePda(tableId),
+        ticket: ticketPda(tableId, player),
+        hand: handPda(tableId, player),
+        magicProgram: MAGIC_PROGRAM_ID,
+        magicContext: MAGIC_CONTEXT_ID,
+      })
       .instruction();
   }
 

@@ -1,7 +1,8 @@
 /**
  * Teexas keeper — a permissionless crank anyone can run.
  *
- * Every step that moves a game forward (deal, timeout, showdown, finish) is
+ * Every step that moves a game forward (deal, timeout, showdown, finish, and
+ * standing up away players at cash tables) is
  * permissionless and free on the ephemeral rollup, so a throwaway key can keep
  * every table alive even if all players close their tabs. Settling a finished
  * table and closing it (rent refunds) happen on Solana and need a funded payer.
@@ -23,7 +24,9 @@ import {
   PROGRAM_ID,
   handPda,
   TeexasClient,
+  dealableCount,
   isBetting,
+  isCash,
   keypairSigner,
   readonlyProgram,
   sendIxs,
@@ -74,6 +77,16 @@ async function stepRollup(tee: Connection, t: TableState): Promise<string | null
     await sendIxs(tee, [await ix], [crank]);
     return label;
   };
+  if (t.status === "playing" && isCash(t)) {
+    // Away or broke players give their seat back; their chips go home with
+    // their ticket, and `cash_out` below pays them.
+    const between = t.phase === "idle" || t.phase === "handOver";
+    const leaver = t.seats.find(
+      (s) => s.status === "busted" || (s.status !== "empty" && s.sittingOut && (between || s.status === "waiting")),
+    );
+    if (leaver) return er(`stand up seat ${leaver.index + 1}`, client.standUpIx(crank.publicKey, t.tableId, leaver.player));
+    if (between && dealableCount(t) < 2) return null;
+  }
   if (t.status === "playing") {
     if ((t.phase === "idle" || t.phase === "handOver") && now >= t.nextHandAt) return er(`deal hand #${t.handNumber + 1}`, client.startHandIx(crank.publicKey, t));
     if (t.phase === "shuffling" && now > t.actionDeadline + 1) return er("retry VRF", client.retryShuffleIx(crank.publicKey, t));
@@ -122,7 +135,6 @@ async function main() {
       const info = await base.getAccountInfo(tablePda(t.tableId)).catch(() => null);
       if (info?.owner.equals(PROGRAM_ID)) continue; // back on Solana: handled below
       const alive = t.seats.filter((s) => s.status !== "empty" && s.status !== "busted");
-      if (t.blindIncreaseHands === 0 && alive.every((s) => s.sittingOut)) continue; // legacy fixed-blind loop
       // Everyone left (all sitting out): no browser will act, so no need to wait.
       const away = alive.length > 0 && alive.every((s) => s.sittingOut);
       if (idleFor(t.address.toBase58(), `${t.status}:${t.seq}:${t.phase}`) < (away ? 0 : grace)) continue;
@@ -142,6 +154,18 @@ async function main() {
       for (const t of done) {
         if (idleFor(t.address.toBase58(), `${t.status}:${t.seq}:${t.paid}`) < grace) continue;
         await stepBase(tee, t).catch((e) => log(`table ${t.tableId}: ${short(e)}`));
+      }
+      // Cash-table players who left (or were stood up) and haven't collected: pay them.
+      if (payer) {
+        const owed = (await client.listTickets(base).catch(() => [])).filter(
+          (k) => k.done && k.owner.equals(PROGRAM_ID) && (!only || k.tableId.toString() === only),
+        );
+        for (const k of owed) {
+          if (idleFor(k.address.toBase58(), "owed") < grace) continue;
+          await sendIxs(base, [await client.cashOutIx(payer.publicKey, k.tableId, k.player)], [payer])
+            .then(() => log(`table ${k.tableId}: paid ${k.chipsOut} chips to ${k.player.toBase58().slice(0, 6)}`))
+            .catch((e) => log(`table ${k.tableId}: cash-out failed ${short(e)}`));
+        }
       }
     }
     if (once) break;

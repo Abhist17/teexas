@@ -35,6 +35,10 @@ pub const THROW_ITEMS: u8 = 5;
 pub const RABBIT_BIT: u8 = 0x80;
 pub const PROFILE_SEED: &[u8] = b"profile";
 pub const NAME_MAX: usize = 16;
+pub const TICKET_SEED: &[u8] = b"ticket";
+/// Cash-table buy-ins, in big blinds.
+pub const CASH_MIN_BB: u64 = 10;
+pub const CASH_MAX_BB: u64 = 1_000;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
 pub enum TableStatus {
@@ -234,6 +238,28 @@ pub struct Table {
 }
 
 impl Table {
+    /// Cash tables (`blind_increase_hands == 0`): players buy in for their
+    /// own amount, join any empty seat and leave whenever they like; chips are
+    /// worth `buy_in` lamports each. Sit & Go tournaments have rising blinds.
+    pub fn is_cash(&self) -> bool {
+        self.blind_increase_hands == 0
+    }
+    /// Lamports one chip is worth at a cash table (0 = free table).
+    pub fn chip_value(&self) -> u64 {
+        if self.is_cash() {
+            self.buy_in
+        } else {
+            0
+        }
+    }
+    /// Seats dealt into the next hand. At a cash table, players who are away
+    /// sit out entirely: no cards, no blinds.
+    pub fn dealable(&self, s: &Seat) -> bool {
+        s.is_alive() && !(self.is_cash() && (s.sitting_out || s.stack == 0))
+    }
+    pub fn dealable_count(&self) -> usize {
+        self.seats.iter().filter(|s| self.dealable(s)).count()
+    }
     pub fn alive_count(&self) -> usize {
         self.seats.iter().filter(|s| s.is_alive()).count()
     }
@@ -318,6 +344,28 @@ pub struct GlobalStats {
     pub seats_filled: u64,
     pub prize_paid: u64,
     pub fees_paid: u64,
+    pub bump: u8,
+}
+
+/// One buy-in at a cash table, from deposit to cash-out. `buy_in` creates it on
+/// Solana with the chips paid into the vault; it is delegated with the
+/// player's hand, `take_seat` seats it, and `stand_up` sends it back to Solana
+/// with the chips the player leaves with, which `cash_out` pays and closes.
+#[account]
+#[derive(InitSpace)]
+pub struct Ticket {
+    pub table_id: u64,
+    pub player: Pubkey,
+    pub session_key: Pubkey,
+    /// Chips bought.
+    pub chips_in: u64,
+    /// Lamports per chip, fixed at the buy-in.
+    pub chip_value: u64,
+    /// Chips to pay out, final once `done`.
+    pub chips_out: u64,
+    pub seated: bool,
+    /// The player has left the table.
+    pub done: bool,
     pub bump: u8,
 }
 

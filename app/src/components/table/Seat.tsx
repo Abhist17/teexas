@@ -145,8 +145,11 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
   const handNo = table.handNumber;
   const dealt = handNo > 0 && table.phase !== "shuffling" && (seat.status === "active" || seat.status === "allIn" || seat.status === "folded");
 
+  const cash = table.blindIncreaseHands === 0;
   const ribbon = busted
-    ? `Out · ${seat.place}${["th", "st", "nd", "rd"][seat.place] ?? "th"}`
+    ? cash
+      ? "Out of chips"
+      : `Out · ${seat.place}${["th", "st", "nd", "rd"][seat.place] ?? "th"}`
     : seat.shown && shown
       ? "Shown by choice"
       : seat.sittingOut
@@ -155,7 +158,9 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
         ? "All-in"
         : folded
           ? "Folded"
-          : null;
+          : cash && seat.status === "waiting" && table.phase !== "idle" && table.phase !== "handOver"
+            ? "Next hand"
+            : null;
 
   return (
     <div className={`relative flex flex-col items-center ${busted ? "opacity-45 grayscale" : ""}`}>
@@ -273,7 +278,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
 export function EmptySeat({ onSit, canSit, compact }: { onSit?: () => void; canSit: boolean; compact?: boolean }) {
   return (
     <button
-      onClick={onSit}
+      onClick={() => onSit?.()}
       disabled={!canSit}
       className={`${compact ? "w-[128px] h-[52px]" : "w-[176px] h-[60px]"} border border-dashed border-paper/40 text-paper/70 hover:border-brass-light hover:text-brass-light disabled:hover:border-paper/40 disabled:hover:text-paper/70 disabled:cursor-default transition-colors flex items-center justify-center t-label !text-[11px]`}
     >

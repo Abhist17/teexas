@@ -5,6 +5,7 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import {
   Keypair,
   LAMPORTS_PER_SOL,
+  PublicKey,
   SystemProgram,
   Transaction,
   type Connection,
@@ -13,9 +14,12 @@ import {
 import {
   Actions,
   PROGRAM_ID,
+  dealableCount,
   handPda,
   isAlive,
   isBetting,
+  isCash,
+  tablePda,
   sendIxs,
   chatCode,
   programError,
@@ -27,7 +31,7 @@ import {
   type TableState,
 } from "@teexas/sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HAND_RENT, SESSION_FUNDING, STATS_RENT } from "./config";
+import { HAND_RENT, SESSION_FUNDING, STATS_RENT, TICKET_RENT } from "./config";
 import { signAndSend } from "./send";
 import { equity } from "./poker";
 import { getOrCreateSessionKey, rememberTable, viewerKey } from "./storage";
@@ -53,6 +57,15 @@ export interface Activity {
 }
 
 let activityId = 0;
+
+/** Where a cash-table buy-in or exit stands, for the UI. */
+export type CashStep = "idle" | "moving" | "seating" | "leaving" | "collecting";
+/** What the player took home from a cash table. */
+export interface CashedOut {
+  chips: number;
+  lamports: number;
+  sig?: string;
+}
 
 /** Seconds of chain time, estimated from the table's own deadlines. */
 export function useChainClock(table: TableState | null) {
@@ -205,6 +218,175 @@ export function useTableController(
     await sendIxs(conn, [await client.sitInIx(signer.publicKey, id)], [signer]);
   }, [opts.session, id, client]);
 
+  // ---- cash tables ----------------------------------------------------
+
+  const cash = !!view.table && isCash(view.table);
+  const [cashStep, setCashStep] = useState<CashStep>("idle");
+  const [cashedOut, setCashedOut] = useState<CashedOut | null>(null);
+  /** The seat the player picked when buying in (taken if still free). */
+  const wantSeat = useRef(255);
+  /** Leave as soon as the current hand is over. */
+  const [leaveAfterHand, setLeaveAfterHand] = useState(false);
+  const leaving = useRef(false);
+
+  /** Buy chips (one wallet signature); the driver below delegates and seats them. */
+  const buyIn = useCallback(
+    async (chipCount: number, seat: number) => {
+      const t = view.table;
+      if (!id || !t || !wallet.publicKey) throw new Error("Connect a wallet first");
+      setBusy("buyin");
+      try {
+        const session = getOrCreateSessionKey(tableId!, wallet.publicKey);
+        const cost = chipCount * t.buyIn;
+        const topUp = Math.max(0, SESSION_FUNDING - (await base.getBalance(session.publicKey).catch(() => 0)));
+        await sendWithWallet(
+          [
+            await client.registerPlayerIx(wallet.publicKey),
+            await client.buyInIx(wallet.publicKey, id, chipCount, session.publicKey),
+            ...(topUp ? [SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: session.publicKey, lamports: topUp })] : []),
+          ],
+          cost ? `Bought ${chipCount.toLocaleString("en-US")} chips · ${(cost / LAMPORTS_PER_SOL).toFixed(4)} SOL into the vault` : `Took ${chipCount.toLocaleString("en-US")} free chips`,
+          cost + topUp + HAND_RENT + TICKET_RENT + STATS_RENT,
+        );
+        wantSeat.current = seat;
+        leaving.current = false;
+        setCashedOut(null);
+        setCashStep("moving");
+        rememberTable(tableId!);
+        return session;
+      } finally {
+        setBusy(null);
+      }
+    },
+    [id, tableId, view.table, wallet.publicKey, base, client, sendWithWallet],
+  );
+
+  /** Stand up with your chips (now, or once the hand you're in is over). */
+  const leaveCash = useCallback(async () => {
+    const t = view.table;
+    if (!id || !t || !wallet.publicKey) return;
+    const me = t.seats.find((s) => s.status !== "empty" && s.player.equals(wallet.publicKey!));
+    const between = t.phase === "idle" || t.phase === "handOver";
+    if (me && !between && !(me.status === "waiting" || me.status === "busted")) {
+      // In this hand: fold if it's our turn, and go when it ends.
+      setLeaveAfterHand(true);
+      if (t.turn === me.index && isBetting(t.phase)) await act(Actions.fold()).catch(() => {});
+      return;
+    }
+    leaving.current = true;
+    setLeaveAfterHand(false);
+    setCashStep("leaving");
+    try {
+      const player = wallet.publicKey;
+      const ticket = me ? null : await client.fetchTicket(base, id, player);
+      if (ticket && ticket.owner.equals(PROGRAM_ID) && !ticket.done) {
+        // Bought in but never delegated: cancel for a full refund (on Solana).
+        const sig = opts.session
+          ? await sendIxs(base, [await client.cashOutIx(opts.session.publicKey, id, player)], [opts.session])
+          : await signAndSend(wallet, base, [await client.cashOutIx(player, id, player)]);
+        emit("tx", "Buy-in cancelled · refunded to your wallet", sig, "base");
+        setCashStep("idle");
+        return;
+      }
+      const sig = await sendAsMe((pk) => client.standUpIx(pk, id, player));
+      emit("tx", "Stood up · your chips are heading back to Solana", sig, "er");
+    } catch (e) {
+      leaving.current = false;
+      setCashStep("idle");
+      throw e;
+    }
+  }, [id, view.table, wallet, opts.session, client, base, emit, sendAsMe, act]);
+
+  // "Leave after this hand": go the moment it ends.
+  useEffect(() => {
+    const t = view.table;
+    if (!leaveAfterHand || !t || (t.phase !== "handOver" && t.phase !== "idle")) return;
+    leaveCash().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaveAfterHand, view.table?.phase]);
+
+  // The buy-in driver: move a fresh ticket into the TEE, take the seat, and
+  // collect the chips once a ticket comes back to Solana. Every step is
+  // signed by the session key, so there are no more wallet popups.
+  const tableRef = useRef(view.table);
+  tableRef.current = view.table;
+  const layerRef = useRef(view.layer);
+  layerRef.current = view.layer;
+  const cashWorking = useRef(false);
+  useEffect(() => {
+    const session = opts.session;
+    const me = wallet.publicKey;
+    if (!id || !cash || !session || !me) return;
+    const tick = async () => {
+      if (cashWorking.current) return;
+      cashWorking.current = true;
+      try {
+        const t = tableRef.current;
+        if (!t) return;
+        const ticket = await client.fetchTicket(base, id, me);
+        if (!ticket) return;
+        if (ticket.owner.equals(PROGRAM_ID)) {
+          if (ticket.done) {
+            setCashStep("collecting");
+            const lamports = ticket.chipsOut * ticket.chipValue;
+            const sig = await sendIxs(base, [await client.cashOutIx(session.publicKey, id, me)], [session]);
+            emit("tx", lamports ? `Cashed out ${ticket.chipsOut.toLocaleString("en-US")} chips · ${(lamports / LAMPORTS_PER_SOL).toFixed(4)} SOL to your wallet` : "Left the table", sig, "base");
+            setCashedOut({ chips: ticket.chipsOut, lamports, sig });
+            setCashStep("idle");
+            leaving.current = false;
+            await sweep(base, [session], me, emit).catch(() => {});
+            return;
+          }
+          if (leaving.current) return;
+          setCashStep("moving");
+          const tableInfo = await base.getAccountInfo(tablePda(id));
+          if (tableInfo?.owner.equals(PROGRAM_ID)) {
+            const sig = await sendIxs(
+              base,
+              [
+                await client.delegateIx(session.publicKey, id, { table: { tableId: id } }),
+                await client.delegateIx(session.publicKey, id, { deck: { tableId: id } }),
+              ],
+              [session],
+            );
+            emit("tx", "Table and deck delegated to the TEE", sig, "base");
+          }
+          const sig = await sendIxs(base, await client.delegateTicketIxs(session.publicKey, id, me), [session]);
+          emit("tx", "Your chips and sealed hand moved into the TEE", sig, "base");
+          setCashStep("seating");
+          return;
+        }
+        // Delegated: sit down as soon as the rollup has it.
+        const seated = t.seats.some((s) => s.status !== "empty" && s.player.equals(me));
+        if (seated || leaving.current || layerRef.current !== "er") {
+          if (seated) setCashStep((s) => (s === "seating" || s === "moving" ? "idle" : s));
+          return;
+        }
+        setCashStep("seating");
+        const conn = await teeForKeypair(session);
+        const sig = await sendIxs(conn, [await client.takeSeatIx(session.publicKey, id, me, wantSeat.current)], [session]);
+        emit("tx", "Sat down · you're dealt in from the next hand", sig, "er");
+        setCashStep("idle");
+      } catch (e) {
+        const known = programError(e);
+        if (known?.name === "TableFull") {
+          // Every seat went while we were buying in: take the chips back.
+          emit("error", "The table filled up before you sat down. Refunding your buy-in…");
+          leaving.current = true;
+          const conn = await teeForKeypair(session).catch(() => null);
+          if (conn) await sendIxs(conn, [await client.standUpIx(session.publicKey, id, me)], [session]).catch(() => {});
+        }
+        /* otherwise retry on the next tick */
+      } finally {
+        cashWorking.current = false;
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1500);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id?.toString(), cash, opts.session?.publicKey.toBase58(), wallet.publicKey?.toBase58()]);
+
   /** Anyone with a wallet can settle a finished table that is back on Solana. */
   const settleWithWallet = useCallback(async () => {
     const t = view.table;
@@ -233,6 +415,32 @@ export function useTableController(
   const released = useRef(new Set<string>());
   const closed = useRef(new Set<string>());
   const hunted = useRef(new Set<string>());
+  const awaySince = useRef(new Map<string, number>());
+  /** Players this browser stood up; their chips are paid as soon as their ticket is back on Solana. */
+  const owed = useRef(new Set<string>());
+  useEffect(() => {
+    const session = opts.session;
+    if (!id || !session) return;
+    const timer = setInterval(async () => {
+      for (const p of [...owed.current]) {
+        try {
+          const player = new PublicKey(p);
+          const ticket = await client.fetchTicket(base, id, player);
+          if (!ticket) {
+            owed.current.delete(p);
+          } else if (ticket.done && ticket.owner.equals(PROGRAM_ID)) {
+            const sig = await sendIxs(base, [await client.cashOutIx(session.publicKey, id, player)], [session]);
+            emit("tx", `Paid an absent player's ${ticket.chipsOut.toLocaleString("en-US")} chips to their wallet`, sig, "base");
+            owed.current.delete(p);
+          }
+        } catch {
+          /* their own browser or the keeper got there first; retry */
+        }
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id?.toString(), opts.session?.publicKey.toBase58()]);
   const since = useRef<{ key: string; at: number }>({ key: "", at: 0 });
 
   useEffect(() => {
@@ -252,9 +460,6 @@ export function useTableController(
         : t.seats.find((s) => s.sessionKey.equals(signer.publicKey) || s.player.equals(signer.publicKey))!;
       const rank = mySeat ? t.seats.filter((s) => isAlive(s) && s.index < mySeat.index).length : 8;
       const now = chainNow();
-      // Legacy fixed-blind tables where everyone sits out would loop forever.
-      const alive = t.seats.filter((s) => isAlive(s));
-      if (t.blindIncreaseHands === 0 && alive.length > 0 && alive.every((s) => s.sittingOut)) return;
 
       let task: { key: string; label: string; run: () => Promise<unknown> } | null = null;
       if (view.layer === "base" && (t.status === "finished" || t.status === "settled") && !released.current.has(t.tableId.toString()) && (spectator || t.paid || t.status === "settled")) {
@@ -306,7 +511,33 @@ export function useTableController(
           const sig = await sendIxs(await conn(), [await ix], [signer]);
           if (label) emit("tx", label, sig, "er");
         };
-        if (t.status === "playing") {
+        const between = t.phase === "idle" || t.phase === "handOver";
+        // Cash tables: a broke player gets a moment to rebuy, an away player a
+        // minute to come back; then their seat is freed and their chips go home.
+        const leaver =
+          t.status === "playing" && isCash(t)
+            ? t.seats.find((s) => {
+                if (s.status === "empty") return false;
+                const key = `${s.player.toBase58()}-${s.status === "busted" ? "busted" : "away"}`;
+                const flagged = s.status === "busted" || (s.sittingOut && (between || s.status === "waiting"));
+                if (!flagged) {
+                  awaySince.current.delete(key);
+                  return false;
+                }
+                if (!awaySince.current.has(key)) awaySince.current.set(key, Date.now());
+                return Date.now() - awaySince.current.get(key)! > (s.status === "busted" ? 12_000 : 60_000);
+              })
+            : undefined;
+        if (leaver) {
+          task = {
+            key: `standup-${leaver.player.toBase58()}-${t.seq}`,
+            label: "",
+            run: async () => {
+              await er(`${leaver.status === "busted" ? "Out of chips" : "Away"}: seat ${leaver.index + 1} stood up, chips sent home`, client.standUpIx(signer.publicKey, t.tableId, leaver.player));
+              owed.current.add(leaver.player.toBase58());
+            },
+          };
+        } else if (t.status === "playing") {
           const huntKey = `${t.tableId}-${t.handNumber}`;
           if (
             !spectator &&
@@ -325,12 +556,12 @@ export function useTableController(
                 await er("Rabbit hunt · the cards that would have come", client.rabbitHuntIx(signer.publicKey, t.tableId));
               },
             };
-          } else if ((t.phase === "idle" || t.phase === "handOver") && now >= t.nextHandAt) {
+          } else if ((t.phase === "idle" || t.phase === "handOver") && now >= t.nextHandAt && (!isCash(t) || dealableCount(t) >= 2)) {
             task = {
               key: `deal-${t.handNumber}`,
               label: "",
               run: async () => {
-                if (t.handNumber === 0) await delegateMissingHands(base, client, t, signer, emit);
+                if (t.handNumber === 0 && !isCash(t)) await delegateMissingHands(base, client, t, signer, emit);
                 await er(`Hand #${t.handNumber + 1}: blinds posted, VRF shuffle requested`, client.startHandIx(signer.publicKey, t));
               },
             };
@@ -471,7 +702,25 @@ export function useTableController(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.table?.phase, view.table?.handNumber, view.layer]);
 
-  return { join, leave, act, show, emote, sitIn, startNow, settleWithWallet, busy, chainNow };
+  return {
+    join,
+    leave,
+    act,
+    show,
+    emote,
+    sitIn,
+    startNow,
+    settleWithWallet,
+    busy,
+    chainNow,
+    buyIn,
+    leaveCash,
+    leaveAfterHand,
+    cancelLeave: () => setLeaveAfterHand(false),
+    cashStep,
+    cashedOut,
+    clearCashedOut: () => setCashedOut(null),
+  };
 }
 
 /** start_game + delegate table, deck and every hand to the TEE validator. */

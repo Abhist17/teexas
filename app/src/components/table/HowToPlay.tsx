@@ -19,7 +19,7 @@ const RANKINGS: [string, string, number[]][] = [
   ["High card", "None of the above", [c("A", "c"), c("Q", "d"), c("9", "h"), c("6", "s"), c("3", "c")]],
 ];
 
-export function HowToPlay({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function HowToPlay({ open, onClose, cash = false }: { open: boolean; onClose: () => void; cash?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -48,7 +48,7 @@ export function HowToPlay({ open, onClose }: { open: boolean; onClose: () => voi
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="t-label text-seal">Sit &amp; Go · No-Limit Texas Hold&apos;em</div>
+                <div className="t-label text-seal">{cash ? "Cash game" : <>Sit &amp; Go</>} · No-Limit Texas Hold&apos;em</div>
                 <h2 className="t-display text-[46px] mt-1">How to play</h2>
               </div>
               <button onClick={onClose} className="t-label !text-[11px] border border-ink px-3 py-2 hover:bg-ink hover:text-paper">
@@ -59,7 +59,11 @@ export function HowToPlay({ open, onClose }: { open: boolean; onClose: () => voi
             <div className="mt-6 grid sm:grid-cols-3 gap-5 text-[15px] leading-snug">
               <div className="border-t-2 border-ink pt-3">
                 <div className="font-display font-extrabold uppercase text-[19px]">The goal</div>
-                <p className="mt-1 text-ink-soft">Everyone starts with 1,500 chips. Blinds rise every few hands. The last player holding chips wins the prize pool.</p>
+                <p className="mt-1 text-ink-soft">
+                  {cash
+                    ? "Win chips. Sit in any empty seat with the chips you choose; blinds never change. Leave between hands whenever you like, and your chips are paid back to your wallet."
+                    : "Everyone starts with the same chips. Blinds rise every few hands. The last player holding chips wins the prize pool."}
+                </p>
               </div>
               <div className="border-t-2 border-ink pt-3">
                 <div className="font-display font-extrabold uppercase text-[19px]">A hand</div>

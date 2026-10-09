@@ -3,9 +3,9 @@
 import { BN } from "@coral-xyz/anchor";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
-import { sendIxs, type TableParams, type TableState } from "@teexas/sdk";
+import { isCash, sendIxs, type TableParams, type TableState } from "@teexas/sdk";
 import { useCallback, useEffect, useState } from "react";
-import { BOT_FUNDING, HAND_RENT, SESSION_FUNDING, STATS_RENT, TABLE_RENT } from "./config";
+import { BOT_FUNDING, HAND_RENT, SESSION_FUNDING, STATS_RENT, TABLE_RENT, TICKET_RENT } from "./config";
 import { signAndSend } from "./send";
 import { getOrCreateSessionKey, rememberTable, saveBots, viewerKey } from "./storage";
 import { teeForKeypair } from "./tee";
@@ -21,6 +21,10 @@ export function idleSeconds(t: TableState, now = Date.now() / 1000) {
 
 /** A game nobody has touched for 20 minutes is abandoned, not live. */
 export const isStale = (t: TableState) => t.status === "playing" && idleSeconds(t) > 20 * 60;
+
+/** A cash table with a free seat that someone is (or recently was) sitting at. */
+export const isOpenCash = (t: TableState) =>
+  isCash(t) && t.status === "playing" && t.seated < t.maxPlayers && (t.seated > 0 || idleSeconds(t) < 30 * 60);
 
 /** Every table on both layers, refreshed every few seconds. */
 export function useTables() {
@@ -60,7 +64,9 @@ export function useTables() {
 
 export interface CreateOptions {
   maxPlayers: number;
+  /** Sit & Go: the buy-in. Cash table: what `startingStack` chips are worth (sets the chip value). */
   buyInLamports: number;
+  /** 0 = cash table. */
   blindIncreaseHands: number;
   turnTime: number;
   startingStack?: number;
@@ -90,6 +96,27 @@ export function useCreateTable() {
       const session = getOrCreateSessionKey(id, wallet.publicKey);
       const botKeys = Array.from({ length: bots }, (_, i) => ({ name: BOT_NAMES[i], keypair: Keypair.generate() }));
       if (bots) saveBots(id, botKeys);
+
+      if (o.blindIncreaseHands === 0) {
+        // Cash table: open it and buy your own chips in one signature. The
+        // table page then moves the table and your chips into the TEE and
+        // seats you, signed by the session key.
+        const stack = o.startingStack ?? 1500;
+        const chipValue = o.buyInLamports > 0 ? Math.max(1, Math.round(o.buyInLamports / stack)) : 0;
+        await signAndSend(
+          wallet,
+          base,
+          [
+            await client.createTableIx(wallet.publicKey, tableId, { ...params(o), buyIn: new BN(chipValue) }),
+            await client.registerPlayerIx(wallet.publicKey),
+            await client.buyInIx(wallet.publicKey, tableId, stack, session.publicKey),
+            SystemProgram.transfer({ fromPubkey: wallet.publicKey, toPubkey: session.publicKey, lamports: SESSION_FUNDING }),
+          ],
+          { needLamports: chipValue * stack + SESSION_FUNDING + TABLE_RENT + HAND_RENT + TICKET_RENT + STATS_RENT + 1_000_000 },
+        );
+        rememberTable(id);
+        return id;
+      }
 
       await signAndSend(
         wallet,
