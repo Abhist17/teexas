@@ -8,6 +8,7 @@ import { GuillocheBand, Rosette } from "@/components/brand/Rosette";
 import { Footer } from "@/components/landing/Sections";
 import { Nav } from "@/components/ui/Nav";
 import { alias, chips, ordinal, sol } from "@/lib/format";
+import { useNames } from "@/lib/useNames";
 import { handsDealt, rankHumans, rankPractice, useStats } from "@/lib/useStats";
 
 type Board = "humans" | "robots";
@@ -22,6 +23,7 @@ export default function Leaderboard() {
     return board === "humans" ? rankHumans(stats.players) : rankPractice(stats.players);
   }, [stats, board]);
   const me = publicKey?.toBase58();
+  const names = useNames(rows ? rows.slice(0, 100).map((r) => r.player.toBase58()) : []);
   const myRank = rows && me ? rows.findIndex((r) => r.player.toBase58() === me) : -1;
 
   const counters = stats
@@ -126,7 +128,7 @@ export default function Leaderboard() {
               <span className="text-right">{board === "humans" ? "Won" : "Hands"}</span>
             </li>
             {rows.slice(0, 100).map((r, i) => (
-              <Row key={r.player.toBase58()} r={r} rank={i + 1} board={board} mine={r.player.toBase58() === me} />
+              <Row key={r.player.toBase58()} r={r} rank={i + 1} board={board} mine={r.player.toBase58() === me} name={names[r.player.toBase58()]} />
             ))}
           </ol>
         )}
@@ -136,7 +138,7 @@ export default function Leaderboard() {
   );
 }
 
-function Row({ r, rank, board, mine }: { r: PlayerStatsState; rank: number; board: Board; mine: boolean }) {
+function Row({ r, rank, board, mine, name }: { r: PlayerStatsState; rank: number; board: Board; mine: boolean; name?: string }) {
   const humans = board === "humans";
   const wins = humans ? r.wins : r.practiceWins;
   const games = humans ? r.games : r.practiceGames;
@@ -154,7 +156,7 @@ function Row({ r, rank, board, mine }: { r: PlayerStatsState; rank: number; boar
         <Rosette seed={r.player.toBase58()} variant="medallion" lines={7} className={`w-8 h-8 shrink-0 ${rank === 1 && !mine ? "text-brass-light" : "text-note"}`} />
         <span className="min-w-0">
           <span className="block truncate font-display font-extrabold uppercase text-[19px] leading-none">
-            {alias(r.player)}
+            {name ?? alias(r.player)}
             {mine && <span className="ml-2 t-label !text-[10px] text-seal">You</span>}
           </span>
           <span className={`block t-label !text-[10px] mt-1 ${rank === 1 && !mine ? "text-paper/60" : "text-ink-faint"}`}>

@@ -66,4 +66,8 @@ pub enum PokerError {
     WrongValidator,
     #[msg("Every human player's record must be passed to settle.")]
     MissingStats,
+    #[msg("There is nothing left to hunt for this hand.")]
+    NoRabbit,
+    #[msg("Names are 3 to 16 letters, digits, spaces, '-' or '_'.")]
+    BadName,
 }

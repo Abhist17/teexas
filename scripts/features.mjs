@@ -55,6 +55,14 @@ if (process.env.FUND_FROM) {
 log("guest funded", guest.publicKey.toBase58());
 await page.waitForTimeout(1500);
 
+// Pick a table name from the account panel (saved on Solana).
+await page.locator("header button[aria-haspopup=dialog]").first().click();
+await page.getByRole("button", { name: /Pick a name|Change/ }).click();
+await page.getByLabel("Table name").fill("Test Runner");
+await page.getByRole("button", { name: "Save" }).click();
+check("name saved on Solana", await page.getByRole("dialog", { name: "Your account" }).getByText("Test Runner").waitFor({ timeout: 45000 }).then(() => true).catch(() => false));
+await page.keyboard.press("Escape");
+
 // Two robots: the maniac and the rock.
 await page.getByRole("button", { name: /^Sparko/ }).click().catch(() => {});
 await page.getByRole("button", { name: /Deal me in vs\./ }).click();
@@ -62,6 +70,7 @@ await page.waitForURL(/\/table\?id=/, { timeout: 90000 });
 log("table", page.url());
 
 let emoted = false;
+let sawRabbit = false;
 let folded = false;
 let sawShown = false;
 let moves = 0;
@@ -87,11 +96,29 @@ while (Date.now() - start < Number(process.env.GAME_MS ?? 300_000)) {
     check("reaction bubble appears at my seat", bubble);
     await shot("01-reaction");
     emoted = true;
+    // Quick chat, then a tomato thrown at a robot.
+    await page.waitForTimeout(1700);
+    await page.getByRole("button", { name: "Reactions" }).first().click();
+    await page.getByRole("tab", { name: "Say" }).click();
+    await page.getByRole("button", { name: "Nice hand!" }).click();
+    check("quick chat shows a speech bubble", await page.locator("main").getByText("Nice hand!").first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false));
+    await page.waitForTimeout(1700);
+    await page.getByRole("button", { name: "Reactions" }).first().click();
+    await page.getByRole("tab", { name: "Throw" }).click();
+    await page.getByRole("button", { name: "🍅" }).click();
+    await page.locator("[role=dialog][aria-label=Reactions] button").filter({ hasText: /Sparko|Elektro|Trylon|Perisphere|Futurama/i }).first().click();
+    check("throw is recorded in the ledger", await page.getByText(/You throw 🍅 at/).first().waitFor({ timeout: 8000 }).then(() => true).catch(() => false));
+    await shot("01b-throw");
   }
   if (!sawShown && (await page.getByText("Shown by choice").first().isVisible().catch(() => false))) {
     sawShown = true;
     await shot("02-shown");
     check("a shown hand gets the 'Shown by choice' ribbon", true);
+  }
+  if (!sawRabbit && (await page.getByText(/Rabbit hunt · what would have come/).first().isVisible().catch(() => false))) {
+    sawRabbit = true;
+    await shot("02b-rabbit");
+    check("rabbit hunt shows the cards that would have come", true);
   }
   if (await page.getByText("Your move").isVisible().catch(() => false)) {
     if (!folded) {
@@ -118,6 +145,7 @@ while (Date.now() - start < Number(process.env.GAME_MS ?? 300_000)) {
   await page.waitForTimeout(300);
 }
 check("a folded hand was shown by choice", sawShown);
+check("rabbit hunt seen after a hand ended early", sawRabbit);
 await page.waitForTimeout(2000);
 await shot("03-results");
 const tweet = page.getByRole("link", { name: "Post to X" });

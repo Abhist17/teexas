@@ -24,6 +24,7 @@ import { buzz, isMuted, setMuted, sfx } from "@/lib/sounds";
 import { getSessionKey, loadBots } from "@/lib/storage";
 import { shareQuery, tweetUrl, type ShareResult } from "@/lib/share";
 import { useLedger } from "@/lib/useLedger";
+import { useNames } from "@/lib/useNames";
 import { useTable } from "@/lib/useTable";
 import { PERSONALITY, useTableController, type Activity, type Bot } from "@/lib/useTableController";
 import { Stop } from "@/components/brand/Stop";
@@ -64,6 +65,10 @@ function TableInner() {
     (seat: number) => (t ? bots.find((b) => b.keypair.publicKey.equals(t.seats[seat].player)) : undefined),
     [t, bots],
   );
+  // Chosen names of the humans at the table (robots keep their own).
+  const names = useNames(
+    t ? t.seats.filter((s) => s.status !== "empty" && !s.player.equals(s.sessionKey)).map((s) => s.player.toBase58()) : [],
+  );
   const nameOf = useCallback(
     (seat: number) => {
       if (!t) return "";
@@ -73,14 +78,21 @@ function TableInner() {
       // Robots act with their own wallet; practice tables seat them right after the creator.
       const s = t.seats[seat];
       if (s.player.equals(s.sessionKey)) return BOT_NAMES[(seat - 1 + BOT_NAMES.length) % BOT_NAMES.length];
-      return alias(s.player);
+      return names[s.player.toBase58()] ?? alias(s.player);
     },
-    [t, mySeat, botAt],
+    [t, mySeat, botAt, names],
   );
   const isBotSeat = useCallback(
     (seat: number) => !!t && (!!botAt(seat) || t.seats[seat].player.equals(t.seats[seat].sessionKey)),
     [t, botAt],
   );
+
+  const throwTargets = useMemo(
+    () => (t ? t.seats.filter((s) => s.status !== "empty" && s.index !== mySeat).map((s) => ({ seat: s.index, name: nameOf(s.index) })) : []),
+    [t, mySeat, nameOf],
+  );
+  // Your own chosen name (for the share card), even while spectating.
+  const myOwnName = useNames(publicKey ? [publicKey.toBase58()] : []);
 
   const styleOf = useCallback(
     (seat: number) => (isBotSeat(seat) ? PERSONALITY[nameOf(seat)]?.style : undefined),
@@ -247,7 +259,7 @@ function TableInner() {
           {/* Phones: reactions live up here, clear of the seats. */}
           {t.status === "playing" && mySeat !== null && view.layer === "er" && (session || walletMode) && (
             <div className="sm:hidden">
-              <EmoteTray onEmote={ctl.emote} inHeader keys={false} />
+              <EmoteTray onEmote={ctl.emote} targets={throwTargets} inHeader keys={false} />
             </div>
           )}
           <button onClick={() => setPanel(true)} className="lg:hidden t-label !text-[10px] border border-paper/40 px-2 py-1">
@@ -302,7 +314,7 @@ function TableInner() {
                 chainNow={ctl.chainNow}
               />
               <div className="hidden sm:block absolute right-0 bottom-full">
-                <EmoteTray onEmote={ctl.emote} />
+                <EmoteTray onEmote={ctl.emote} targets={throwTargets} />
               </div>
             </div>
           )}
@@ -346,7 +358,7 @@ function TableInner() {
                 nameOf={nameOf}
                 layer={view.layer}
                 mySeat={mySeat}
-                myName={publicKey ? alias(publicKey) : ""}
+                myName={publicKey ? (names[publicKey.toBase58()] ?? myOwnName[publicKey.toBase58()] ?? alias(publicKey)) : ""}
                 practice={t.seats.some((s, i) => s.status !== "empty" && isBotSeat(i))}
                 onSettle={publicKey ? ctl.settleWithWallet : undefined}
                 onRematch={publicKey && (mySeat !== null || bots.length > 0) ? rematch : undefined}

@@ -1,6 +1,6 @@
 "use client";
 
-import { EMOTES, isBetting, type TableState } from "@teexas/sdk";
+import { decodeEmote, isBetting, type TableState } from "@teexas/sdk";
 import { useEffect, useRef, useState } from "react";
 import { cardLabel } from "@/components/cards/PlayingCard";
 import { describeFull } from "./poker";
@@ -121,13 +121,21 @@ export function useLedger(table: TableState | null, nameOf: (seat: number) => st
       if (s.shown && !before.shown && t.handNumber === p.handNumber) {
         push("result", `${who} ${who === "You" ? "show" : "shows"} ${who === "You" ? "your" : "their"} cards by choice`, s.index);
       }
-      if (s.emoteCount !== before.emoteCount) push("action", `${who} ${EMOTES[s.emote] ?? ""}`, s.index);
+      if (s.emoteCount !== before.emoteCount) {
+        const e = decodeEmote(s.emote);
+        if (e?.kind === "chat") push("action", `${who}: “${e.text}”`, s.index);
+        else if (e?.kind === "throw") push("action", `${who} ${who === "You" ? "throw" : "throws"} ${e.text} at ${nameOf(e.target)}`, s.index);
+        else if (e) push("action", `${who} ${e.text}`, s.index);
+      }
       if (s.sittingOut && !before.sittingOut) {
         push("system", `${who} ${who === "You" ? "are" : "is"} away · ${who === "You" ? "your" : "their"} turns now check or fold automatically`, s.index);
       }
       if (!s.sittingOut && before.sittingOut && s.status !== "busted") {
         push("system", `${who} ${who === "You" ? "are" : "is"} back`, s.index);
       }
+    }
+    if (t.rabbit.some((c) => c !== 255) && p.rabbit.every((c) => c === 255) && t.handNumber === p.handNumber) {
+      push("street", `Rabbit hunt · ${t.rabbit.filter((c) => c !== 255).map(cardLabel).join(" ")}`);
     }
     if (t.status !== p.status) {
       if (t.status === "playing") push("system", "Table delegated to the private rollup · cards will be dealt inside the TEE");

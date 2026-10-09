@@ -478,19 +478,87 @@ pub mod teexas {
     }
 
     /// Send a table reaction. Free and instant on the rollup.
+    ///
+    /// `code` is an emoji, a quick-chat phrase, or an item thrown at another
+    /// seat (see `EMOTE_COUNT`, `CHAT_BASE`, `THROW_BASE` in state.rs).
     pub fn emote(ctx: Context<SitIn>, code: u8) -> Result<()> {
-        require!(code < EMOTE_COUNT, PokerError::BadEmote);
         let signer = ctx.accounts.signer.key();
         let t = &mut ctx.accounts.table;
         require!(t.status == TableStatus::Playing, PokerError::NotPlaying);
-        let s = t
+        let me = t
             .seats
-            .iter_mut()
-            .find(|s| !s.is_empty() && (s.player == signer || s.session_key == signer))
+            .iter()
+            .position(|s| !s.is_empty() && (s.player == signer || s.session_key == signer))
             .ok_or(PokerError::NotSeated)?;
+        let valid = if code < CHAT_BASE + CHAT_COUNT {
+            true
+        } else if code >= THROW_BASE && code < THROW_BASE + THROW_ITEMS * 8 {
+            let target = ((code - THROW_BASE) % 8) as usize;
+            target < MAX_SEATS && target != me && !t.seats[target].is_empty()
+        } else {
+            false
+        };
+        require!(valid, PokerError::BadEmote);
+        let s = &mut t.seats[me];
         s.emote = code;
         s.emote_count = s.emote_count.wrapping_add(1);
         t.seq += 1;
+        Ok(())
+    }
+
+    /// Rabbit hunt: after a hand ends before the river, turn over the board
+    /// cards that would have come, straight from the sealed deck (with the
+    /// same burns). They carry `RABBIT_BIT` so nobody mistakes them for the
+    /// real board. Free on the rollup; anyone at the table may call it.
+    pub fn rabbit_hunt(ctx: Context<Act>) -> Result<()> {
+        let signer = ctx.accounts.signer.key();
+        let t = &mut ctx.accounts.table;
+        require!(
+            t.status == TableStatus::Playing && t.phase == Phase::HandOver,
+            PokerError::NoRabbit
+        );
+        require!(
+            t.seats.iter().any(|s| !s.is_empty() && (s.player == signer || s.session_key == signer)),
+            PokerError::NotSeated
+        );
+        let dealt = t.community.iter().filter(|c| **c != NO_CARD).count();
+        require!(dealt < 5 && t.community.iter().all(|c| *c == NO_CARD || *c < RABBIT_BIT), PokerError::NoRabbit);
+        let deck = &ctx.accounts.deck;
+        let mut next = deck.next as usize;
+        let mut slot = dealt;
+        // Streets still to come: flop (3), turn (1), river (1), each after a burn.
+        let streets: &[usize] = match dealt {
+            0 => &[3, 1, 1],
+            3 => &[1, 1],
+            _ => &[1],
+        };
+        for n in streets {
+            next += 1; // burn
+            for _ in 0..*n {
+                require!(next < 52 && slot < 5, PokerError::NoRabbit);
+                t.community[slot] = deck.cards[next] | RABBIT_BIT;
+                next += 1;
+                slot += 1;
+            }
+        }
+        t.seq += 1;
+        Ok(())
+    }
+
+    /// Choose the name shown at tables and on the leaderboard.
+    pub fn set_name(ctx: Context<SetName>, name: String) -> Result<()> {
+        let bytes = name.trim().as_bytes();
+        require!(
+            (3..=NAME_MAX).contains(&bytes.len())
+                && bytes.iter().all(|b| b.is_ascii_alphanumeric() || matches!(b, b' ' | b'-' | b'_')),
+            PokerError::BadName
+        );
+        let p = &mut ctx.accounts.profile;
+        p.player = ctx.accounts.player.key();
+        p.name = [0; NAME_MAX];
+        p.name[..bytes.len()].copy_from_slice(bytes);
+        p.name_len = bytes.len() as u8;
+        p.bump = ctx.bumps.profile;
         Ok(())
     }
 
@@ -1006,6 +1074,21 @@ pub struct RegisterPlayer<'info> {
         bump
     )]
     pub stats: Account<'info, PlayerStats>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct SetName<'info> {
+    #[account(mut)]
+    pub player: Signer<'info>,
+    #[account(
+        init_if_needed,
+        payer = player,
+        space = 8 + Profile::INIT_SPACE,
+        seeds = [PROFILE_SEED, player.key().as_ref()],
+        bump
+    )]
+    pub profile: Account<'info, Profile>,
     pub system_program: Program<'info, System>,
 }
 

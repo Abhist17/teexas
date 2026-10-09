@@ -21,8 +21,20 @@ pub const HAND_OVER_DELAY_FOLD: i64 = 3;
 pub const HAND_OVER_DELAY_SHOWDOWN: i64 = 5;
 /// Seconds before a shuffle whose VRF callback never arrived may be retried.
 pub const VRF_RETRY_AFTER: i64 = 10;
-/// Number of table reactions (`emote` codes 0..EMOTE_COUNT).
+/// Table reactions, encoded in one byte (`Seat::emote`):
+/// * `0..EMOTE_COUNT` an emoji over your own seat;
+/// * `CHAT_BASE..CHAT_BASE + CHAT_COUNT` a quick-chat phrase;
+/// * `THROW_BASE + item * 8 + target` an item thrown at the seat `target`.
 pub const EMOTE_COUNT: u8 = 8;
+pub const CHAT_BASE: u8 = 8;
+pub const CHAT_COUNT: u8 = 8;
+pub const THROW_BASE: u8 = 64;
+pub const THROW_ITEMS: u8 = 5;
+/// Rabbit-hunt cards sit in `Table::community` with this bit set, so they are
+/// never mistaken for the real board (cards are 0..52; NO_CARD is 255).
+pub const RABBIT_BIT: u8 = 0x80;
+pub const PROFILE_SEED: &[u8] = b"profile";
+pub const NAME_MAX: usize = 16;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
 pub enum TableStatus {
@@ -306,5 +318,15 @@ pub struct GlobalStats {
     pub seats_filled: u64,
     pub prize_paid: u64,
     pub fees_paid: u64,
+    pub bump: u8,
+}
+
+/// A player's chosen table name (base layer, one per wallet).
+#[account]
+#[derive(InitSpace)]
+pub struct Profile {
+    pub player: Pubkey,
+    pub name: [u8; NAME_MAX],
+    pub name_len: u8,
     pub bump: u8,
 }

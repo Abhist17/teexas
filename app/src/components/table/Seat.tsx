@@ -1,6 +1,6 @@
 "use client";
 
-import { EMOTES, type SeatState, type TableState } from "@teexas/sdk";
+import { decodeEmote, type SeatState, type TableState } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { chips } from "@/lib/format";
@@ -35,9 +35,12 @@ function EmoteBubble({ seat, compact }: { seat: SeatState; compact?: boolean }) 
     const changed = last.current !== seat.emoteCount;
     last.current = seat.emoteCount;
     if (first || !changed) return;
+    const e = decodeEmote(seat.emote);
+    // Thrown items fly across the table instead (TableScene draws them).
+    if (!e || e.kind === "throw") return;
     setBubble({ code: seat.emote, key: Date.now() });
     sfx.pop();
-    const t = setTimeout(() => setBubble(null), 2800);
+    const t = setTimeout(() => setBubble(null), e.kind === "chat" ? 3600 : 2800);
     return () => clearTimeout(t);
   }, [seat.emoteCount, seat.emote]);
   return (
@@ -51,12 +54,19 @@ function EmoteBubble({ seat, compact }: { seat: SeatState; compact?: boolean }) 
           transition={{ type: "spring", damping: 14, stiffness: 320 }}
           className={`absolute z-30 left-1/2 -translate-x-1/2 ${compact ? "-top-11" : "-top-14"} pointer-events-none`}
         >
-          <div
-            className={`relative paper border border-ink rounded-full ${compact ? "w-10 h-10 text-[22px]" : "w-12 h-12 text-[28px]"} flex items-center justify-center shadow-[2px_3px_0_var(--color-ink)]`}
-          >
-            {EMOTES[bubble.code] ?? "🃏"}
-            <span className="absolute -bottom-[5px] left-1/2 -translate-x-1/2 w-2.5 h-2.5 paper border-r border-b border-ink rotate-45" />
-          </div>
+          {decodeEmote(bubble.code)?.kind === "chat" ? (
+            <div className="relative paper text-ink border border-ink rounded-[10px] px-2.5 py-1.5 whitespace-nowrap font-display font-bold uppercase text-[13px] leading-none shadow-[2px_3px_0_var(--color-ink)]">
+              {decodeEmote(bubble.code)!.text}
+              <span className="absolute -bottom-[5px] left-1/2 -translate-x-1/2 w-2.5 h-2.5 paper border-r border-b border-ink rotate-45" />
+            </div>
+          ) : (
+            <div
+              className={`relative paper border border-ink rounded-full ${compact ? "w-10 h-10 text-[22px]" : "w-12 h-12 text-[28px]"} flex items-center justify-center shadow-[2px_3px_0_var(--color-ink)]`}
+            >
+              {decodeEmote(bubble.code)?.text ?? "🃏"}
+              <span className="absolute -bottom-[5px] left-1/2 -translate-x-1/2 w-2.5 h-2.5 paper border-r border-b border-ink rotate-45" />
+            </div>
+          )}
         </motion.div>
       )}
     </AnimatePresence>

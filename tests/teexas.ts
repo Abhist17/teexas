@@ -21,6 +21,9 @@ import {
   PROGRAM_ID,
   isBetting,
   playerStatsPda,
+  chatCode,
+  throwCode,
+  decodeEmote,
 } from "../sdk";
 import { airdrop, base, devnet, network, sleep, startHand } from "./helpers";
 
@@ -212,6 +215,31 @@ describe("teexas: heads-up sit & go in a private ephemeral rollup", () => {
     const seat = (await erTable()).seats.find((s) => s.player.equals(other.wallet.publicKey))!;
     expect(seat.emote).to.eq(6);
     expect(seat.emoteCount).to.eq(2);
+
+    // Quick chat and a tomato thrown at the folder; throwing at yourself is refused.
+    const folderSeat = (await erTable()).seats.findIndex((s) => s.player.equals(folder.wallet.publicKey));
+    const otherSeat = (await erTable()).seats.findIndex((s) => s.player.equals(other.wallet.publicKey));
+    await sendIxs(other.tee(), [await client.emoteIx(other.session.publicKey, tableId, chatCode(0))], [other.session]);
+    await sendIxs(other.tee(), [await client.emoteIx(other.session.publicKey, tableId, throwCode(0, folderSeat))], [other.session]);
+    const thrown = (await erTable()).seats[otherSeat];
+    expect(decodeEmote(thrown.emote)).to.deep.eq({ kind: "throw", text: "🍅", target: folderSeat });
+    refused = false;
+    await sendIxs(other.tee(), [await client.emoteIx(other.session.publicKey, tableId, throwCode(0, otherSeat))], [other.session]).catch(() => (refused = true));
+    expect(refused, "throwing at yourself refused").to.eq(true);
+
+    // Rabbit hunt: the hand ended pre-flop, so all five cards that would have
+    // come are turned over from the sealed deck, marked as rabbit cards.
+    await sendIxs(other.tee(), [await client.rabbitHuntIx(other.session.publicKey, tableId)], [other.session]);
+    const hunted = await erTable();
+    expect(hunted.rabbit.every((c) => c !== 255)).to.eq(true);
+    expect(hunted.community.every((c) => c === 255), "the real board stays empty").to.eq(true);
+    const rabbit = hunted.rabbit;
+    const mine = client.decodeHand((await other.tee().getAccountInfo(handPda(tableId, other.wallet.publicKey)))!.data).cards;
+    expect(new Set([...rabbit, ...mine, ...client.decodeHand(shown!.data).cards]).size).to.eq(9);
+    console.log(`    rabbit hunt: ${rabbit.map(cardCode).join(" ")}`);
+    refused = false;
+    await sendIxs(other.tee(), [await client.rabbitHuntIx(other.session.publicKey, tableId)], [other.session]).catch(() => (refused = true));
+    expect(refused, "only one hunt per hand").to.eq(true);
   });
 
   it("re-privatizes hands and plays all-in hands until someone busts", async () => {

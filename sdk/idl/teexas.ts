@@ -561,7 +561,10 @@ export type Teexas = {
     {
       "name": "emote",
       "docs": [
-        "Send a table reaction. Free and instant on the rollup."
+        "Send a table reaction. Free and instant on the rollup.",
+        "",
+        "`code` is an emoji, a quick-chat phrase, or an item thrown at another",
+        "seat (see `EMOTE_COUNT`, `CHAT_BASE`, `THROW_BASE` in state.rs)."
       ],
       "discriminator": [
         201,
@@ -1031,6 +1034,77 @@ export type Teexas = {
       ]
     },
     {
+      "name": "rabbitHunt",
+      "docs": [
+        "Rabbit hunt: after a hand ends before the river, turn over the board",
+        "cards that would have come, straight from the sealed deck (with the",
+        "same burns). They carry `RABBIT_BIT` so nobody mistakes them for the",
+        "real board. Free on the rollup; anyone at the table may call it."
+      ],
+      "discriminator": [
+        12,
+        128,
+        14,
+        134,
+        103,
+        194,
+        124,
+        169
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "table",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  97,
+                  98,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              }
+            ]
+          }
+        },
+        {
+          "name": "deck",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  101,
+                  99,
+                  107
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "table.table_id",
+                "account": "table"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "registerPlayer",
       "docs": [
         "Open a lifetime record for a wallet (idempotent). The app sends it with",
@@ -1241,6 +1315,63 @@ export type Teexas = {
         }
       ],
       "args": []
+    },
+    {
+      "name": "setName",
+      "docs": [
+        "Choose the name shown at tables and on the leaderboard."
+      ],
+      "discriminator": [
+        78,
+        194,
+        111,
+        229,
+        198,
+        169,
+        162,
+        106
+      ],
+      "accounts": [
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "profile",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  102,
+                  105,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "player"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ]
     },
     {
       "name": "settle",
@@ -1817,6 +1948,19 @@ export type Teexas = {
       ]
     },
     {
+      "name": "profile",
+      "discriminator": [
+        184,
+        101,
+        165,
+        188,
+        95,
+        63,
+        127,
+        188
+      ]
+    },
+    {
       "name": "table",
       "discriminator": [
         34,
@@ -1990,6 +2134,16 @@ export type Teexas = {
       "code": 6031,
       "name": "missingStats",
       "msg": "Every human player's record must be passed to settle."
+    },
+    {
+      "code": 6032,
+      "name": "noRabbit",
+      "msg": "There is nothing left to hunt for this hand."
+    },
+    {
+      "code": 6033,
+      "name": "badName",
+      "msg": "Names are 3 to 16 letters, digits, spaces, '-' or '_'."
     }
   ],
   "types": [
@@ -2374,6 +2528,38 @@ export type Teexas = {
           {
             "name": "lastPlayed",
             "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "profile",
+      "docs": [
+        "A player's chosen table name (base layer, one per wallet)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": [
+                "u8",
+                16
+              ]
+            }
+          },
+          {
+            "name": "nameLen",
+            "type": "u8"
           },
           {
             "name": "bump",

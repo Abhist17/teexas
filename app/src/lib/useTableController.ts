@@ -17,8 +17,10 @@ import {
   isAlive,
   isBetting,
   sendIxs,
+  chatCode,
   programError,
   submitRaw,
+  throwCode,
   uniqueTxIx,
   type PlayerAction,
   type Signer,
@@ -230,6 +232,7 @@ export function useTableController(
   const working = useRef(false);
   const released = useRef(new Set<string>());
   const closed = useRef(new Set<string>());
+  const hunted = useRef(new Set<string>());
   const since = useRef<{ key: string; at: number }>({ key: "", at: 0 });
 
   useEffect(() => {
@@ -304,7 +307,25 @@ export function useTableController(
           if (label) emit("tx", label, sig, "er");
         };
         if (t.status === "playing") {
-          if ((t.phase === "idle" || t.phase === "handOver") && now >= t.nextHandAt) {
+          const huntKey = `${t.tableId}-${t.handNumber}`;
+          if (
+            !spectator &&
+            t.phase === "handOver" &&
+            t.handNumber > 0 &&
+            t.community.some((c) => c === 255) &&
+            t.rabbit.every((c) => c === 255) &&
+            !hunted.current.has(huntKey)
+          ) {
+            // Hand ended early: turn over what would have come (once; never blocks the next deal).
+            task = {
+              key: `rabbit-${huntKey}`,
+              label: "",
+              run: async () => {
+                hunted.current.add(huntKey);
+                await er("Rabbit hunt · the cards that would have come", client.rabbitHuntIx(signer.publicKey, t.tableId));
+              },
+            };
+          } else if ((t.phase === "idle" || t.phase === "handOver") && now >= t.nextHandAt) {
             task = {
               key: `deal-${t.handNumber}`,
               label: "",
@@ -409,7 +430,15 @@ export function useTableController(
             if (pool) {
               emoted = true;
               await new Promise((r) => setTimeout(r, 300 + Math.random() * 900));
-              const code = pool[Math.floor(Math.random() * pool.length)];
+              // Losers sometimes throw something at the biggest winner; winners sometimes talk.
+              const winner = t.seats.filter((x) => x.lastWon > 0 && x.index !== seat.index).sort((a, b) => b.lastWon - a.lastWon)[0];
+              const roll = Math.random();
+              const code =
+                lost && winner && roll < 0.4
+                  ? throwCode(roll < 0.25 ? 0 : 3, winner.index) // 🍅 or 💣
+                  : big && roll < 0.35
+                    ? chatCode(roll < 0.2 ? 4 : 0) // "Ship it!" or "Nice hand!"
+                    : pool[Math.floor(Math.random() * pool.length)];
               await sendIxs(conn, [await client.emoteIx(bot.keypair.publicKey, id, code)], [bot.keypair]);
             }
           }

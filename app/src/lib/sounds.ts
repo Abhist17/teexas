@@ -102,6 +102,20 @@ export const sfx = {
       tone(a, 1900 + Math.random() * 600, 0.06, 0.05, i * 0.06 + 0.025, "triangle");
     }
   },
+  /** Something thrown across the table. */
+  whoosh() {
+    const a = audio();
+    if (!a) return;
+    noise(a, 0.35, 900, 0.25);
+    tone(a, 520, 0.3, 0.03, 0.05, "sine");
+  },
+  /** ...and landing. */
+  splat() {
+    const a = audio();
+    if (!a) return;
+    noise(a, 0.12, 400, 0.9);
+    noise(a, 0.18, 1200, 0.4, 0.04);
+  },
   /** A reaction bubble. */
   pop() {
     const a = audio();

@@ -62,4 +62,16 @@ describe("lobby: leave, rejoin, and starting without the creator", () => {
     expect(t.status).to.eq("playing");
     expect(t.seated).to.eq(2);
   });
+
+  it("lets a player choose a table name, and rejects bad ones", async () => {
+    await sendIxs(base, [await client.setNameIx(friend.publicKey, "River Rat_7")], [friend]);
+    expect((await client.fetchNames(base, [friend.publicKey]))[friend.publicKey.toBase58()]).to.eq("River Rat_7");
+    await sendIxs(base, [await client.setNameIx(friend.publicKey, "Ace")], [friend]);
+    expect((await client.fetchNames(base, [friend.publicKey]))[friend.publicKey.toBase58()]).to.eq("Ace");
+    for (const bad of ["ab", "this name is far too long", "<script>"]) {
+      let refused = false;
+      await sendIxs(base, [await client.setNameIx(friend.publicKey, bad)], [friend]).catch(() => (refused = true));
+      expect(refused, `"${bad}" refused`).to.eq(true);
+    }
+  });
 });

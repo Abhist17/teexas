@@ -8,7 +8,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { NETWORK, PUBLIC_FAUCET_URL, faucetOpen } from "@/lib/config";
 import { GuestWalletName } from "@/lib/guest-wallet";
 import { alias, short, sol } from "@/lib/format";
-import { airdrop as requestTestSol } from "@/lib/send";
+import { airdrop as requestTestSol, signAndSend } from "@/lib/send";
+import { nameProblem, rememberName, useNames } from "@/lib/useNames";
+import { useClient } from "@/lib/useTable";
+import { ErrorNote } from "./ErrorNote";
 import { useAutoFaucet } from "@/lib/useAutoFaucet";
 import { useLeftovers } from "@/lib/useLeftovers";
 import { Rosette } from "../brand/Rosette";
@@ -231,8 +234,7 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
               ×
             </button>
             <div className="t-label text-ink-faint">{wallet?.adapter.name}</div>
-            <div className="font-display font-extrabold uppercase text-[22px] leading-none mt-2">{alias(publicKey)}</div>
-            <div className="text-[12px] text-ink-faint">Your table name, the same on every device</div>
+            <NameEditor />
             <button
               className="mt-2 block w-full text-left t-num text-[12px] break-all hover:text-seal"
               onClick={() => {
@@ -272,6 +274,84 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** Your table name: a chosen one (stored on Solana) or the default alias. */
+function NameEditor() {
+  const wallet = useWallet();
+  const { connection } = useConnection();
+  const client = useClient();
+  const me = wallet.publicKey?.toBase58() ?? "";
+  const chosen = useNames(me ? [me] : [])[me];
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  if (!wallet.publicKey) return null;
+  const problem = draft ? nameProblem(draft) : null;
+
+  const save = async () => {
+    const name = draft.trim();
+    if (nameProblem(name)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await signAndSend(wallet, connection, [await client.setNameIx(wallet.publicKey!, name)], { needLamports: 2_000_000 });
+      rememberName(me, name);
+      setEditing(false);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!editing) {
+    return (
+      <>
+        <div className="flex items-baseline gap-2 mt-2 pr-6">
+          <div className="font-display font-extrabold uppercase text-[22px] leading-none truncate">{chosen ?? alias(wallet.publicKey)}</div>
+          <button
+            onClick={() => {
+              setDraft(chosen ?? "");
+              setEditing(true);
+            }}
+            className="t-label !text-[10px] text-seal underline shrink-0"
+          >
+            {chosen ? "Change" : "Pick a name"}
+          </button>
+        </div>
+        <div className="text-[12px] text-ink-faint">Your table name, saved on Solana</div>
+      </>
+    );
+  }
+  return (
+    <div className="mt-2">
+      <label className="t-label !text-[10px] text-ink-faint" htmlFor="teexas-name">
+        Table name
+      </label>
+      <input
+        id="teexas-name"
+        value={draft}
+        maxLength={16}
+        autoFocus
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && save()}
+        className="mt-1 w-full border border-ink bg-paper px-2 py-1.5 font-display font-bold uppercase text-[18px] outline-none focus:border-seal"
+        placeholder="e.g. River Rat"
+      />
+      <p className="text-[12px] mt-1 min-h-[16px] text-seal">{problem}</p>
+      <div className="mt-1 flex gap-2">
+        <button onClick={save} disabled={busy || !!problem || !draft.trim()} className="btn btn-ink !text-[13px] !py-2 !px-3 flex-1">
+          {busy ? "Signing…" : "Save"}
+        </button>
+        <button onClick={() => setEditing(false)} className="btn btn-paper !text-[13px] !py-2 !px-3">
+          Cancel
+        </button>
+      </div>
+      <ErrorNote error={error} />
     </div>
   );
 }

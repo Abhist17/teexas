@@ -1,6 +1,6 @@
 "use client";
 
-import { inHand, type TableState } from "@teexas/sdk";
+import { decodeEmote, inHand, type TableState } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chips } from "@/lib/format";
@@ -214,7 +214,13 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
         <div className="flex gap-1.5 sm:gap-2.5">
           {board.map((c, i) => (
             <div key={i} className={compact ? "w-10 h-14" : "w-[62px] h-[87px]"}>
-              {c !== 255 ? (
+              {c === 255 && table.rabbit[i] !== 255 ? (
+                // Rabbit hunt: what would have come, from the sealed deck.
+                <div className="relative w-full h-full opacity-60 saturate-50">
+                  <PlayingCard card={table.rabbit[i]} size={compact ? "ms" : "md"} delay={i * 0.1} />
+                  <div className="absolute inset-0 rounded-[7%/5%] border-2 border-dashed border-brass-light pointer-events-none" />
+                </div>
+              ) : c !== 255 ? (
                 <PlayingCard
                   card={c}
                   size={compact ? "ms" : "md"}
@@ -228,6 +234,9 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
             </div>
           ))}
         </div>
+        {table.rabbit.some((c) => c !== 255) && (
+          <div className="mt-1.5 t-label !text-[10px] text-brass-light">🐇 Rabbit hunt · what would have come</div>
+        )}
         {compact && (
           <div className="mt-2 flex items-center gap-2 min-h-[26px]">
             {middle > 0 && <ChipPile amount={middle} chip={18} columns={4} maxHeight={6} />}
@@ -293,6 +302,8 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
           )}
       </AnimatePresence>
 
+      <Throws table={table} pos={pos} compact={compact} />
+
       {/* Seats */}
       {Array.from({ length: n }).map((_, i) => {
         const s = table.seats[i];
@@ -336,5 +347,76 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/**
+ * Items thrown between seats: each one flies from the thrower to the target,
+ * spinning, then splats on the target's badge.
+ */
+function Throws({
+  table,
+  pos,
+  compact,
+}: {
+  table: TableState;
+  pos: (index: number, scale?: number) => { left: string; top: string };
+  compact: boolean;
+}) {
+  const [flights, setFlights] = useState<{ id: number; from: number; to: number; item: string }[]>([]);
+  const seen = useRef<number[] | null>(null);
+  useEffect(() => {
+    const counts = table.seats.map((s) => s.emoteCount);
+    const before = seen.current;
+    seen.current = counts;
+    if (!before) return;
+    const fresh: { id: number; from: number; to: number; item: string }[] = [];
+    table.seats.forEach((s, i) => {
+      if (s.emoteCount === before[i]) return;
+      const e = decodeEmote(s.emote);
+      if (e?.kind === "throw" && table.seats[e.target]?.status !== "empty") {
+        fresh.push({ id: Date.now() + i, from: i, to: e.target, item: e.text });
+      }
+    });
+    if (!fresh.length) return;
+    sfx.whoosh();
+    setTimeout(() => sfx.splat(), 650);
+    setFlights((f) => [...f, ...fresh]);
+    const ids = fresh.map((f) => f.id);
+    setTimeout(() => setFlights((f) => f.filter((x) => !ids.includes(x.id))), 2300);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table.seq]);
+
+  return (
+    <>
+      {flights.map((f) => {
+        const a = pos(f.from);
+        const b = pos(f.to);
+        const size = compact ? 30 : 40;
+        return (
+          <div key={f.id} className="pointer-events-none">
+            <motion.div
+              className="absolute z-40 -translate-x-1/2 -translate-y-1/2"
+              style={{ fontSize: size, lineHeight: 1 }}
+              initial={{ left: a.left, top: a.top, rotate: 0, scale: 0.6, opacity: 1 }}
+              animate={{ left: b.left, top: b.top, rotate: 540, scale: [0.6, 1.4, 1], opacity: [1, 1, 0] }}
+              transition={{ duration: 0.7, ease: [0.3, 0.6, 0.4, 1], opacity: { duration: 0.75, times: [0, 0.9, 1] } }}
+            >
+              {f.item}
+            </motion.div>
+            <motion.div
+              className="absolute z-40 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
+              style={{ left: b.left, top: b.top, fontSize: size * 1.6, lineHeight: 1 }}
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: [0, 1.5, 1.2], opacity: [0, 1, 1, 0] }}
+              transition={{ delay: 0.65, duration: 1.5, times: [0, 0.2, 0.8, 1] }}
+            >
+              <span className="absolute w-[1.5em] h-[1.5em] rounded-full bg-seal/30 blur-[2px]" />
+              <span className="relative">{f.item}</span>
+            </motion.div>
+          </div>
+        );
+      })}
+    </>
   );
 }

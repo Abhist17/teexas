@@ -98,6 +98,8 @@ export const vaultPda = (tableId: BN) =>
   PublicKey.findProgramAddressSync([Buffer.from("vault"), u64(tableId)], PROGRAM_ID)[0];
 export const playerStatsPda = (player: PublicKey) =>
   PublicKey.findProgramAddressSync([Buffer.from("player"), player.toBuffer()], PROGRAM_ID)[0];
+export const profilePda = (player: PublicKey) =>
+  PublicKey.findProgramAddressSync([Buffer.from("profile"), player.toBuffer()], PROGRAM_ID)[0];
 export const globalStatsPda = () => PublicKey.findProgramAddressSync([Buffer.from("stats")], PROGRAM_ID)[0];
 export const vrfIdentityPda = () =>
   PublicKey.findProgramAddressSync([Buffer.from("identity")], PROGRAM_ID)[0];
@@ -154,8 +156,37 @@ export interface SeatState {
   emoteCount: number;
 }
 
-/** Table reactions, indexed by the on-chain `emote` code. */
+/** Table reactions, indexed by the on-chain `emote` code (0..8). */
 export const EMOTES = ["👏", "😂", "😱", "🤔", "😤", "🫡", "🔥", "🃏"] as const;
+/** Quick-chat phrases: emote codes CHAT_BASE + i. */
+export const CHAT_BASE = 8;
+export const CHATS = ["Nice hand!", "Good luck", "Well played", "You got lucky", "Ship it!", "Too rich for me", "Bluff?", "GG"] as const;
+/** Items thrown at another seat: emote code THROW_BASE + item * 8 + target seat. */
+export const THROW_BASE = 64;
+export const THROWS = ["🍅", "🍺", "🌹", "💣", "👑"] as const;
+
+/** What an emote code means. */
+export function decodeEmote(code: number):
+  | { kind: "emoji"; text: string }
+  | { kind: "chat"; text: string }
+  | { kind: "throw"; text: string; target: number }
+  | null {
+  if (code < EMOTES.length) return { kind: "emoji", text: EMOTES[code] };
+  if (code >= CHAT_BASE && code < CHAT_BASE + CHATS.length) return { kind: "chat", text: CHATS[code - CHAT_BASE] };
+  if (code >= THROW_BASE && code < THROW_BASE + THROWS.length * 8) {
+    const item = Math.floor((code - THROW_BASE) / 8);
+    return { kind: "throw", text: THROWS[item], target: (code - THROW_BASE) % 8 };
+  }
+  return null;
+}
+export const chatCode = (i: number) => CHAT_BASE + i;
+export const throwCode = (item: number, target: number) => THROW_BASE + item * 8 + target;
+
+/** Rabbit-hunt cards carry this bit in `community` (never part of the real board). */
+export const RABBIT_BIT = 0x80;
+export const isRabbit = (c: number) => c !== NO_CARD && (c & RABBIT_BIT) !== 0;
+/** The real board: dealt cards only. */
+export const realBoard = (community: number[]) => community.filter((c) => c !== NO_CARD && !isRabbit(c));
 
 export interface PlayerStatsState {
   address: PublicKey;
@@ -205,7 +236,10 @@ export interface TableState {
   currentBet: number;
   minRaise: number;
   pot: number;
+  /** The real board. Rabbit-hunt cards are never here (see `rabbit`). */
   community: number[];
+  /** Cards that would have come after an early end (rabbit hunt), slot by slot; NO_CARD elsewhere. */
+  rabbit: number[];
   actionDeadline: number;
   nextHandAt: number;
   seq: number;
@@ -242,7 +276,8 @@ export function toTableState(address: PublicKey, raw: any): TableState {
     currentBet: num(raw.currentBet),
     minRaise: num(raw.minRaise),
     pot: num(raw.pot),
-    community: Array.from(raw.community as number[]),
+    community: Array.from(raw.community as number[]).map((c) => (isRabbit(c) ? NO_CARD : c)),
+    rabbit: Array.from(raw.community as number[]).map((c) => (isRabbit(c) ? c & ~RABBIT_BIT : NO_CARD)),
     actionDeadline: num(raw.actionDeadline),
     nextHandAt: num(raw.nextHandAt),
     seq: raw.seq,
@@ -451,6 +486,23 @@ export class TeexasClient {
       prizePaid: num(r.prizePaid),
       feesPaid: num(r.feesPaid),
     };
+  }
+
+  /** Chosen names for `players`, keyed by wallet (base58); missing ones are absent. */
+  async fetchNames(connection: Connection, players: PublicKey[]): Promise<Record<string, string>> {
+    const out: Record<string, string> = {};
+    if (!players.length) return out;
+    const infos = await connection.getMultipleAccountsInfo(players.map(profilePda), "confirmed");
+    infos.forEach((info, i) => {
+      if (!info) return;
+      try {
+        const p = this.program.coder.accounts.decode("profile", info.data);
+        out[players[i].toBase58()] = Buffer.from((p.name as number[]).slice(0, p.nameLen)).toString("utf8");
+      } catch {
+        /* not a profile */
+      }
+    });
+    return out;
   }
 
   async fetchTable(connection: Connection, tableId: BN): Promise<TableState | null> {
@@ -669,6 +721,20 @@ export class TeexasClient {
         ephemeralVault: EPHEMERAL_VAULT_ID,
         magicProgram: MAGIC_PROGRAM_ID,
       })
+      .instruction();
+  }
+
+  setNameIx(player: PublicKey, name: string) {
+    return this.program.methods
+      .setName(name)
+      .accountsPartial({ player, profile: profilePda(player), systemProgram: SystemProgram.programId })
+      .instruction();
+  }
+
+  rabbitHuntIx(signer: PublicKey, tableId: BN) {
+    return this.program.methods
+      .rabbitHunt()
+      .accountsPartial({ signer, table: tablePda(tableId), deck: deckPda(tableId) })
       .instruction();
   }
 
