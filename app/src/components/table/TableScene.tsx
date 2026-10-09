@@ -1,6 +1,6 @@
 "use client";
 
-import { decodeEmote, inHand, type TableState } from "@teexas/sdk";
+import { inHand, type TableState } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chips } from "@/lib/format";
@@ -10,6 +10,7 @@ import { ChipPile } from "../cards/ChipPile";
 import { sfx } from "@/lib/sounds";
 import { PlayingCard } from "../cards/PlayingCard";
 import { EmptySeat, SeatBadge } from "./Seat";
+import { Throws } from "./Throws";
 
 export interface SceneProps {
   table: TableState;
@@ -125,6 +126,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
   };
 
   const board = table.community;
+  const sceneRef = useRef<HTMLDivElement>(null);
 
   // At showdown, light up the five cards that won the biggest share.
   const winning = useMemo(() => {
@@ -154,6 +156,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
 
   return (
     <div
+      ref={sceneRef}
       className={`relative mx-auto ${compact ? "w-full h-full" : "aspect-[16/10]"}`}
       // Desktop: the largest 16:10 table that fits. Phones: the whole area, so
       // seats spread out instead of crowding a table shrunk by the browser bars.
@@ -302,7 +305,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
           )}
       </AnimatePresence>
 
-      <Throws table={table} pos={pos} compact={compact} />
+      <Throws table={table} pos={pos} compact={compact} mySeat={mySeat} sceneRef={sceneRef} />
 
       {/* Seats */}
       {Array.from({ length: n }).map((_, i) => {
@@ -347,76 +350,5 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
         )}
       </AnimatePresence>
     </div>
-  );
-}
-
-/**
- * Items thrown between seats: each one flies from the thrower to the target,
- * spinning, then splats on the target's badge.
- */
-function Throws({
-  table,
-  pos,
-  compact,
-}: {
-  table: TableState;
-  pos: (index: number, scale?: number) => { left: string; top: string };
-  compact: boolean;
-}) {
-  const [flights, setFlights] = useState<{ id: number; from: number; to: number; item: string }[]>([]);
-  const seen = useRef<number[] | null>(null);
-  useEffect(() => {
-    const counts = table.seats.map((s) => s.emoteCount);
-    const before = seen.current;
-    seen.current = counts;
-    if (!before) return;
-    const fresh: { id: number; from: number; to: number; item: string }[] = [];
-    table.seats.forEach((s, i) => {
-      if (s.emoteCount === before[i]) return;
-      const e = decodeEmote(s.emote);
-      if (e?.kind === "throw" && table.seats[e.target]?.status !== "empty") {
-        fresh.push({ id: Date.now() + i, from: i, to: e.target, item: e.text });
-      }
-    });
-    if (!fresh.length) return;
-    sfx.whoosh();
-    setTimeout(() => sfx.splat(), 650);
-    setFlights((f) => [...f, ...fresh]);
-    const ids = fresh.map((f) => f.id);
-    setTimeout(() => setFlights((f) => f.filter((x) => !ids.includes(x.id))), 2300);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table.seq]);
-
-  return (
-    <>
-      {flights.map((f) => {
-        const a = pos(f.from);
-        const b = pos(f.to);
-        const size = compact ? 30 : 40;
-        return (
-          <div key={f.id} className="pointer-events-none">
-            <motion.div
-              className="absolute z-40 -translate-x-1/2 -translate-y-1/2"
-              style={{ fontSize: size, lineHeight: 1 }}
-              initial={{ left: a.left, top: a.top, rotate: 0, scale: 0.6, opacity: 1 }}
-              animate={{ left: b.left, top: b.top, rotate: 540, scale: [0.6, 1.4, 1], opacity: [1, 1, 0] }}
-              transition={{ duration: 0.7, ease: [0.3, 0.6, 0.4, 1], opacity: { duration: 0.75, times: [0, 0.9, 1] } }}
-            >
-              {f.item}
-            </motion.div>
-            <motion.div
-              className="absolute z-40 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
-              style={{ left: b.left, top: b.top, fontSize: size * 1.6, lineHeight: 1 }}
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: [0, 1.5, 1.2], opacity: [0, 1, 1, 0] }}
-              transition={{ delay: 0.65, duration: 1.5, times: [0, 0.2, 0.8, 1] }}
-            >
-              <span className="absolute w-[1.5em] h-[1.5em] rounded-full bg-seal/30 blur-[2px]" />
-              <span className="relative">{f.item}</span>
-            </motion.div>
-          </div>
-        );
-      })}
-    </>
   );
 }

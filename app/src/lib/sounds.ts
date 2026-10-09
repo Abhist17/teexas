@@ -52,6 +52,21 @@ function tone(a: AudioContext, freq: number, duration: number, gain: number, whe
   o.stop(a.currentTime + when + duration + 0.05);
 }
 
+/** A tone that glides from one pitch to another while fading out. */
+function sweep(a: AudioContext, from: number, to: number, duration: number, gain: number, when = 0, type: OscillatorType = "sine") {
+  const o = a.createOscillator();
+  const g = a.createGain();
+  const t = a.currentTime + when;
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + duration);
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  o.connect(g).connect(a.destination);
+  o.start(t);
+  o.stop(t + duration + 0.05);
+}
+
 export const sfx = {
   deal() {
     const a = audio();
@@ -102,19 +117,44 @@ export const sfx = {
       tone(a, 1900 + Math.random() * 600, 0.06, 0.05, i * 0.06 + 0.025, "triangle");
     }
   },
-  /** Something thrown across the table. */
-  whoosh() {
+  /** Something thrown across the table (a bomb's fuse fizzes on the way). */
+  launch(item: string) {
     const a = audio();
     if (!a) return;
     noise(a, 0.35, 900, 0.25);
     tone(a, 520, 0.3, 0.03, 0.05, "sine");
+    if (item === "💣") noise(a, 0.8, 5200, 0.14);
   },
-  /** ...and landing. */
-  splat() {
+  /** ...and landing: each item has its own sound. */
+  land(item: string) {
     const a = audio();
     if (!a) return;
-    noise(a, 0.12, 400, 0.9);
-    noise(a, 0.18, 1200, 0.4, 0.04);
+    switch (item) {
+      case "🍺": // clink, clink, then fizz
+        tone(a, 2637, 0.25, 0.08, 0, "triangle");
+        tone(a, 3520, 0.2, 0.05, 0.01, "triangle");
+        tone(a, 2349, 0.22, 0.06, 0.13, "triangle");
+        noise(a, 0.6, 6500, 0.1, 0.12);
+        break;
+      case "🌹": // a soft chime
+        [1047, 1319, 1568, 2093].forEach((f, i) => tone(a, f, 0.6, 0.05, i * 0.08, "sine"));
+        break;
+      case "💣": // boom
+        sweep(a, 130, 32, 0.7, 0.45);
+        noise(a, 0.7, 160, 1.4);
+        noise(a, 0.4, 900, 0.45, 0.02);
+        break;
+      case "👑": // a little fanfare with sparkle
+        [784, 988, 1175].forEach((f, i) => tone(a, f, 0.18, 0.06, i * 0.09, "triangle"));
+        tone(a, 1568, 0.55, 0.07, 0.27, "triangle");
+        tone(a, 3136, 0.12, 0.025, 0.45, "sine");
+        tone(a, 2637, 0.12, 0.025, 0.55, "sine");
+        break;
+      default: // 🍅 a wet splat
+        noise(a, 0.12, 380, 1.0);
+        noise(a, 0.25, 1000, 0.35, 0.03);
+        sweep(a, 300, 80, 0.16, 0.12, 0.01);
+    }
   },
   /** A reaction bubble. */
   pop() {
