@@ -1,13 +1,14 @@
 # Keeps abandoned devnet games moving and refunds rent once they settle.
-# Runs the permissionless keeper (scripts/keeper.ts) for ~9 minutes every
-# 10 minutes. It only touches tables nobody has moved for 20 seconds, so it
+# GitHub runs scheduled jobs late and irregularly (hours apart on quiet repos),
+# so each run keeps the keeper alive for ~5h50m and a new run is scheduled every
+# 6 hours: near-constant coverage. Minutes are free for public repositories. It only touches tables nobody has moved for 20 seconds, so it
 # never races players. KEEPER_SECRET_KEY is a devnet-only key that pays the
 # small Solana fees for settling and closing tables.
 name: keeper
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "0 */6 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +18,7 @@ concurrency:
 jobs:
   keep:
     runs-on: ubuntu-latest
-    timeout-minutes: 13
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,6 +27,6 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile --ignore-scripts
       - name: Keeper
-        run: npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer-env KEEPER_SECRET_KEY --minutes 9
+        run: npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer-env KEEPER_SECRET_KEY --minutes 348
         env:
           KEEPER_SECRET_KEY: ${{ secrets.KEEPER_SECRET_KEY }}
