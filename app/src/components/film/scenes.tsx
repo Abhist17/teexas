@@ -993,7 +993,7 @@ export function Hand(c: Ctx) {
           })()}
 
         {/* Showdown labels */}
-        <BigTag t={t} at={HAND.win} out={HAND.settle + 1.4} x={P ? seatPos[0].x : seatPos[0].x + 300} y={P ? seatPos[0].y + 100 : seatPos[0].y - 60} text="Flush · you win" />
+        <BigTag t={t} at={HAND.win} out={HAND.settle + 1.4} x={P ? seatPos[0].x + 255 : seatPos[0].x + 300} y={P ? seatPos[0].y - 20 : seatPos[0].y - 60} text="Flush · you win" />
         <SmallTag t={t} at={HAND.win + 0.2} out={HAND.settle + 0.4} x={seatPos[1].x} y={seatPos[1].y - 66} text="Two pair" />
       </div>
 
