@@ -12,6 +12,7 @@ import { ActionBar } from "@/components/table/ActionBar";
 import { EmoteTray } from "@/components/table/EmoteTray";
 import { HowToPlay } from "@/components/table/HowToPlay";
 import { InviteButton } from "@/components/table/InviteButton";
+import { TrophyButton } from "@/components/table/TrophyButton";
 import { SidePanel } from "@/components/table/SidePanel";
 import { TableScene } from "@/components/table/TableScene";
 import { Nav } from "@/components/ui/Nav";
@@ -564,6 +565,7 @@ function Results({
               {settling ? "Settling…" : "Settle now · pays the winners"}
             </button>
           )}
+          {share && iWon && settled && <TrophyButton result={share} />}
           {share && (
             <div className={`flex gap-3 ${dense ? "mt-3" : "mt-5"}`}>
               <a
