@@ -820,7 +820,17 @@ export async function submitRaw(
   blockhash: { blockhash: string; lastValidBlockHeight: number },
   opts: { skipPreflight?: boolean } = {},
 ): Promise<string> {
-  const sig = await connection.sendRawTransaction(raw, { skipPreflight: opts.skipPreflight ?? false, maxRetries: 0 });
+  let sig: string;
+  try {
+    sig = await connection.sendRawTransaction(raw, { skipPreflight: opts.skipPreflight ?? false, maxRetries: 0 });
+  } catch (e) {
+    // The RPC itself refused (outage or rate limit), not the transaction:
+    // the same signed bytes are valid on any RPC of the cluster.
+    const alt = sendFallback(connection);
+    if (!alt || !isTransportError(e)) throw e;
+    connection = alt;
+    sig = await connection.sendRawTransaction(raw, { skipPreflight: opts.skipPreflight ?? false, maxRetries: 0 });
+  }
   for (;;) {
     const { value } = await connection.getSignatureStatuses([sig]);
     const status = value[0];
@@ -835,6 +845,24 @@ export async function submitRaw(
     await connection.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
   }
 }
+
+/** A second public RPC per base endpoint, for sends the first one refuses. */
+const SEND_FALLBACKS: Record<string, string> = {
+  "https://rpc.magicblock.app/devnet": "https://api.devnet.solana.com",
+  "https://api.devnet.solana.com": "https://rpc.magicblock.app/devnet",
+  "https://rpc.magicblock.app/mainnet": "https://api.mainnet-beta.solana.com",
+};
+
+function sendFallback(connection: Connection): Connection | null {
+  const url = SEND_FALLBACKS[connection.rpcEndpoint.replace(/\/+$/, "")];
+  return url ? new Connection(url, "confirmed") : null;
+}
+
+/** An RPC-level failure (unavailable, rate-limited, unreachable), as opposed to a failed transaction. */
+const isTransportError = (e: unknown) =>
+  /\b(429|502|503|504)\b|Service unavailable|Too many requests|fetch failed|Failed to fetch|ECONN|ETIMEDOUT|socket hang up|NetworkError/i.test(
+    e instanceof Error ? e.message : String(e),
+  );
 
 const PROGRAM_ERRORS = new Map(
   ((idlJson as { errors?: { code: number; name: string; msg: string }[] }).errors ?? []).map((e) => [e.code, e]),
