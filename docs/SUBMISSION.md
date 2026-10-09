@@ -37,7 +37,7 @@ Teexas Hold'em
 - **A shuffle nobody can predict.** Each hand is seeded by `SHA-256(MagicBlock VRF output, a private entropy pool, hand number)`. Every player action stirs 32 fresh random bytes into the pool, so neither the VRF oracle nor any player can predict a deal.
 - **Real-time play.** Every action is an ephemeral-rollup transaction: about 50 ms, zero gas, no wallet popups.
 - **Automatic settlement.** When one player holds every chip, the program wipes the deck and hands, commits the table back to Solana, and the vault pays the winners (65/35 for 4 to 6 players) minus a 2.5% protocol fee.
-- **Unstoppable.** A player who misses their shot clock is marked away and auto-checked or folded from then on, so one absent player never stalls a table. Every step that advances a game is permissionless and free on the rollup. Every player's browser, and every *spectator's*, acts as a croupier, and a keeper running every 10 minutes on GitHub Actions finishes abandoned games, pays the winners and refunds the rent.
+- **Unstoppable.** A player who misses their shot clock is marked away and auto-checked or folded from then on, so one absent player never stalls a table. Every step that advances a game is permissionless and free on the rollup. Every player's browser, and every *spectator's*, acts as a croupier, and a keeper running around the clock on GitHub Actions finishes abandoned games, pays the winners and refunds the rent.
 
 **A table that feels alive.**
 

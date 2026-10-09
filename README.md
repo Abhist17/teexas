@@ -96,7 +96,7 @@ seed = SHA-256( VRF output ‖ entropy pool ‖ hand number )
 
 ### Anyone can keep a game alive
 
-Every step that advances a game (deal, timeout, showdown, finish) is permissionless and free on the rollup. Nobody votes and nothing pauses: a player whose shot clock runs out is checked or folded for and marked **away**, and from then on their turns are played the instant they come up (they keep posting blinds, as in any tournament) until they press **I'm back**. In the app, every player's browser *and every spectator's* acts as a croupier. When everyone has left, a keeper finishes the game: it settles the prize pool, returns the hands and refunds every lamport of rent. It runs every 10 minutes from [GitHub Actions](.github/workflows/keeper.yml) and only touches tables nobody has moved for 20 seconds, so it never races players.
+Every step that advances a game (deal, timeout, showdown, finish) is permissionless and free on the rollup. Nobody votes and nothing pauses: a player whose shot clock runs out is checked or folded for and marked **away**, and from then on their turns are played the instant they come up (they keep posting blinds, as in any tournament) until they press **I'm back**. In the app, every player's browser *and every spectator's* acts as a croupier. When everyone has left, a keeper finishes the game: it settles the prize pool, returns the hands and refunds every lamport of rent. It runs around the clock on [GitHub Actions](.github/workflows/keeper.yml) and only touches tables nobody has moved for 20 seconds, so it never races players.
 
 ```bash
 npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer ~/.config/solana/id.json
