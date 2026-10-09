@@ -37,6 +37,6 @@ console.log("account", JSON.stringify(await over()));
 await p.keyboard.press("Escape");
 await p.goto(BASE + "/table?id=1791446565742"); await p.waitForTimeout(5000); await shot("table-boarding");
 console.log("table-boarding", JSON.stringify(await over()));
-await p.getByRole("button", { name: /Rules|How to play/ }).first().click(); await p.waitForTimeout(700); await shot("how-to-play");
+if (await p.getByRole("button", { name: /Rules|How to play/ }).first().click({ timeout: 5000 }).then(() => true).catch(() => false)) { await p.waitForTimeout(700); await shot("how-to-play"); }
 console.log("errors", errors.length, errors.slice(0, 3));
 await b.close();

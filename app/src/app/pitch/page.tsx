@@ -439,7 +439,11 @@ export default function Pitch() {
         <Link href="/" className="absolute top-3 left-4 t-label !text-[10px] text-paper/65 hover:text-paper">
           ← teexas
         </Link>
-        <span className="absolute top-3 right-4 t-label !text-[10px] text-paper/65">← → to navigate · print for PDF</span>
+        <span className="absolute top-3 right-4 t-label !text-[10px] text-paper/65 hidden sm:inline">← → to navigate · print for PDF</span>
+        {/* Upright phones: the 16:9 slides are tiny. */}
+        <span className="hidden max-sm:portrait:block absolute top-[22%] left-0 right-0 text-center t-label !text-[11px] text-brass-light px-6">
+          Turn your phone sideways · tap the right or left half to move between slides
+        </span>
       </div>
       {/* Print: every slide on its own landscape page. */}
       <div className="hidden print:block">
