@@ -56,6 +56,8 @@ export function CreateTable() {
   const [buyIn, setBuyIn] = useState(PAID_TABLES ? 0.05 : 0);
   const [speed, setSpeed] = useState(6);
   const [clock, setClock] = useState(30);
+  const [stack, setStack] = useState(1500);
+  const stackOk = Number.isInteger(stack) && stack >= 200 && stack <= 100_000;
   const [state, setState] = useState<"idle" | "busy">("idle");
   const [error, setError] = useState<unknown>(null);
 
@@ -69,6 +71,7 @@ export function CreateTable() {
         buyInLamports: Math.round(buyIn * LAMPORTS_PER_SOL),
         blindIncreaseHands: speed,
         turnTime: clock,
+        startingStack: stack,
       });
       router.push(`/table?id=${id}`);
     } catch (e) {
@@ -111,6 +114,36 @@ export function CreateTable() {
               { v: 10, label: "Deep", hint: "Blinds double every 10 hands" },
             ]}
           />
+          <fieldset>
+            <legend className="t-label text-ink-faint">Starting chips · everyone gets the same</legend>
+            <div className="mt-2 flex border border-ink">
+              {[1000, 1500, 3000, 5000].map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={stack === v}
+                  onClick={() => setStack(v)}
+                  className={`flex-1 py-2.5 px-1 font-display font-bold uppercase text-[17px] border-r border-ink transition-colors ${
+                    stack === v ? "bg-ink text-paper" : "hover:bg-paper-deep"
+                  }`}
+                >
+                  {v.toLocaleString("en-US")}
+                </button>
+              ))}
+              <input
+                type="number"
+                inputMode="numeric"
+                min={200}
+                max={100000}
+                step={100}
+                value={stack}
+                onChange={(e) => setStack(Math.round(Number(e.target.value)))}
+                aria-label="Starting chips (custom)"
+                className={`w-[92px] px-2 font-display font-bold text-[17px] text-center bg-paper outline-none ${stackOk ? "" : "text-seal"}`}
+              />
+            </div>
+            {!stackOk && <p className="mt-1 text-[13px] text-seal">Between 200 and 100,000 chips.</p>}
+          </fieldset>
           <Segmented
             label="Shot clock"
             value={clock}
@@ -124,7 +157,16 @@ export function CreateTable() {
         </div>
         <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-t border-ink/30 pt-4 t-label !text-[11px]">
           <dt className="text-ink-faint">Starting stack</dt>
-          <dd className="text-right whitespace-nowrap">1,500 chips · 10/20</dd>
+          <dd className="text-right">{stackOk ? stack.toLocaleString("en-US") : "—"} chips · blinds 10/20</dd>
+          {buyIn > 0 && stackOk && (
+            <>
+              <dt className="text-ink-faint">Chip value</dt>
+              <dd className="text-right">
+                {stack.toLocaleString("en-US")} chips = {buyIn} SOL
+                <span className="block text-ink-faint">1 chip = {(buyIn / stack).toPrecision(2)} SOL</span>
+              </dd>
+            </>
+          )}
           <dt className="text-ink-faint">Prize pool</dt>
           <dd className="text-right">{pool ? `${+pool.toFixed(3)} SOL` : "Bragging rights"}</dd>
           <dt className="text-ink-faint">Paid places</dt>
@@ -136,7 +178,7 @@ export function CreateTable() {
             </>
           )}
         </dl>
-        <button onClick={submit} disabled={state === "busy"} className="btn btn-ink w-full mt-6">
+        <button onClick={submit} disabled={state === "busy" || !stackOk} className="btn btn-ink w-full mt-6">
           {state === "busy" ? "Signing…" : publicKey ? "Open table & take seat 1" : "Connect to open a table"}
         </button>
         <ErrorNote error={error} onRetry={submit} />

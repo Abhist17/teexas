@@ -11,6 +11,7 @@ import { Seal } from "@/components/brand/Seal";
 import { ActionBar } from "@/components/table/ActionBar";
 import { EmoteTray } from "@/components/table/EmoteTray";
 import { HowToPlay } from "@/components/table/HowToPlay";
+import { InviteButton } from "@/components/table/InviteButton";
 import { SidePanel } from "@/components/table/SidePanel";
 import { TableScene } from "@/components/table/TableScene";
 import { Nav } from "@/components/ui/Nav";
@@ -18,7 +19,7 @@ import { ErrorNote } from "@/components/ui/ErrorNote";
 import { RollupStatus } from "@/components/ui/RollupStatus";
 import { useWalletModal } from "@/components/ui/WalletModal";
 import { PAID_TABLES } from "@/lib/config";
-import { alias, chips, ordinal, serial, sol } from "@/lib/format";
+import { alias, chips, ordinal, sol } from "@/lib/format";
 import { BOT_NAMES, useCreateTable } from "@/lib/useTables";
 import { buzz, isMuted, setMuted, sfx } from "@/lib/sounds";
 import { getSessionKey, loadBots } from "@/lib/storage";
@@ -174,7 +175,7 @@ function TableInner() {
   useEffect(() => {
     if (!t) return;
     const yours = mySeat !== null && t.turn === mySeat && isBetting(t.phase);
-    document.title = yours ? "● Your move · Teexas" : `Table ${serial(t.tableId.toString())} · Teexas`;
+    document.title = yours ? "● Your move · Teexas" : "Table · Teexas";
   }, [t, mySeat]);
 
   // Same table settings (and the same robots) at a fresh table.
@@ -221,11 +222,9 @@ function TableInner() {
       <Nav tone="night" />
       <header className="shrink-0 border-y border-paper/15 bg-felt-night/60">
         <div className="mx-auto max-w-[1600px] px-3 sm:px-6 py-1.5 sm:py-2.5 flex sm:flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-1.5 whitespace-nowrap">
-          <span className="t-serial !text-[11px] sm:!text-[12px]">
-            <span className="hidden sm:inline">Table </span>
-            {serial(t.tableId.toString())}
+          <span className="t-label !text-[11px] text-brass-light">
+            Sit &amp; Go<span className="hidden sm:inline"> · {t.maxPlayers} seats</span>
           </span>
-          <span className="hidden sm:inline t-label !text-[11px] text-paper/70">Sit &amp; Go · {t.maxPlayers} seats</span>
           <span className="t-label !text-[11px] text-paper/70">
             <span className="hidden sm:inline">Blinds </span>
             {t.smallBlind}/{t.bigBlind}
@@ -413,7 +412,6 @@ function Boarding({
   error: unknown;
   connected: boolean;
 }) {
-  const [copied, setCopied] = useState(false);
   const full = t.seated === t.maxPlayers;
   return (
     <motion.div
@@ -422,7 +420,7 @@ function Boarding({
       exit={{ opacity: 0, y: 12 }}
       className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[min(92vw,420px)] paper text-ink frame p-6 text-center shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)]"
     >
-      <div className="t-label text-ink-faint">Boarding · {serial(t.tableId.toString())}</div>
+      <div className="t-label text-ink-faint">Boarding</div>
       <div className="t-display text-[54px] mt-1">
         {t.seated}/{t.maxPlayers} seated
       </div>
@@ -450,16 +448,7 @@ function Boarding({
             </button>
           </>
         )}
-        <button
-          className="t-label !text-[11px] underline decoration-seal underline-offset-4 mt-1"
-          onClick={() => {
-            navigator.clipboard.writeText(window.location.href);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1600);
-          }}
-        >
-          {copied ? "Invite link copied" : "Copy invite link"}
-        </button>
+        <InviteButton className="btn btn-paper !text-[14px]" seatsLeft={t.maxPlayers - t.seated} />
       </div>
       <ErrorNote error={error} onRetry={onJoin} />
     </motion.div>
@@ -530,7 +519,7 @@ function Results({
       >
         <Rosette seed={`result-${t.address.toBase58()}`} variant="lace" className="absolute -right-32 -top-32 w-80 h-80 text-note/20" />
         <div className="relative">
-          <div className="t-label text-ink-faint">Final standings · {serial(t.tableId.toString())}</div>
+          <div className="t-label text-ink-faint">Final standings</div>
           <h2 className={`t-inline mt-2 ${dense ? "text-[clamp(36px,5vw,48px)]" : "text-[clamp(40px,6vw,58px)]"}`}>{iWon ? (
               <>
                 You won<Stop />

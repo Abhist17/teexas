@@ -2,7 +2,6 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { GuillocheBand } from "@/components/brand/Rosette";
 import { CreateTable, PracticeTable } from "@/components/lobby/CreateTable";
 import { TableTicket } from "@/components/lobby/TableTicket";
 import { Footer } from "@/components/landing/Sections";
@@ -43,7 +42,6 @@ function LobbyInner() {
             moves into the private rollup and plays at 50 ms a move.
           </p>
         </section>
-        <GuillocheBand className="w-full h-7 text-note/50" waves={40} lines={6} />
         <FaucetBanner />
         <RollupStatus className="mt-4" />
 

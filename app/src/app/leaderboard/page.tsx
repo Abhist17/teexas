@@ -4,7 +4,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import type { PlayerStatsState } from "@teexas/sdk";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { GuillocheBand, Rosette } from "@/components/brand/Rosette";
+import { Rosette } from "@/components/brand/Rosette";
 import { Footer } from "@/components/landing/Sections";
 import { Nav } from "@/components/ui/Nav";
 import { alias, chips, ordinal, sol } from "@/lib/format";
@@ -50,7 +50,6 @@ export default function Leaderboard() {
             submits a score, and nobody can edit one.
           </p>
         </section>
-        <GuillocheBand className="w-full h-7 text-note/50" waves={40} lines={6} />
 
         {/* Live counters */}
         <dl className="mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-t-2 border-ink">

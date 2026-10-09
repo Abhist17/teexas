@@ -4,7 +4,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import type { TableState } from "@teexas/sdk";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { serial, sol } from "@/lib/format";
+import { sol } from "@/lib/format";
 import { Rosette } from "../brand/Rosette";
 
 const STATUS: Record<TableState["status"], { label: string; tone: string }> = {
@@ -54,7 +54,6 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
       <div className="p-4 sm:p-5 min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className={`t-label !text-[10px] px-2 py-1 ${st.tone}`}>{st.label}</span>
-          <span className="t-serial !text-[11px]">{serial(t.tableId.toString())}</span>
           {seatedHere && <span className="t-label !text-[10px] px-2 py-1 border border-ink">Your seat</span>}
           {t.status === "playing" && (
             <span className="t-label !text-[10px] text-ink-faint">

@@ -365,6 +365,27 @@ export function useTableController(
   // ---- practice bots -----------------------------------------------------
 
   const botHands = useRef<Record<string, { hand: number; cards: number[] }>>({});
+  // Robots' reads on each seat: hands seen and all-ins made (once per hand).
+  const reads = useRef<Record<number, Reads>>({});
+  const readMarks = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const t = view.table;
+    if (!t || t.handNumber === 0) return;
+    for (const s of t.seats) {
+      if (s.status === "empty") continue;
+      const handKey = `h-${t.handNumber}-${s.index}`;
+      if ((s.status === "active" || s.status === "allIn" || s.status === "folded") && !readMarks.current.has(handKey)) {
+        readMarks.current.add(handKey);
+        (reads.current[s.index] ??= { hands: 0, shoves: 0 }).hands++;
+      }
+    }
+    const la = t.lastAction;
+    const shoveKey = `s-${t.handNumber}-${la.seat}`;
+    if (la.kind === "allIn" && la.seat !== 255 && !readMarks.current.has(shoveKey)) {
+      readMarks.current.add(shoveKey);
+      (reads.current[la.seat] ??= { hands: 0, shoves: 0 }).shoves++;
+    }
+  }, [view.table?.seq]);
   const thinking = useRef<string | null>(null);
   useEffect(() => {
     const t = view.table;
@@ -383,7 +404,7 @@ export function useTableController(
           if (info) botHands.current[pk] = { hand: t.handNumber, cards: client.decodeHand(info.data).cards };
         }
         const cards = botHands.current[pk]?.cards;
-        const action = cards ? decideBot(t, seat.index, cards, bot.name) : Actions.fold();
+        const action = cards ? decideBot(t, seat.index, cards, bot.name, reads.current) : Actions.fold();
         // Think like a human while a human is still in; play fast once only robots remain.
         const humansAlive = t.seats.some(
           (s) => s.status !== "empty" && s.status !== "busted" && !opts.bots.some((b) => b.keypair.publicKey.equals(s.player)),
@@ -536,22 +557,34 @@ interface Personality {
 
 // Emote codes: 0 👏 1 😂 2 😱 3 🤔 4 😤 5 🫡 6 🔥 7 🃏
 export const PERSONALITY: Record<string, Personality> = {
-  Elektro: { style: "The machine", tight: 0.05, aggro: 0.6, bluff: 0.06, sticky: 0, shove: 0.05, showBluff: 0.1, chatty: 0.25, winEmotes: [5], loseEmotes: [0, 3] },
-  Sparko: { style: "Maniac", tight: -0.12, aggro: 0.9, bluff: 0.22, sticky: 0.04, shove: 0.2, showBluff: 0.7, chatty: 0.7, winEmotes: [1, 6, 7], loseEmotes: [4, 2] },
-  Trylon: { style: "The rock", tight: 0.15, aggro: 0.35, bluff: 0.02, sticky: -0.04, shove: 0.02, showBluff: 0, chatty: 0.2, winEmotes: [5, 3], loseEmotes: [3] },
-  Perisphere: { style: "Calling station", tight: -0.02, aggro: 0.2, bluff: 0.05, sticky: 0.14, shove: 0.02, showBluff: 0.2, chatty: 0.45, winEmotes: [2, 0], loseEmotes: [2, 1] },
-  Futurama: { style: "Gambler", tight: -0.08, aggro: 0.7, bluff: 0.12, sticky: 0.06, shove: 0.45, showBluff: 0.4, chatty: 0.55, winEmotes: [6, 7], loseEmotes: [4, 1] },
+  Elektro: { style: "The machine", tight: 0.05, aggro: 0.6, bluff: 0.12, sticky: 0, shove: 0.05, showBluff: 0.1, chatty: 0.25, winEmotes: [5], loseEmotes: [0, 3] },
+  Sparko: { style: "Maniac", tight: -0.12, aggro: 0.9, bluff: 0.28, sticky: 0.04, shove: 0.2, showBluff: 0.7, chatty: 0.7, winEmotes: [1, 6, 7], loseEmotes: [4, 2] },
+  Trylon: { style: "The rock", tight: 0.15, aggro: 0.35, bluff: 0.07, sticky: -0.04, shove: 0.02, showBluff: 0, chatty: 0.2, winEmotes: [5, 3], loseEmotes: [3] },
+  Perisphere: { style: "Calling station", tight: -0.02, aggro: 0.2, bluff: 0.11, sticky: 0.14, shove: 0.02, showBluff: 0.2, chatty: 0.45, winEmotes: [2, 0], loseEmotes: [2, 1] },
+  Futurama: { style: "Gambler", tight: -0.08, aggro: 0.7, bluff: 0.18, sticky: 0.06, shove: 0.45, showBluff: 0.4, chatty: 0.55, winEmotes: [6, 7], loseEmotes: [4, 1] },
 };
 
-/** Equity-vs-pot-odds bot whose personality bends every threshold. */
-export function decideBot(t: TableState, seatIndex: number, cards: number[], name: string): PlayerAction {
+/** What the robots have seen each opponent do this game: hands played and all-ins. */
+export interface Reads {
+  hands: number;
+  shoves: number;
+}
+
+/**
+ * Equity-vs-pot-odds bot whose personality bends every threshold. Facing an
+ * all-in or a big bet it calls with the equity the price demands, calls
+ * lighter against players who keep shoving, and mixes close spots, so
+ * "shove every hand" stops printing chips.
+ */
+export function decideBot(t: TableState, seatIndex: number, cards: number[], name: string, reads: Record<number, Reads> = {}): PlayerAction {
   const p = PERSONALITY[name] ?? PERSONALITY.Perisphere;
   const seat = t.seats[seatIndex];
   const opponents = Math.max(1, t.seats.filter((s) => (s.status === "active" || s.status === "allIn") && s.index !== seatIndex).length);
-  const eq = equity(cards, t.community, opponents, 350);
   const toCall = Math.max(0, t.currentBet - seat.streetBet);
   const pot = t.pot;
   const potOdds = toCall / Math.max(1, pot + toCall);
+  const bigDecision = toCall >= seat.stack * 0.35;
+  const eq = equity(cards, t.community, opponents, bigDecision ? 900 : 350);
   const strong = eq > 0.62 + p.tight;
   const bluff = Math.random() < p.bluff;
   const raiseTo = (frac: number) => {
@@ -564,8 +597,19 @@ export function decideBot(t: TableState, seatIndex: number, cards: number[], nam
     return Actions.check();
   }
   if (eq > 0.75 + p.tight && Math.random() < p.aggro) return raiseTo(0.7);
-  if (eq + 0.04 + p.sticky >= potOdds + p.tight * 0.5 || (bluff && toCall < seat.stack * 0.2)) {
-    return toCall >= seat.stack ? Actions.allIn() : Actions.call();
+
+  const call = () => (toCall >= seat.stack ? Actions.allIn() : Actions.call());
+  if (bigDecision) {
+    // Facing an all-in (or close to it): the price sets the equity we need.
+    // Against someone who shoves often, their range is wide, so call lighter.
+    const shover = t.lastAction.seat !== 255 ? reads[t.lastAction.seat] : undefined;
+    const shoveRate = shover && shover.hands >= 3 ? shover.shoves / shover.hands : 0;
+    const need = potOdds + p.tight * 0.4 - p.sticky - Math.min(0.06, shoveRate * 0.1);
+    if (eq >= need) return call();
+    // Close spots are mixed, so folding is never a sure thing.
+    if (eq >= need - 0.07 && Math.random() < 0.35 + p.sticky) return call();
+    return Actions.fold();
   }
+  if (eq + 0.04 + p.sticky >= potOdds + p.tight * 0.5 || (bluff && toCall < seat.stack * 0.2)) return call();
   return Actions.fold();
 }

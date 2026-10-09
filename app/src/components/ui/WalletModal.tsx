@@ -2,6 +2,7 @@
 
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { LAMPORTS_PER_SOL, PublicKey, SystemProgram } from "@solana/web3.js";
 import { AnimatePresence, motion } from "motion/react";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -222,7 +223,7 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="absolute right-0 mt-2 w-64 paper frame p-4 z-[60] text-ink"
+            className="absolute right-0 mt-2 w-[min(18rem,calc(100vw-1.5rem))] paper frame p-4 z-[60] text-ink max-h-[80dvh] overflow-y-auto"
             role="dialog"
             aria-label="Your account"
           >
@@ -262,6 +263,7 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
                 Returned {sol(returned, 4)} of unused table funds to this wallet.
               </p>
             )}
+            <SendFunds balance={balance} onSent={(b) => setBalance(b)} guest={wallet?.adapter.name === GuestWalletName} />
             <button
               onClick={() => {
                 setMenu(false);
@@ -351,6 +353,106 @@ function NameEditor() {
           Cancel
         </button>
       </div>
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
+/**
+ * Move SOL out of this wallet, e.g. from a Guest pass (a burner kept in the
+ * browser) to your own Phantom / Solflare address.
+ */
+function SendFunds({ balance, onSent, guest }: { balance: number | null; onSent: (b: number) => void; guest: boolean }) {
+  const wallet = useWallet();
+  const { connection } = useConnection();
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState("");
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  if (!wallet.publicKey) return null;
+
+  const FEE = 5_000;
+  const max = Math.max(0, (balance ?? 0) - FEE);
+  let dest: PublicKey | null = null;
+  try {
+    dest = to.trim() ? new PublicKey(to.trim()) : null;
+  } catch {
+    dest = null;
+  }
+  const lamports = Math.round(Number(amount) * LAMPORTS_PER_SOL);
+  const problem = !to.trim()
+    ? null
+    : !dest
+      ? "That isn't a Solana address."
+      : dest.equals(wallet.publicKey)
+        ? "That's this wallet."
+        : amount && (!Number.isFinite(lamports) || lamports <= 0 || lamports > max)
+          ? `You can send up to ${sol(max, 4)}.`
+          : null;
+
+  const send = async () => {
+    if (!dest || problem || !lamports) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await signAndSend(wallet, connection, [SystemProgram.transfer({ fromPubkey: wallet.publicKey!, toPubkey: dest, lamports })]);
+      setDone(`Sent ${sol(lamports, 4)} to ${dest.toBase58().slice(0, 4)}…${dest.toBase58().slice(-4)}`);
+      setAmount("");
+      onSent(await connection.getBalance(wallet.publicKey!));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <>
+        <button onClick={() => setOpen(true)} className="btn btn-ink w-full mt-3 !text-sm !py-2.5">
+          {guest ? "Send to my wallet" : "Send SOL"}
+        </button>
+        {done && <p className="mt-2 text-[13px] text-note">{done}</p>}
+      </>
+    );
+  }
+  return (
+    <div className="mt-3 border-t border-ink/20 pt-3">
+      <div className="t-label !text-[10px] text-ink-faint">{guest ? "Move your SOL to your own wallet" : "Send SOL"}</div>
+      <input
+        value={to}
+        onChange={(e) => setTo(e.target.value)}
+        placeholder="Your wallet address"
+        aria-label="Destination address"
+        spellCheck={false}
+        className="mt-1.5 w-full border border-ink bg-paper px-2 py-1.5 t-num text-[12px] outline-none focus:border-seal"
+      />
+      <div className="mt-1.5 flex gap-1.5">
+        <input
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          inputMode="decimal"
+          placeholder="Amount in SOL"
+          aria-label="Amount in SOL"
+          className="min-w-0 flex-1 border border-ink bg-paper px-2 py-1.5 t-num text-[13px] outline-none focus:border-seal"
+        />
+        <button onClick={() => setAmount((max / LAMPORTS_PER_SOL).toFixed(6))} className="t-label !text-[10px] border border-ink px-2">
+          Max
+        </button>
+      </div>
+      <p className="text-[12px] mt-1 min-h-[16px] text-seal">{problem}</p>
+      <div className="flex gap-2">
+        <button onClick={send} disabled={busy || !!problem || !dest || !lamports} className="btn btn-ink !text-[13px] !py-2 !px-3 flex-1">
+          {busy ? "Sending…" : "Send"}
+        </button>
+        <button onClick={() => setOpen(false)} className="btn btn-paper !text-[13px] !py-2 !px-3">
+          Close
+        </button>
+      </div>
+      {guest && <p className="mt-2 text-[12px] text-ink-faint leading-snug">This is test SOL on devnet. Set your wallet to devnet to see it arrive.</p>}
+      {done && <p className="mt-2 text-[13px] text-note">{done}</p>}
       <ErrorNote error={error} />
     </div>
   );
