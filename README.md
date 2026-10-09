@@ -78,7 +78,9 @@ flowchart LR
 ### A table that feels alive
 
 - **Show your cards, by choice.** Once a hand is over, `show_hand` updates the caller's own hand permission to public, for example to show a bluff. It checks that the signer is that seat's wallet or session key, so nobody can show someone else's cards. The next deal makes the hand private again.
-- **Reactions.** `emote` writes one of eight reactions to your seat. It is a rollup transaction: free and about 50 ms for everyone at the table.
+- **Reactions, quick chat and throwables.** `emote` packs an emoji, a quick-chat phrase ("Nice hand!") or an item thrown at another seat (🍅 🍺 🌹 💣 👑) into one byte. Each is a rollup transaction: free and about 50 ms for everyone at the table. Thrown items fly across the felt and splat on the target.
+- **Rabbit hunt.** When a hand ends before the river, `rabbit_hunt` turns over the cards that would have come, straight from the sealed deck with the same burns. Only the program inside the TEE can read the deck, so this is a controlled reveal of exactly those cards and nothing else. They are marked so they can never count as the real board.
+- **Your own name.** `set_name` stores a table name on Solana (a `Profile` PDA per wallet), shown at tables and on the leaderboard.
 - **Robots with styles.** Sparko the maniac (shows his bluffs), Trylon the rock, Perisphere the calling station, Futurama the gambler and Elektro the machine. They run in your browser with their own keys, under the same TEE rules as you.
 - **On-chain leaderboard.** `settle` writes each human's result into a per-wallet `PlayerStats` account (games, wins, paid finishes, hands, SOL won) and bumps protocol-wide counters. Scores can't be submitted or edited by anyone; games against robots rank on their own board.
 - **Share cards.** `/api/card` renders a 1200×630 result image; `/r` is the share page X previews.

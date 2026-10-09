@@ -42,7 +42,9 @@ Teexas Hold'em
 **A table that feels alive.**
 
 - **Show your cards, by choice.** After a hand, a player can flip their own hand public (`show_hand`), for example to show off a bluff. Only the owner's key can do it. It is an ephemeral permission update, and the next deal makes the hand private again.
-- **Reactions.** Eight emotes (keys 1–8) are rollup transactions that cost nothing and land in about 50 ms for everyone at the table.
+- **Reactions, quick chat and throwables.** Emojis, tap-to-send phrases, and items you throw at another player (🍅 flies across the table and splats). All rollup transactions: free, about 50 ms.
+- **Rabbit hunt.** When everyone folds, the program turns over the cards that would have come, straight from the sealed deck. Only the TEE can read the deck, so it's a controlled reveal of exactly those cards.
+- **Your own name**, saved on Solana and shown at tables and on the leaderboard.
 - **Five house robots, five styles.** A maniac who shows his bluffs, a rock, a calling station, a gambler and a machine. They run in the player's browser under the same TEE rules as humans, so anyone can play a full tournament alone.
 - **An on-chain leaderboard.** `settle` writes each human's result into a per-wallet `PlayerStats` account (games, wins, paid finishes, SOL won), plus protocol-wide counters. Nobody submits a score and nobody can edit one. Games against robots rank on a separate board.
 - **Share your result.** The results screen posts to X with a generated card ("I won. Nobody saw my cards.").
