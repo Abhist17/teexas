@@ -83,7 +83,7 @@ export function PlayingCard({
   );
 }
 
-function CardFace({ card, highlight }: { card: number; highlight: boolean }) {
+export function CardFace({ card, highlight }: { card: number; highlight: boolean }) {
   const r = card % 13;
   const s = SUITS[Math.floor(card / 13)];
   const red = s === "h" || s === "d";

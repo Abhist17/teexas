@@ -93,6 +93,12 @@ function rosettePaths(seed: string, variant: RosetteVariant, lines?: number) {
 
 /** Set once the page has been idle after its first paint. */
 let pageIdle = false;
+/** Draw every rosette at once (frame-by-frame rendering, e.g. the film). */
+let drawNow = false;
+export const drawRosettesNow = () => {
+  drawNow = true;
+  pageIdle = true;
+};
 
 /**
  * True once the browser is idle after the first paint and the element is near
@@ -128,7 +134,7 @@ function useIdle(ref?: React.RefObject<Element | null>) {
     const t = setTimeout(done, 50);
     return () => clearTimeout(t);
   }, [idle]);
-  return idle && near;
+  return drawNow || (idle && near);
 }
 
 /**
