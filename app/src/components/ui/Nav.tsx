@@ -40,9 +40,14 @@ export function Nav({ tone = "paper" }: { tone?: "paper" | "night" }) {
           <span className="w-1.5 h-1.5 rounded-full bg-[#4caf7d]" />
           {NETWORK}
         </span>
-        <Link href="/lobby" className={`md:hidden ml-auto t-label !text-[11px] border px-2.5 py-2 ${night ? "border-paper/40" : "border-ink"}`}>
+{/* Not needed in a game or in the card room itself. */}
+        {path === "/table" || path === "/lobby" ? (
+          <span className="md:hidden ml-auto" />
+        ) : (
+                  <Link href="/lobby" className={`md:hidden ml-auto t-label !text-[11px] border px-2.5 py-2 ${night ? "border-paper/40" : "border-ink"}`}>
           Play
         </Link>
+        )}
         <div className="md:ml-0">
           <WalletButton tone={tone} />
         </div>
