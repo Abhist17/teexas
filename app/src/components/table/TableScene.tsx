@@ -25,6 +25,19 @@ export interface SceneProps {
   canSit: boolean;
 }
 
+/** Phones in a short browser window (address and tab bars showing). */
+function useTight() {
+  const [tight, setTight] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 760px) and (max-height: 720px)");
+    const set = () => setTight(mq.matches);
+    set();
+    mq.addEventListener("change", set);
+    return () => mq.removeEventListener("change", set);
+  }, []);
+  return tight;
+}
+
 function useCompact() {
   const [compact, setCompact] = useState(false);
   useEffect(() => {
@@ -64,11 +77,11 @@ function Counter({ value }: { value: number }) {
  * the pot and the board.
  */
 const PORTRAIT: Record<number, [number, number][]> = {
-  2: [[50, 90], [50, 10]],
-  3: [[50, 90], [21, 21], [79, 21]],
-  4: [[50, 90], [18, 72], [50, 10], [82, 72]],
-  5: [[50, 90], [18, 72], [21, 20], [79, 20], [82, 72]],
-  6: [[50, 90], [18, 72], [18, 22], [50, 7], [82, 22], [82, 72]],
+  2: [[50, 84], [50, 11]],
+  3: [[50, 84], [20, 12], [80, 12]],
+  4: [[50, 84], [16, 75], [50, 11], [84, 75]],
+  5: [[50, 84], [16, 75], [21, 13], [79, 13], [84, 75]],
+  6: [[50, 84], [16, 75], [16, 20], [50, 9], [84, 20], [84, 75]],
 };
 
 const PHASE_LABEL: Record<TableState["phase"], string> = {
@@ -84,6 +97,7 @@ const PHASE_LABEL: Record<TableState["phase"], string> = {
 
 export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, styleOf, chainNow, onSit, canSit }: SceneProps) {
   const compact = useCompact();
+  const tight = useTight();
   const n = table.maxPlayers;
   const anchor = mySeat ?? 0;
   // Ellipse radii (percent of the scene box) for badges and for bets.
@@ -98,10 +112,10 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
       // pot and the board; each bet sits just inside its own seat.
       const [x, y] = (PORTRAIT[n] ?? PORTRAIT[6])[slot];
       if (scale >= 0.8) return { left: `${x}%`, top: `${y}%` };
-      if (slot === 0) return { left: "50%", top: "69%" }; // your bet, above your cards
-      if (y < 50) return { left: `${x}%`, top: `${y + 12}%` }; // below the badge
-      // Lower seats: inward of their face-down cards.
-      return { left: `${x + (x < 50 ? 14 : x > 50 ? -14 : 0)}%`, top: `${y - 8}%` };
+      if (slot === 0) return { left: "16%", top: "91%" }; // your bet: bottom-left corner
+      if (x === 50) return { left: "50%", top: `${y + 13}%` }; // top seat: just below the badge
+      // Side seats: on the outer edge beside the board, never over it.
+      return { left: `${x < 50 ? 10 : 90}%`, top: `${y < 50 ? y + 15 : y - 20}%` };
     }
     const angle = Math.PI / 2 + (slot * 2 * Math.PI) / n;
     return {
@@ -140,15 +154,16 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
 
   return (
     <div
-      className={`relative ${compact ? "aspect-[3/4]" : "aspect-[16/10]"} mx-auto`}
-      // Largest table that fits the container in both directions.
-      style={{ width: compact ? "min(100cqw, calc(100cqh * 0.75))" : "min(100cqw, calc(100cqh * 1.6))" }}
+      className={`relative mx-auto ${compact ? "w-full h-full" : "aspect-[16/10]"}`}
+      // Desktop: the largest 16:10 table that fits. Phones: the whole area, so
+      // seats spread out instead of crowding a table shrunk by the browser bars.
+      style={compact ? undefined : { width: "min(100cqw, calc(100cqh * 1.6))" }}
     >
       {/* Rail + felt */}
       <div
         className="absolute rounded-[50%] border-[10px] sm:border-[14px] border-[#3a2615]"
         style={{
-          inset: compact ? "10% 8%" : "11% 8%",
+          inset: compact ? "7% 3%" : "11% 8%",
           boxShadow:
             "0 0 0 2px #b48a3c, 0 0 0 5px #1b120a, 0 40px 80px -30px rgba(0,0,0,.9), inset 0 0 0 2px #b48a3c",
         }}
@@ -172,14 +187,14 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
       </div>
 
       {/* Centre: pot, board, phase */}
-      {/* On phones the side seats sit level with the middle, so the board rides higher. */}
+      {/* Phones: the board sits in the middle band with the pot on one line under it. */}
       <div
         className={`absolute flex flex-col items-center pointer-events-none ${
-          compact ? "inset-x-0 top-[33%]" : "inset-0 justify-center"
+          compact ? "inset-x-0 top-[34%]" : "inset-0 justify-center"
         }`}
       >
         <AnimatePresence>
-          {table.pot > 0 && (
+          {table.pot > 0 && !compact && (
             <motion.div
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -213,7 +228,21 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
             </div>
           ))}
         </div>
-        <div className="mt-3 t-label !text-[10px] text-mint/70 flex items-center gap-2">
+        {compact && (
+          <div className="mt-2 flex items-center gap-2 min-h-[26px]">
+            {middle > 0 && <ChipPile amount={middle} chip={18} columns={4} maxHeight={6} />}
+            {table.pot > 0 && (
+              <span className="flex items-center gap-1.5 bg-paper text-ink border border-ink px-2 py-0.5">
+                <span className="t-label !text-[9px] text-ink-faint">Pot</span>
+                <span className="t-num font-semibold text-[13px]">
+                  <Counter value={table.pot} />
+                </span>
+              </span>
+            )}
+            <span className="t-label !text-[10px] text-mint/70">{PHASE_LABEL[table.phase]}</span>
+          </div>
+        )}
+        <div className={`mt-3 t-label !text-[10px] text-mint/70 items-center gap-2 ${compact ? "hidden" : "flex"}`}>
           {table.phase === "shuffling" && <span className="w-1.5 h-1.5 rounded-full bg-brass-light animate-pulse" />}
           {PHASE_LABEL[table.phase]}
           {table.handNumber > 0 && table.entropyStirs > 0 && table.phase !== "shuffling" && (
@@ -231,7 +260,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
               className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1 pointer-events-none"
               initial={{ ...pos(s.index, 0.86), opacity: 0, scale: 0.8 }}
               animate={{ ...pos(s.index, 0.56), opacity: 1, scale: 1 }}
-              exit={{ left: "50%", top: compact ? "36%" : "36%", opacity: 0, scale: 0.7 }}
+              exit={{ left: "50%", top: compact ? "55%" : "36%", opacity: 0, scale: 0.7 }}
               transition={{ duration: 0.45, ease: [0.2, 0.9, 0.1, 1] }}
             >
               <motion.div key={s.streetBet} initial={{ scale: 1.15 }} animate={{ scale: 1 }} transition={{ duration: 0.25 }}>
@@ -253,7 +282,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
               <motion.div
                 key={`win-${table.handNumber}-${s.index}`}
                 className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20"
-                initial={{ left: "50%", top: compact ? "36%" : "38%", opacity: 1, scale: 1 }}
+                initial={{ left: "50%", top: compact ? "55%" : "38%", opacity: 1, scale: 1 }}
                 animate={{ ...pos(s.index, 0.82), opacity: [1, 1, 0], scale: [1, 1, 0.8] }}
                 transition={{ duration: 1.3, delay: 0.5, ease: [0.3, 0.8, 0.2, 1], opacity: { duration: 1.3, delay: 0.5, times: [0, 0.75, 1] } }}
                 onAnimationStart={() => sfx.cascade()}
@@ -280,6 +309,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
                 isMe={i === mySeat}
                 isBot={isBot(i)}
                 style={styleOf?.(i)}
+                tight={tight}
                 cards={cards}
                 winning={winning}
                 chainNow={chainNow}

@@ -22,6 +22,8 @@ export interface SeatProps {
   compact?: boolean;
   /** A robot's playing style, shown under its name. */
   style?: string;
+  /** A short phone screen: smaller hole cards. */
+  tight?: boolean;
 }
 
 /** Speech bubble for the seat's latest reaction (replays on every new one). */
@@ -123,7 +125,7 @@ function TurnRing({ deadline, total, chainNow }: { deadline: number; total: numb
   );
 }
 
-export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, compact, winning, style }: SeatProps) {
+export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, compact, winning, style, tight }: SeatProps) {
   const onTurn = table.turn === seat.index && table.phase !== "showdown" && table.phase !== "handOver";
   const folded = seat.status === "folded";
   const busted = seat.status === "busted";
@@ -151,7 +153,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
       {/* Hole cards */}
       <div
         className={`flex relative z-0 ${
-          isMe ? "-space-x-4 mb-[-22px]" : shown ? "-space-x-3 mb-[-10px]" : "-space-x-6 mb-[-16px]"
+          isMe ? (tight ? "-space-x-3 mb-[-14px]" : "-space-x-4 mb-[-22px]") : shown ? "-space-x-3 mb-[-10px]" : "-space-x-6 mb-[-16px]"
         }`}
       >
         {dealt &&
@@ -159,7 +161,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
             <div key={`${handNo}-${i}`} style={{ transform: `rotate(${i === 0 ? -6 : 6}deg)` }}>
               <PlayingCard
                 card={shown ? cards![i] : null}
-                size={isMe ? (compact ? "md" : "lg") : shown ? (compact ? "sm" : "md") : compact ? "xs" : "sm"}
+                size={isMe ? (compact ? (tight ? "sm" : "md") : "lg") : shown ? (compact ? "sm" : "md") : compact ? "xs" : "sm"}
                 backSeed={`${table.address.toBase58()}-${handNo}-${seat.index}`}
                 dim={folded && !isMe && !seat.shown}
                 delay={i * 0.08 + seat.index * 0.05}
@@ -172,7 +174,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
       {/* Badge */}
       <motion.div
         layout
-        className={`relative z-10 ${compact ? (isMe ? "w-[128px]" : "w-[112px]") : "w-[176px]"} paper text-ink border ${
+        className={`relative z-10 ${compact ? (isMe ? "w-[124px]" : "w-[104px]") : "w-[176px]"} paper text-ink border ${
           onTurn ? "border-brass-light" : "border-ink"
         } shadow-[0_10px_24px_-10px_rgba(0,0,0,.7)]`}
         animate={won ? { scale: [1, 1.06, 1] } : { scale: 1 }}
@@ -232,7 +234,8 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               className={`absolute whitespace-nowrap bg-felt-night text-brass-light border border-brass/50 px-2 py-1 t-label !text-[10px] z-20 ${
-                compact ? "left-full ml-1.5 top-1/2 -translate-y-1/2 max-w-[92px] !whitespace-normal leading-tight text-center" : "left-full ml-3 top-1/2 -translate-y-1/2"
+                // Phones: a strip under your badge, so it never meets the emote button.
+                compact ? "left-0 right-0 top-full -mt-px text-center truncate !py-0.5" : "left-full ml-3 top-1/2 -translate-y-1/2"
               }`}
             >
               {currentHandName(cards!, table.community)}

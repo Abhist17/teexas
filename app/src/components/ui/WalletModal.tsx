@@ -202,13 +202,13 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
         aria-haspopup="dialog"
         className={`flex items-center gap-2 sm:gap-3 border px-2 sm:px-3 py-2 ${night ? "border-paper/40 text-paper hover:border-paper" : "border-ink hover:bg-paper-deep"} transition-colors`}
       >
-        <Rosette seed={publicKey.toBase58()} variant="medallion" lines={6} className={`w-7 h-7 ${night ? "text-brass-light" : "text-note"}`} />
+        <Rosette seed={publicKey.toBase58()} variant="medallion" lines={6} className={`hidden min-[400px]:block w-7 h-7 ${night ? "text-brass-light" : "text-note"}`} />
         <span className="text-left leading-tight">
           <span className="block t-num text-[13px] font-semibold whitespace-nowrap">
             <span className="sm:hidden">{short(publicKey, 3)}</span>
             <span className="hidden sm:inline">{short(publicKey)}</span>
           </span>
-          <span className="block t-label !text-[10px] opacity-70">
+          <span className="block t-label !text-[10px] opacity-70 whitespace-nowrap">
             {auto === "funding" ? "Adding test SOL…" : balance === null ? "…" : sol(balance)}
           </span>
         </span>

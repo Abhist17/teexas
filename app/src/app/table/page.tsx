@@ -208,18 +208,22 @@ function TableInner() {
     <div className="h-dvh overflow-hidden night text-paper flex flex-col">
       <Nav tone="night" />
       <header className="shrink-0 border-y border-paper/15 bg-felt-night/60">
-        <div className="mx-auto max-w-[1600px] px-4 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-center gap-x-4 sm:gap-x-6 gap-y-1.5">
-          <span className="t-serial !text-[12px]">Table {serial(t.tableId.toString())}</span>
+        <div className="mx-auto max-w-[1600px] px-3 sm:px-6 py-1.5 sm:py-2.5 flex sm:flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-1.5 whitespace-nowrap">
+          <span className="t-serial !text-[11px] sm:!text-[12px]">
+            <span className="hidden sm:inline">Table </span>
+            {serial(t.tableId.toString())}
+          </span>
           <span className="hidden sm:inline t-label !text-[11px] text-paper/70">Sit &amp; Go · {t.maxPlayers} seats</span>
           <span className="t-label !text-[11px] text-paper/70">
-            Blinds {t.smallBlind}/{t.bigBlind}
+            <span className="hidden sm:inline">Blinds </span>
+            {t.smallBlind}/{t.bigBlind}
           </span>
-          {t.handNumber > 0 && <span className="t-label !text-[11px] text-paper/70">Hand #{t.handNumber}</span>}
+          {t.handNumber > 0 && <span className="hidden sm:inline t-label !text-[11px] text-paper/70">Hand #{t.handNumber}</span>}
           <span className="hidden sm:inline t-label !text-[11px] text-paper/70">{t.buyIn ? `Buy-in ${sol(t.buyIn)}` : "Free roll"}</span>
           <span className="ml-auto flex items-center gap-2 t-label !text-[10px]">
             <span className={`w-1.5 h-1.5 rounded-full ${view.layer === "er" ? "bg-[#4caf7d]" : "bg-brass-light"}`} />
             <span className="hidden sm:inline text-paper/70">{view.layer === "er" ? "Private rollup · TEE" : "Solana base layer"}</span>
-            <span className="sm:hidden text-paper/70">{view.layer === "er" ? "TEE" : "Solana"}</span>
+
           </span>
           <button
             onClick={() => setHelp(true)}
@@ -227,7 +231,7 @@ function TableInner() {
             aria-label="How to play"
           >
             <span className="hidden sm:inline">How to play</span>
-            <span className="sm:hidden">Rules</span>
+            <span className="sm:hidden">?</span>
           </button>
           <button
             onClick={() => {
@@ -240,6 +244,12 @@ function TableInner() {
             <span className="hidden sm:inline">Sound {muted ? "off" : "on"}</span>
             <span className="sm:hidden">{muted ? "🔇" : "🔊"}</span>
           </button>
+          {/* Phones: reactions live up here, clear of the seats. */}
+          {t.status === "playing" && mySeat !== null && view.layer === "er" && (session || walletMode) && (
+            <div className="sm:hidden">
+              <EmoteTray onEmote={ctl.emote} inHeader keys={false} />
+            </div>
+          )}
           <button onClick={() => setPanel(true)} className="lg:hidden t-label !text-[10px] border border-paper/40 px-2 py-1">
             <span className="hidden sm:inline">Ledger &amp; proof</span>
             <span className="sm:hidden">Ledger</span>
@@ -251,7 +261,7 @@ function TableInner() {
       <div className="flex-1 grid lg:grid-cols-[1fr_380px] min-h-0">
         <main className="relative flex flex-col min-h-0">
           {/* Sized as a container so the table can scale to whatever space is left. */}
-          <div className="flex-1 min-h-0 flex items-center justify-center px-3 sm:px-10 pt-12 pb-14 sm:pt-14 sm:pb-16 [container-type:size]">
+          <div className="flex-1 min-h-0 flex items-center justify-center px-1 sm:px-10 pt-1 pb-5 sm:pt-14 sm:pb-16 [container-type:size]">
             <TableScene
               table={t}
               mySeat={mySeat}
@@ -291,7 +301,7 @@ function TableInner() {
                 onAutoShow={setAutoShow}
                 chainNow={ctl.chainNow}
               />
-              <div className="absolute right-0 bottom-full">
+              <div className="hidden sm:block absolute right-0 bottom-full">
                 <EmoteTray onEmote={ctl.emote} />
               </div>
             </div>

@@ -18,7 +18,7 @@ export function Nav({ tone = "paper" }: { tone?: "paper" | "night" }) {
   const night = tone === "night";
   return (
     <header className={`relative z-30 ${night ? "text-paper" : "text-ink"}`}>
-      <div className="mx-auto max-w-[1360px] px-4 sm:px-8 h-[76px] flex items-center gap-3 sm:gap-6">
+      <div className="mx-auto max-w-[1360px] px-4 sm:px-8 h-[60px] sm:h-[76px] flex items-center gap-3 sm:gap-6">
         <Wordmark tone={night ? "paper" : "ink"} />
         <nav className="ml-auto hidden md:flex items-center gap-7">
           {LINKS.map((l) => (

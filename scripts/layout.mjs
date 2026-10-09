@@ -57,7 +57,8 @@ await page.waitForURL(/\/table\?id=/, { timeout: 90000 });
 await page.getByText("Your move").first().waitFor({ timeout: 90000 });
 log("my move");
 
-for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1920, 1080], [390, 844], [360, 780]]) {
+// Phone sizes are the visible area inside the browser (address and tab bars take the rest).
+for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1920, 1080], [390, 844], [375, 620], [390, 664], [360, 560]]) {
   await page.setViewportSize({ width: w, height: h });
   await page.waitForTimeout(700);
   const m = await page.evaluate(() => ({
@@ -81,6 +82,18 @@ for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1920, 1080], [390,
       .filter((r) => r.top < (main?.top ?? 0) - 1 || r.bottom > bottom + 1 || r.left < -1 || r.right > innerWidth + 1).length;
   });
   check(`${w}×${h}: every seat fully on screen`, clipped === 0);
+  // Face-up cards (yours and the board) must not be covered by anything.
+  const covered = await page.evaluate(() =>
+    [...document.querySelectorAll("main [role=img][aria-label*=' of ']")]
+      .filter((el) => el.getBoundingClientRect().width > 0)
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        const pts = [[r.left + r.width * 0.3, r.top + r.height * 0.3], [r.left + r.width * 0.5, r.top + r.height * 0.5]];
+        return pts.some(([x, y]) => { const hit = document.elementFromPoint(x, y); return hit && !el.contains(hit); });
+      })
+      .map((el) => el.getAttribute("aria-label")),
+  );
+  check(`${w}×${h}: your cards and the board are not covered${covered.length ? " (" + covered.join(", ") + ")" : ""}`, covered.length === 0);
 }
 await page.setViewportSize({ width: 1440, height: 900 });
 // Finish quickly: shove until the game ends.
