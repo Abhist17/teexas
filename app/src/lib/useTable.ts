@@ -75,12 +75,14 @@ export function useTable(
       if (cancelled) return;
       const prev = latest.current.table;
       const sameHand = prev && prev.handNumber === table.handNumber;
-      // Drop stale frames (a poll answered after a newer websocket push).
-      const stale =
-        prev && newLayer === latest.current.layer && prev.status === table.status && prev.seq > table.seq;
+      // Drop stale frames: a poll answered after a newer websocket push, or a
+      // last rollup snapshot arriving after the table is back on Solana. `seq`
+      // only ever grows (the account keeps it through delegation), so an
+      // older frame must never replace a newer one, whatever its layer.
+      if (prev && prev.address.equals(table.address) && table.seq < prev.seq) return;
       setView((v) => ({
         ...v,
-        table: stale ? prev : table,
+        table,
         layer: newLayer,
         myHand: sameHand ? v.myHand : null,
         revealed: sameHand ? v.revealed : {},
