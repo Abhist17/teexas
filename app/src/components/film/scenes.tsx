@@ -1365,7 +1365,7 @@ const FEATURES: [string, string][] = [
 export function Montage(c: Ctx) {
   const { t, W, H, P } = c;
   if (t < MONTAGE[0] - 0.1 || t > MONTAGE[5] + 0.1) return null;
-  const i = Math.min(4, Math.floor((t - MONTAGE[0]) / 2.5));
+  const i = clamp(Math.floor((t - MONTAGE[0]) / 2.5), 0, 4);
   const st = MONTAGE[i];
   const lt = t - st;
   const enter = ep(t, st, st + 0.35, E.outQuint);

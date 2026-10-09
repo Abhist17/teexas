@@ -70,6 +70,8 @@ const started = Date.now();
 for (let i = 0; i < frames; i++) {
   const t = FROM + i / FPS;
   await page.evaluate((t) => window.__film.setTime(t), t);
+  // A render error would leave the app's error page in every later frame: stop at once.
+  if (i % 30 === 0 && !(await page.evaluate(() => !!document.querySelector(".film")))) throw new Error(`the film crashed at t=${t.toFixed(3)}`);
   const jpg = await page.screenshot({ type: "jpeg", quality: 93 });
   if (!ff.stdin.write(jpg)) await new Promise((r) => ff.stdin.once("drain", r));
   if (i % (FPS * 5) === 0) log(`t=${t.toFixed(1)}s  ${i}/${frames}  ${((Date.now() - started) / 1000).toFixed(0)}s elapsed`);

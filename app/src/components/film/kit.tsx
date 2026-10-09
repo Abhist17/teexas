@@ -638,7 +638,7 @@ export function Words({
 }) {
   if (t < at - 0.01 || t > out + 0.6) return null;
   const words = text.split(" ");
-  const fadeOut = 1 - prog(t, out, out + 0.45);
+  const fadeOut = Number.isFinite(out) ? 1 - prog(t, out, out + 0.45) : 1;
   let gold = false;
   return (
     <div
