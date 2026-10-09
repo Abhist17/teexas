@@ -2,9 +2,10 @@
 // the invite link on a phone and picks his own buy-in, they play, Bob leaves
 // and his chips are paid back to his wallet.
 //   node scripts/cash-ui.mjs [baseUrl] [outDir]      (local stack + next dev)
+// Devnet: FUND_FROM=~/.config/solana/id.json funds the guest wallets (and gets the rest back).
 import { chromium } from "playwright-core";
 import fs from "fs";
-import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
+import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 
 const BASE = process.argv[2] ?? "http://localhost:3100";
 const OUT = process.argv[3] ?? ".localnet/cash-ui";
@@ -12,7 +13,9 @@ fs.mkdirSync(OUT, { recursive: true });
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const checks = [];
 const check = (name, ok) => (checks.push([name, ok]), log(ok ? "PASS" : "FAIL", name));
-const conn = new Connection(process.env.RPC ?? "http://localhost:8899", "confirmed");
+const conn = new Connection(process.env.RPC ?? (process.env.FUND_FROM ? "https://api.devnet.solana.com" : "http://localhost:8899"), "confirmed");
+const funder = process.env.FUND_FROM ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(process.env.FUND_FROM, "utf8")))) : null;
+const guests = [];
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true });
 const errors = [];
 
@@ -20,6 +23,13 @@ async function player(name, viewport) {
   const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
+  if (funder) {
+    // The test funds its own wallets: keep the site's free-SOL top-ups out of the balance checks.
+    await page.route("**/api/faucet", (r) => r.fulfill({ status: 429, body: "{}" }));
+    await page.route("https://api.devnet.solana.com/**", (r) =>
+      /requestAirdrop/.test(r.request().postData() ?? "") ? r.fulfill({ status: 429, body: "{}" }) : r.continue(),
+    );
+  }
   page.on("console", (m) => m.type() === "error" && !/favicon|404|websocket/i.test(m.text()) && log(`[${name} console]`, m.text().slice(0, 300)));
   return page;
 }
@@ -29,8 +39,12 @@ async function connectGuest(page) {
   await page.waitForTimeout(800);
   const secret = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(":guest-wallet")))));
   const kp = Keypair.fromSecretKey(Uint8Array.from(secret));
-  const sig = await conn.requestAirdrop(kp.publicKey, 2 * LAMPORTS_PER_SOL);
-  await conn.confirmTransaction(sig, "confirmed");
+  guests.push(kp);
+  if (funder) {
+    await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: funder.publicKey, toPubkey: kp.publicKey, lamports: 0.15 * LAMPORTS_PER_SOL })), [funder]);
+  } else {
+    await conn.confirmTransaction(await conn.requestAirdrop(kp.publicKey, 2 * LAMPORTS_PER_SOL), "confirmed");
+  }
   await page.waitForTimeout(1500);
   return kp;
 }
@@ -109,7 +123,9 @@ const after = await conn.getBalance(bobKey.publicKey);
 // Paid: chips × chip value; buy-in cost and fees went out, rent and session leftovers came back.
 const chipValue = Math.round(0.01 * LAMPORTS_PER_SOL / 1500);
 log(`Bob: before ${before}, after ${after}, chips out ${chipsOut}, chip value ${chipValue}`);
-check("Bob's wallet got his chips back (within fees)", Math.abs(after - before - (chipsOut - 800) * chipValue) < 0.003 * LAMPORTS_PER_SOL);
+// Fees: locally ~0.002 SOL (mostly the one-time leaderboard record); devnet adds ~0.005 SOL for delegation and commits.
+const feeAllowance = (funder ? 0.01 : 0.003) * LAMPORTS_PER_SOL;
+check("Bob's wallet got his chips back (within fees)", Math.abs(after - before - (chipsOut - 800) * chipValue) < feeAllowance);
 check("Alice keeps playing alone", await alice.getByText("Waiting for another player to sit down").isVisible({ timeout: 30000 }).catch(() => false));
 await alice.screenshot({ path: `${OUT}/7-alice-alone.png` });
 
@@ -167,6 +183,13 @@ check("the absent player's wallet received his chips", afterAfk > beforeAfk);
 await alice.screenshot({ path: `${OUT}/9-after-afk.png` });
 
 log(errors.length ? `page errors:\n${errors.join("\n")}` : "no page errors");
+// Devnet: send what's left in the guest wallets back to the funder.
+if (funder) {
+  for (const g of guests) {
+    const bal = await conn.getBalance(g.publicKey).catch(() => 0);
+    if (bal > 10_000) await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: g.publicKey, toPubkey: funder.publicKey, lamports: bal - 5000 })), [g]).catch(() => {});
+  }
+}
 const failed = checks.filter(([, ok]) => !ok);
 log(`${checks.length - failed.length}/${checks.length} checks passed`);
 await browser.close();
