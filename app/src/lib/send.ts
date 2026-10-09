@@ -2,10 +2,10 @@
 
 import type { WalletContextState } from "@solana/wallet-adapter-react";
 import {
+  Connection,
   LAMPORTS_PER_SOL,
   SendTransactionError,
   Transaction,
-  type Connection,
   type TransactionInstruction,
 } from "@solana/web3.js";
 import { submitRaw } from "@teexas/sdk";
@@ -85,9 +85,17 @@ export async function signAndSend(
   }
 }
 
+/** Solana's own devnet faucet. Called from the player's browser, so each player uses their own IP's allowance. */
+const PUBLIC_DEVNET_RPC = "https://api.devnet.solana.com";
+
+/** Resolve with `p`, or reject after `ms`. */
+const within = <T,>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+
 /**
- * Get test SOL: our faucet first (instant, 0.1 SOL), then the cluster airdrop.
- * Throws a FriendlyError when both are unavailable.
+ * Get test SOL. First the cluster's own airdrop, requested from the player's
+ * browser (their IP, their allowance, free for everyone); then our faucet
+ * (0.1 SOL) as a fallback. Throws a FriendlyError when both are unavailable.
  */
 export async function airdrop(connection: Connection, wallet: WalletContextState, sol = 1) {
   if (!wallet.publicKey) return;
@@ -95,17 +103,26 @@ export async function airdrop(connection: Connection, wallet: WalletContextState
   if (!faucetOpen()) {
     throw new FriendlyError("The free test SOL window has closed. Get devnet SOL at faucet.solana.com.", "failed");
   }
+  const to = wallet.publicKey;
+  const before = await connection.getBalance(to, "confirmed").catch(() => 0);
+  try {
+    const cluster = NETWORK === "devnet" ? new Connection(PUBLIC_DEVNET_RPC, "confirmed") : connection;
+    const sig = await within(cluster.requestAirdrop(to, sol * LAMPORTS_PER_SOL), 6000);
+    await within(cluster.confirmTransaction(sig, "confirmed"), 15000);
+    // Our RPC may lag the public one by a moment.
+    for (let i = 0; i < 10 && (await connection.getBalance(to, "confirmed").catch(() => 0)) <= before; i++) {
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    return;
+  } catch {
+    /* rate-limited or dry: use our faucet */
+  }
   const res = await fetch("/api/faucet", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ address: wallet.publicKey.toBase58() }),
+    body: JSON.stringify({ address: to.toBase58() }),
   }).catch(() => null);
   if (res?.ok) return;
-  try {
-    const sig = await connection.requestAirdrop(wallet.publicKey, sol * LAMPORTS_PER_SOL);
-    await connection.confirmTransaction(sig, "confirmed");
-  } catch {
-    const body = (await res?.json().catch(() => null)) as { error?: string } | null;
-    throw new FriendlyError(body?.error ?? "The faucet is busy right now. Use faucet.solana.com instead.", "failed");
-  }
+  const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+  throw new FriendlyError(body?.error ?? "The faucet is busy right now. Use faucet.solana.com instead.", "failed");
 }

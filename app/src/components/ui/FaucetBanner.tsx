@@ -23,7 +23,7 @@ function useCountdown() {
   return { open: faucetOpen(now), label, ready: true };
 }
 
-/** Card-room banner: claim free test SOL during launch week, or where to get it after. */
+/** Card-room banner: claim free test SOL while the faucet is open, or where to get it after. */
 export function FaucetBanner() {
   const { connection } = useConnection();
   const wallet = useWallet();
@@ -64,9 +64,9 @@ export function FaucetBanner() {
   return (
     <div className="mt-8 bg-navy text-paper px-5 py-4 flex flex-wrap items-center justify-between gap-4 border-2 border-ink">
       <div>
-        <div className="t-label text-brass-light">Launch week · free test SOL</div>
+        <div className="t-label text-brass-light">Free test SOL this month</div>
         <p className="text-[17px] mt-1">
-          Every wallet can claim {FAUCET_DRIP_SOL} test SOL to play, free. <span className="text-paper/70">Closes in {label}.</span>
+          Every wallet can claim test SOL to play, free (at least {FAUCET_DRIP_SOL} SOL). <span className="text-paper/70">Closes in {label}.</span>
         </p>
         {msg && <p className={`text-[14px] mt-1 ${state === "error" ? "text-[#ff8b78]" : "text-mint"}`}>{msg}</p>}
       </div>
@@ -77,13 +77,13 @@ export function FaucetBanner() {
   );
 }
 
-/** Slim announcement bar for the landing page during launch week. */
+/** Slim announcement bar for the landing page while the faucet is open. */
 export function LaunchBar() {
   const { open, label, ready } = useCountdown();
   if (!ready || !open) return null;
   return (
     <Link href="/lobby" className="block bg-seal text-paper text-center py-2 px-4 t-label !text-[11px] hover:bg-seal-deep transition-colors">
-      Launch week · free test SOL for every player · closes in {label} · Play now →
+      Free test SOL for every player this month · closes in {label} · Play now →
     </Link>
   );
 }
