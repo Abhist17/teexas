@@ -13,7 +13,11 @@
  *
  *   npx ts-node --transpile-only scripts/keeper.ts --network devnet \
  *     [--payer ~/.config/solana/id.json | --payer-env KEEPER_SECRET_KEY] \
- *     [--table <id>] [--grace 20] [--minutes 9] [--once]
+ *     [--table <id>] [--grace 20] [--minutes 9] [--once] [--refill <faucet address>]
+ *
+ * --refill keeps the app's free test-SOL faucet stocked: every 10 minutes, if
+ * it holds less than 6 SOL, the keeper asks the cluster's own airdrop for
+ * more (from wherever the keeper runs, e.g. a fresh GitHub runner).
  */
 import { BN } from "@coral-xyz/anchor";
 import { Connection, Keypair } from "@solana/web3.js";
@@ -45,6 +49,8 @@ const only = arg("table");
 const once = process.argv.includes("--once");
 const grace = Number(arg("grace") ?? (once ? 0 : 20));
 const stopAt = arg("minutes") ? Date.now() + Number(arg("minutes")) * 60_000 : Infinity;
+const refill = arg("refill");
+const REFILL_TARGET = 6 * 1e9;
 
 function loadPayer(): Keypair | null {
   const env = arg("payer-env");
@@ -122,10 +128,30 @@ async function stepBase(tee: Connection, t: TableState) {
   }
 }
 
+/** Top the faucet up from the cluster airdrop (devnet only). */
+async function refillFaucet() {
+  if (!refill || network !== "devnet") return;
+  const faucet = new (await import("@solana/web3.js")).PublicKey(refill);
+  const pub = new Connection("https://api.devnet.solana.com", "confirmed");
+  const bal = await pub.getBalance(faucet).catch(() => null);
+  if (bal === null || bal >= REFILL_TARGET) return;
+  for (const sol of [2, 1]) {
+    try {
+      const sig = await pub.requestAirdrop(faucet, sol * 1e9);
+      await pub.confirmTransaction(sig, "confirmed");
+      log(`faucet refilled: +${sol} SOL (had ${(bal / 1e9).toFixed(2)})`);
+      return;
+    } catch (e) {
+      if (sol === 1) log(`faucet refill refused: ${short(e)}`);
+    }
+  }
+}
+
 async function main() {
   const tee = (await teeConnection(network, keypairSigner(crank))).connection;
   log(`keeper on ${network} as ${crank.publicKey.toBase58()}${payer ? `, paying with ${payer.publicKey.toBase58()}` : ""}, grace ${grace}s`);
   let lastBaseScan = 0;
+  let lastRefill = 0;
   while (Date.now() < stopAt) {
     // Games inside the rollup.
     const live = only
@@ -167,6 +193,10 @@ async function main() {
             .catch((e) => log(`table ${k.tableId}: cash-out failed ${short(e)}`));
         }
       }
+    }
+    if (refill && Date.now() - lastRefill > 10 * 60_000) {
+      lastRefill = Date.now();
+      await refillFaucet();
     }
     if (once) break;
     await new Promise((r) => setTimeout(r, 1500));

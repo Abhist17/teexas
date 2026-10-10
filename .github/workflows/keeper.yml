@@ -3,7 +3,8 @@
 # so each run keeps the keeper alive for ~5h50m and a new run is scheduled every
 # 6 hours: near-constant coverage. Minutes are free for public repositories. It only touches tables nobody has moved for 20 seconds, so it
 # never races players. KEEPER_SECRET_KEY is a devnet-only key that pays the
-# small Solana fees for settling and closing tables.
+# small Solana fees for settling and closing tables. --refill keeps the app's
+# free test-SOL faucet (public address) topped up from the devnet airdrop.
 name: keeper
 
 on:
@@ -27,6 +28,6 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile --ignore-scripts
       - name: Keeper
-        run: npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer-env KEEPER_SECRET_KEY --minutes 348
+        run: npx ts-node --transpile-only scripts/keeper.ts --network devnet --payer-env KEEPER_SECRET_KEY --minutes 348 --refill 6GAKZHYawPUnkL8juN59DqiHmC7qgBwP2jWbug7sCquG
         env:
           KEEPER_SECRET_KEY: ${{ secrets.KEEPER_SECRET_KEY }}

@@ -1,8 +1,11 @@
 /**
  * Test-SOL faucet so first-time players can sit down instantly.
  *
- * Devnet/localnet only. Sends DRIP (0.1 SOL) to wallets holding less than LOW, at most
- * once per wallet per 12 hours and a few times per IP per hour. The paying key
+ * Devnet/localnet only. Sends DRIP (0.1 SOL) to wallets holding less than LOW,
+ * at most once per wallet every 45 minutes. A group of friends on one Wi-Fi
+ * shares an IP, so the per-IP limit is generous; an hourly budget per server
+ * instance keeps a script from draining it. The keeper refills the faucet
+ * from the cluster airdrop around the clock (scripts/keeper.ts --refill). The paying key
  * comes from FAUCET_SECRET_KEY (JSON byte array or base58) and never reaches
  * the browser.
  */
@@ -17,13 +20,18 @@ export const dynamic = "force-dynamic";
 const DRIP = 0.1 * LAMPORTS_PER_SOL;
 const REFILL_BELOW = 2 * LAMPORTS_PER_SOL;
 const LOW = 0.05 * LAMPORTS_PER_SOL;
-const WALLET_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+const WALLET_COOLDOWN_MS = 45 * 60 * 1000;
 const IP_WINDOW_MS = 60 * 60 * 1000;
-const IP_MAX = 6;
+const IP_MAX = 30;
+/** At most this much SOL leaves the faucet per hour (per server instance). */
+const HOURLY_BUDGET = 4 * LAMPORTS_PER_SOL;
+/** Below this the faucet keeps what it has for the next refill. */
+const RESERVE = 0.3 * LAMPORTS_PER_SOL;
 
 // Best-effort limits; a serverless instance keeps these while it is warm.
 const byWallet = new Map<string, number>();
 const byIp = new Map<string, number[]>();
+const sent: number[] = [];
 
 function faucetKey(): Keypair | null {
   const raw = process.env.FAUCET_SECRET_KEY?.trim();
@@ -54,9 +62,15 @@ export async function POST(request: Request) {
   const ip = (request.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
   const now = Date.now();
   const recent = (byIp.get(ip) ?? []).filter((t) => now - t < IP_WINDOW_MS);
-  if (recent.length >= IP_MAX) return reply(429, { error: "Too many requests from this network. Try again in an hour." });
+  const busy = "Lots of players just claimed. Try again in a few minutes, or get devnet SOL at faucet.solana.com.";
+  if (recent.length >= IP_MAX) return reply(429, { error: busy });
   const last = byWallet.get(address.toBase58());
-  if (last && now - last < WALLET_COOLDOWN_MS) return reply(429, { error: "This wallet was topped up recently." });
+  if (last && now - last < WALLET_COOLDOWN_MS) {
+    const mins = Math.ceil((WALLET_COOLDOWN_MS - (now - last)) / 60_000);
+    return reply(429, { error: `This wallet was topped up recently. More in ${mins} min, or get devnet SOL at faucet.solana.com.` });
+  }
+  while (sent.length && now - sent[0] > IP_WINDOW_MS) sent.shift();
+  if (sent.length * DRIP >= HOURLY_BUDGET) return reply(429, { error: busy });
 
   const connection = new Connection(BASE_RPC, "confirmed");
   const balance = await connection.getBalance(address);
@@ -65,7 +79,7 @@ export async function POST(request: Request) {
   const payer = faucetKey();
   try {
     let signature: string;
-    if (payer && (await connection.getBalance(payer.publicKey)) > DRIP + 10_000) {
+    if (payer && (await connection.getBalance(payer.publicKey)) > DRIP + RESERVE) {
       // Re-broadcast until confirmed: devnet drops transactions under load.
       const latest = await connection.getLatestBlockhash("confirmed");
       const tx = new Transaction({ feePayer: payer.publicKey, ...latest }).add(
@@ -80,6 +94,7 @@ export async function POST(request: Request) {
     }
     byWallet.set(address.toBase58(), now);
     byIp.set(ip, [...recent, now]);
+    sent.push(now);
     // Keep the faucet itself topped up from the cluster airdrop (best effort, not awaited by the player).
     if (payer) {
       connection

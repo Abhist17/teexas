@@ -55,7 +55,8 @@ export function CreateTable() {
   const [game, setGame] = useState<"cash" | "sng">("cash");
   const cashGame = game === "cash";
   const [seats, setSeats] = useState(4);
-  const [buyIn, setBuyIn] = useState(PAID_TABLES ? 0.05 : 0);
+  // Small stakes by default, so a player's test SOL lasts for many games.
+  const [buyIn, setBuyIn] = useState(PAID_TABLES ? 0.01 : 0);
   const [speed, setSpeed] = useState(6);
   const [clock, setClock] = useState(30);
   const [stack, setStack] = useState(1500);
