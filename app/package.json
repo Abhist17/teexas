@@ -15,6 +15,7 @@
     "@solana/wallet-adapter-react": "^0.15.39",
     "@solana/web3.js": "^1.98.0",
     "@teexas/sdk": "0.1.0",
+    "@vercel/analytics": "1.5.0",
     "buffer": "^6.0.3",
     "motion": "^12.23.0",
     "next": "16.3.8",

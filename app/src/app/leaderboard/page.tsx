@@ -10,6 +10,7 @@ import { Nav } from "@/components/ui/Nav";
 import { alias, chips, ordinal, sol } from "@/lib/format";
 import { useNames } from "@/lib/useNames";
 import { handsDealt, rankHumans, rankPractice, useStats } from "@/lib/useStats";
+import { isStale } from "@/lib/useTables";
 
 type Board = "humans" | "robots";
 
@@ -64,12 +65,18 @@ export default function Leaderboard() {
             ),
           )}
         </dl>
-        {stats && stats.live.length > 0 && (
-          <p className="mt-3 t-label !text-[11px] text-note flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#4caf7d] animate-pulse" />
-            {stats.live.length} table{stats.live.length > 1 ? "s" : ""} playing inside the TEE right now
-          </p>
-        )}
+        {stats && (() => {
+          // Tables with a move in the last 20 minutes, and the people (not robots) at them.
+          const live = stats.live.filter((t) => !isStale(t));
+          const people = live.reduce((n, t) => n + t.seats.filter((s) => s.status !== "empty" && s.status !== "busted" && !s.player.equals(s.sessionKey)).length, 0);
+          if (!live.length) return null;
+          return (
+            <p className="mt-3 t-label !text-[11px] text-note flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#4caf7d] animate-pulse" />
+              Live now: {people} {people === 1 ? "player" : "players"} at {live.length} table{live.length > 1 ? "s" : ""} inside the TEE
+            </p>
+          );
+        })()}
 
         <div className="mt-12 flex flex-wrap items-end justify-between gap-4 border-b-2 border-ink">
           <div className="flex items-center gap-1" role="tablist">
