@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Nav } from "@/components/ui/Nav";
 import { cardParams, placeLine } from "@/lib/share";
@@ -16,7 +17,12 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const q = toQuery(await searchParams);
   const r = cardParams(q);
   const title = r.place === 1 ? `${r.name} won a Teexas table` : `${r.name} finished ${placeLine(r.place, r.players)} at Teexas`;
-  const image = `/api/card?${q.toString()}`;
+  // The card on the same host the link was shared from, where the game has
+  // already rendered it into the CDN cache (X gives up on slow images).
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const image = `${host ? `${proto}://${host}` : ""}/api/card?${q.toString()}`;
   return {
     title,
     description: "Poker where nobody can see your cards. Not even the house.",

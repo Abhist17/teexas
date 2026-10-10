@@ -575,6 +575,14 @@ function Results({
           practice,
         }
       : null;
+  // Render the share card into the CDN cache now, so X finds it at once when
+  // the post goes out (X shows a plain text link if the image is slow).
+  const shareKey = share ? shareQuery(share) : "";
+  useEffect(() => {
+    if (!shareKey) return;
+    fetch(`/api/card?${shareKey}`).catch(() => {});
+    fetch(`/r?${shareKey}`).catch(() => {});
+  }, [shareKey]);
   return (
     <motion.div
       initial={{ opacity: 0 }}
