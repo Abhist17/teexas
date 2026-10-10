@@ -1,8 +1,12 @@
 "use client";
 
+import { currentFreeroll } from "@teexas/sdk";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { FREEROLL_TIME } from "@/lib/config";
+import { countdown, freerollWhen } from "@/lib/useFreerolls";
+import { FilmButton } from "./Film";
 import { PlayingCard } from "../cards/PlayingCard";
 import { Rosette } from "../brand/Rosette";
 import { Seal } from "../brand/Seal";
@@ -11,8 +15,19 @@ import { Stop } from "../brand/Stop";
 const ACE_SPADES = 3 * 13 + 12;
 const KING_SPADES = 3 * 13 + 11;
 
-export function Hero() {
+/** People at tables right now (null while loading). */
+export type Live = { players: number; tables: number } | null;
+
+export function Hero({ live = null }: { live?: Live }) {
   const [mine, setMine] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const fr = currentFreeroll(now ?? 0, FREEROLL_TIME);
+  const when = now ? freerollWhen(fr.startsAt, now) : null;
   return (
     <section className="relative mx-auto max-w-[1360px] px-4 sm:px-8 pt-6 sm:pt-10 pb-16 sm:pb-24">
       <div className="t-label text-ink-faint">Trustless Texas Hold&apos;em on Solana</div>
@@ -35,13 +50,35 @@ export function Hero() {
             to you alone. The deck is encrypted to <em>no one</em>. Every shuffle is provably random and every pot
             settles on-chain.
           </p>
-          <div className="mt-9 flex flex-col sm:flex-row sm:flex-wrap gap-4">
+          <div className="mt-9 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-4">
             <Link href="/lobby" className="btn btn-ink">
               Take a seat <span aria-hidden>→</span>
             </Link>
             <Link href="/lobby?practice=1" className="btn btn-paper">
               Practice vs. robots
             </Link>
+            <FilmButton className="group flex items-center gap-3 t-label !text-[12px] text-ink hover:text-seal transition-colors self-start sm:self-auto">
+              <span className="w-10 h-10 rounded-full border-2 border-ink flex items-center justify-center text-[13px] pl-0.5 group-hover:bg-seal group-hover:text-paper group-hover:border-seal transition-colors">
+                ▶
+              </span>
+              Watch the film · 90 s
+            </FilmButton>
+          </div>
+          {/* Right now: people at tables, and the next free-roll. */}
+          <div className="mt-7 flex flex-wrap gap-2.5">
+            {live && live.players > 0 && (
+              <Link href="/lobby" className="flex items-center gap-2 t-label !text-[11px] border border-ink/50 bg-paper px-3 py-2 hover:border-ink">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#4caf7d] animate-pulse" />
+                {live.players} {live.players === 1 ? "player" : "players"} at {live.tables} {live.tables === 1 ? "table" : "tables"} right now
+              </Link>
+            )}
+            {when && (
+              <Link href="/lobby" className="flex items-center gap-2 t-label !text-[11px] border border-ink/50 bg-paper px-3 py-2 hover:border-ink">
+                <span className="text-seal">♠</span>
+                Daily free-roll · {when.day.toLowerCase()} {when.time}
+                {now && fr.startsAt > now ? ` · in ${countdown(fr.startsAt - now)}` : ""}
+              </Link>
+            )}
           </div>
           <dl className="mt-10 grid grid-cols-3 max-w-[520px] border-t border-ink/80">
             {[

@@ -24,6 +24,9 @@ export default function FilmPage() {
   const [mounted, setMounted] = useState(false);
   const [fit, setFit] = useState(1);
   const playing = useRef(false);
+  /** Play mode: idle (show the play button), loading (rendering the score), playing, ended. */
+  const [mode, setMode] = useState<"off" | "idle" | "loading" | "playing" | "ended">("off");
+  const startRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     drawRosettesNow();
@@ -51,25 +54,29 @@ export default function FilmPage() {
 
     if (q.get("play")) {
       playing.current = true;
-      let ctx: AudioContext | null = null;
-      const start = async () => {
-        window.removeEventListener("pointerdown", start);
-        const wav = await renderScoreWav();
-        ctx = new AudioContext();
-        const buf = await ctx.decodeAudioData(Uint8Array.from(atob(wav), (ch) => ch.charCodeAt(0)).buffer);
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        src.connect(ctx.destination);
-        const t0 = ctx.currentTime + 0.1;
-        src.start(t0);
+      setMode("idle");
+      setT(24.6); // the poster frame: the gold mark and the wordmark
+      // The score, rendered once by scripts/film-render.mjs and mastered (-15 LUFS).
+      const audio = new Audio("/film-score.m4a");
+      audio.preload = "auto";
+      startRef.current = async () => {
+        setMode("loading");
+        audio.currentTime = 0;
+        try {
+          await audio.play();
+        } catch {
+          setMode("idle");
+          return;
+        }
+        setMode("playing");
         const tick = () => {
-          if (!ctx) return;
-          setT(Math.max(0, ctx.currentTime - t0));
-          if (ctx.currentTime - t0 < DURATION) requestAnimationFrame(tick);
+          const now = audio.currentTime;
+          setT(Math.max(0, Math.min(DURATION - 0.01, now)));
+          if (!audio.ended && now < DURATION) requestAnimationFrame(tick);
+          else setMode("ended");
         };
         tick();
       };
-      window.addEventListener("pointerdown", start);
     }
     return () => window.removeEventListener("resize", resize);
   }, []);
@@ -80,9 +87,47 @@ export default function FilmPage() {
   return (
     <div style={{ background: "#000", width: "100vw", height: "100vh", overflow: "hidden" }}>
       <style>{`.film *, .film *::before, .film *::after { transition: none !important; animation: none !important; } nextjs-portal { display: none !important; }`}</style>
-      <div style={{ width: W, height: H, transform: `scale(${fit})`, transformOrigin: "0 0" }}>
+      <div style={{ position: "absolute", left: (window.innerWidth - W * fit) / 2, top: (window.innerHeight - H * fit) / 2, width: W, height: H, transform: `scale(${fit})`, transformOrigin: "0 0" }}>
         <Film t={t} portrait={portrait} />
       </div>
+      {(mode === "idle" || mode === "loading" || mode === "ended") && (
+        <button
+          onClick={() => mode !== "loading" && startRef.current()}
+          aria-label="Play the film with sound"
+          style={{
+            position: "fixed",
+            inset: 0,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            paddingBottom: "8vh",
+            background: "linear-gradient(180deg, transparent 55%, rgba(0,0,0,.65))",
+            color: "#f8f2e4",
+            border: 0,
+            cursor: mode === "loading" ? "progress" : "pointer",
+          }}
+        >
+          <span
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 14,
+              background: "#a73827",
+              border: "1.5px solid #17140f",
+              boxShadow: "4px 5px 0 #17140f",
+              padding: "14px 26px",
+              fontFamily: "var(--font-shoulders), sans-serif",
+              fontWeight: 800,
+              fontSize: 22,
+              letterSpacing: "0.06em",
+              textTransform: "uppercase",
+            }}
+          >
+            {mode === "loading" ? "Loading…" : mode === "ended" ? "▶  Play again" : "▶  Play the film · 90 s · sound on"}
+          </span>
+        </button>
+      )}
     </div>
   );
 }

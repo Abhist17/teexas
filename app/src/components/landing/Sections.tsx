@@ -57,7 +57,7 @@ const EXHIBITS = [
     n: "03",
     word: "Settled",
     title: "Paid by Solana, not by us",
-    body: "Buy-ins sit in a program vault on Solana. When one player holds every chip, the table returns to Solana, secrets are wiped, and the vault pays the winners automatically.",
+    body: "Buy-ins sit in a program vault on Solana. When a tournament ends, or you leave a cash game, secrets are wiped, the table reports back to Solana, and the vault pays out automatically.",
     tag: "Base-layer escrow",
   },
 ];
@@ -188,10 +188,10 @@ export function Admission() {
           <div className="p-8 sm:p-12 relative overflow-hidden">
             <Rosette seed="admit" variant="lace" className="absolute -left-40 -bottom-40 w-[520px] h-[520px] text-brass-light/15" />
             <div className="relative">
-              <div className="t-label text-brass-light">The Teexas card room</div>
-              <h2 className="t-inline text-[clamp(52px,8vw,112px)] mt-4">Sit &amp; Go</h2>
+              <div className="t-label text-brass-light">The Teexas card room · open now</div>
+              <h2 className="t-inline text-[clamp(52px,8vw,112px)] mt-4">Take a seat</h2>
               <p className="mt-4 text-[19px] max-w-[40ch] text-paper/80">
-                Two to six players, escalating blinds, winner takes the vault. Bring friends, or warm up against the house robots.
+                Cash games, Sit &amp; Go, a free-roll every night and five robots to practise on. Free to play, and nobody sees your cards.
               </p>
               <div className="mt-8 flex flex-wrap gap-4">
                 <Link href="/lobby" className="btn btn-seal">
@@ -238,8 +238,14 @@ export function Footer() {
           <Link className="block hover:text-seal" href="/lobby">
             Card room
           </Link>
+          <Link className="block hover:text-seal" href="/leaderboard">
+            Leaderboard
+          </Link>
           <Link className="block hover:text-seal" href="/#proof">
             Proof of fairness
+          </Link>
+          <Link className="block hover:text-seal" href="/film?play=1">
+            The film
           </Link>
           <Link className="block hover:text-seal" href="/pitch">
             Pitch deck
