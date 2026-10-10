@@ -316,6 +316,47 @@ export function toTableState(address: PublicKey, raw: any): TableState {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Daily free-roll: one free six-seat Sit & Go a day, at a fixed time.
+// Its table id is derived from the date, so everyone finds the same table and
+// the results stay on-chain as a history (free-roll tables are never closed).
+// ---------------------------------------------------------------------------
+
+export const FREEROLL_BASE = 9_000_000_000_000;
+/** Start time, UTC (15:30 UTC = 9:00 PM in India). */
+export const FREEROLL_UTC = { hour: 15, minute: 30 };
+export const FREEROLL_PARAMS = { buyIn: 0, startingStack: 1500, smallBlind: 10, blindIncreaseHands: 5, turnTime: 30, maxPlayers: 6 };
+/** Points by finishing place, for the free-roll standings. */
+export const FREEROLL_POINTS = [0, 10, 6, 4, 3, 2, 1];
+
+export const isFreeroll = (tableId: BN | number | string) => {
+  const n = Number(tableId.toString());
+  return n > FREEROLL_BASE && n < FREEROLL_BASE + 100_000_000;
+};
+/** The free-roll of a UTC calendar day. */
+export function freerollOfDay(day: Date, utc = FREEROLL_UTC) {
+  const y = day.getUTCFullYear();
+  const m = day.getUTCMonth();
+  const d = day.getUTCDate();
+  return {
+    tableId: new BN(FREEROLL_BASE + y * 10_000 + (m + 1) * 100 + d),
+    startsAt: Date.UTC(y, m, d, utc.hour, utc.minute),
+  };
+}
+/** Today's free-roll until three hours after its start, then tomorrow's. */
+export function currentFreeroll(now = Date.now(), utc = FREEROLL_UTC) {
+  const today = freerollOfDay(new Date(now), utc);
+  return now < today.startsAt + 3 * 3600_000 ? today : freerollOfDay(new Date(now + 24 * 3600_000), utc);
+}
+/** When a free-roll table starts (from its id). */
+export function freerollStartsAt(tableId: BN | number | string, utc = FREEROLL_UTC) {
+  const n = Number(tableId.toString()) - FREEROLL_BASE;
+  const y = Math.floor(n / 10_000);
+  const m = Math.floor((n % 10_000) / 100) - 1;
+  const d = n % 100;
+  return Date.UTC(y, m, d, utc.hour, utc.minute);
+}
+
 /** Cash tables: fixed blinds, no places; players buy in, sit and leave whenever they like. */
 export const isCash = (t: Pick<TableState, "blindIncreaseHands">) => t.blindIncreaseHands === 0;
 /** Lamports one chip is worth at a cash table (0 at a free table). */
@@ -530,6 +571,27 @@ export class TeexasClient {
   }
 
   /** Chosen names for `players`, keyed by wallet (base58); missing ones are absent. */
+  /** Every chosen name (Profile accounts): for finding a player by name. */
+  async listProfiles(connection: Connection): Promise<{ player: PublicKey; name: string }[]> {
+    const disc = (idlJson as { accounts: { name: string; discriminator: number[] }[] }).accounts.find(
+      (a) => a.name === "Profile",
+    )!.discriminator;
+    const accounts = await connection.getProgramAccounts(PROGRAM_ID, {
+      commitment: "confirmed",
+      filters: [{ memcmp: { offset: 0, bytes: bs58Encode(Uint8Array.from(disc)) } }],
+    });
+    const out: { player: PublicKey; name: string }[] = [];
+    for (const { account } of accounts) {
+      try {
+        const p = this.program.coder.accounts.decode("profile", account.data);
+        out.push({ player: p.player, name: Buffer.from((p.name as number[]).slice(0, p.nameLen)).toString("utf8") });
+      } catch {
+        /* skip */
+      }
+    }
+    return out;
+  }
+
   async fetchNames(connection: Connection, players: PublicKey[]): Promise<Record<string, string>> {
     const out: Record<string, string> = {};
     if (!players.length) return out;

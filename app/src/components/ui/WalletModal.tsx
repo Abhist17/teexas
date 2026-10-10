@@ -236,6 +236,11 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
             </button>
             <div className="t-label text-ink-faint">{wallet?.adapter.name}</div>
             <NameEditor />
+            {publicKey && (
+              <a href={`/p/${publicKey.toBase58()}`} className="mt-1 inline-block t-label !text-[10px] text-seal underline">
+                Your profile →
+              </a>
+            )}
             <button
               className="mt-2 block w-full text-left t-num text-[12px] break-all hover:text-seal"
               onClick={() => {

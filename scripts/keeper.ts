@@ -31,6 +31,7 @@ import {
   dealableCount,
   isBetting,
   isCash,
+  isFreeroll,
   keypairSigner,
   readonlyProgram,
   sendIxs,
@@ -121,7 +122,8 @@ async function stepBase(tee: Connection, t: TableState) {
         .then(() => log(`table ${t.tableId}: hands returned`))
         .catch((e) => log(`table ${t.tableId}: release failed ${short(e)}`));
     }
-  } else if (payer) {
+  } else if (payer && !isFreeroll(t.tableId)) {
+    // Free-roll tables stay open: they are the free-roll's results history.
     await sendIxs(base, [await client.closeTableIx(payer.publicKey, t)], [payer])
       .then(() => log(`table ${t.tableId}: closed, rent refunded`))
       .catch((e) => log(`table ${t.tableId}: close failed ${short(e)}`));

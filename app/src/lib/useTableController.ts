@@ -18,7 +18,9 @@ import {
   handPda,
   isAlive,
   isBetting,
+  freerollStartsAt,
   isCash,
+  isFreeroll,
   tablePda,
   sendIxs,
   chatCode,
@@ -31,7 +33,7 @@ import {
   type TableState,
 } from "@teexas/sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HAND_RENT, SESSION_FUNDING, STATS_RENT, TICKET_RENT } from "./config";
+import { FREEROLL_TIME, HAND_RENT, SESSION_FUNDING, STATS_RENT, TICKET_RENT } from "./config";
 import { signAndSend } from "./send";
 import { equity } from "./poker";
 import { getOrCreateSessionKey, rememberTable, viewerKey } from "./storage";
@@ -481,7 +483,8 @@ export function useTableController(
           },
         };
       } else if (view.layer === "base" && !spectator) {
-        if (t.status === "lobby" && t.seated === t.maxPlayers) {
+        const freerollDue = isFreeroll(t.tableId) && t.seated >= 2 && Date.now() >= freerollStartsAt(t.tableId, FREEROLL_TIME);
+        if (t.status === "lobby" && (t.seated === t.maxPlayers || freerollDue)) {
           task = { key: `start-${t.seq}`, label: "Delegating the table to the TEE", run: () => startAndDelegate(base, client, t, signer, emit) };
         } else if (t.status === "finished" && !t.paid) {
           task = {
@@ -489,7 +492,7 @@ export function useTableController(
             label: "Paying the winners from the vault",
             run: async () => emit("tx", "Prize pool settled on Solana", await sendIxs(base, [await client.settleIx(signer.publicKey, t)], [signer]), "base"),
           };
-        } else if (t.status === "settled" && !closed.current.has(t.tableId.toString())) {
+        } else if (t.status === "settled" && !isFreeroll(t.tableId) && !closed.current.has(t.tableId.toString())) {
           task = {
             key: `close-${t.tableId}`,
             label: "",

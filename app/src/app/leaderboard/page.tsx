@@ -1,9 +1,9 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import type { PlayerStatsState } from "@teexas/sdk";
+import { currentFreeroll, freerollStartsAt, type PlayerStatsState } from "@teexas/sdk";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Rosette } from "@/components/brand/Rosette";
 import { Footer } from "@/components/landing/Sections";
 import { Nav } from "@/components/ui/Nav";
@@ -11,16 +11,22 @@ import { alias, chips, ordinal, sol } from "@/lib/format";
 import { useNames } from "@/lib/useNames";
 import { handsDealt, rankHumans, rankPractice, useStats } from "@/lib/useStats";
 import { isStale } from "@/lib/useTables";
+import { FREEROLL_TIME } from "@/lib/config";
+import { freerollStandings, freerollWhen, useFreerolls } from "@/lib/useFreerolls";
 
-type Board = "humans" | "robots";
+type Board = "humans" | "robots" | "freeroll";
 
 export default function Leaderboard() {
   const { stats, error } = useStats();
   const { publicKey } = useWallet();
   const [board, setBoard] = useState<Board>("humans");
+  useEffect(() => {
+    const b = new URLSearchParams(window.location.search).get("board");
+    if (b === "freeroll" || b === "robots") setBoard(b);
+  }, []);
 
   const rows = useMemo(() => {
-    if (!stats) return null;
+    if (!stats || board === "freeroll") return null;
     return board === "humans" ? rankHumans(stats.players) : rankPractice(stats.players);
   }, [stats, board]);
   const me = publicKey?.toBase58();
@@ -84,6 +90,7 @@ export default function Leaderboard() {
               [
                 ["humans", "vs. Humans"],
                 ["robots", "vs. Robots"],
+                ["freeroll", "Free-roll"],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -105,7 +112,9 @@ export default function Leaderboard() {
         </div>
         {error && <p className="mt-4 text-seal text-[15px]">Couldn&apos;t reach the cluster: {error}</p>}
 
-        {rows === null ? (
+        {board === "freeroll" ? (
+          <FreerollBoard me={me} />
+        ) : rows === null ? (
           <ul className="mt-6 space-y-2" aria-busy>
             {[0, 1, 2, 3].map((i) => (
               <li key={i} className="h-[64px] border border-ink/30 bg-paper-deep/60 animate-pulse" />
@@ -161,10 +170,10 @@ function Row({ r, rank, board, mine, name }: { r: PlayerStatsState; rank: number
       <span className="flex items-center gap-3 min-w-0">
         <Rosette seed={r.player.toBase58()} variant="medallion" lines={7} className={`w-8 h-8 shrink-0 ${rank === 1 && !mine ? "text-brass-light" : "text-note"}`} />
         <span className="min-w-0">
-          <span className="block truncate font-display font-extrabold uppercase text-[19px] leading-none">
+          <Link href={`/p/${r.player.toBase58()}`} className="block truncate font-display font-extrabold uppercase text-[19px] leading-none hover:underline">
             {name ?? alias(r.player)}
             {mine && <span className="ml-2 t-label !text-[10px] text-seal">You</span>}
-          </span>
+          </Link>
           <span className={`block t-label !text-[10px] mt-1 ${rank === 1 && !mine ? "text-paper/60" : "text-ink-faint"}`}>
             {r.player.toBase58().slice(0, 4)}…{r.player.toBase58().slice(-4)}
             {r.bestPlace === 1 ? " · champion" : ""}
@@ -181,5 +190,80 @@ function Row({ r, rank, board, mine, name }: { r: PlayerStatsState; rank: number
       </span>
       <span className="hidden sm:block t-num text-[15px] text-right">{humans ? (r.wonLamports ? sol(r.wonLamports) : "—") : chips(r.hands)}</span>
     </li>
+  );
+}
+
+/** Daily free-roll: points by finishing place over the last 30 days, and recent winners. */
+function FreerollBoard({ me }: { me?: string }) {
+  const tables = useFreerolls(30);
+  const rows = useMemo(() => (tables ? freerollStandings(tables) : null), [tables]);
+  const done = (tables ?? []).filter((t) => t.status === "finished" || t.status === "settled");
+  const winners = done.map((t) => t.seats.find((s) => s.place === 1)).filter((s): s is NonNullable<typeof s> => !!s);
+  const names = useNames([...(rows ?? []).map((r) => r.player.toBase58()), ...winners.map((s) => s.player.toBase58())]);
+  const next = currentFreeroll(Date.now(), FREEROLL_TIME);
+  const when = freerollWhen(next.startsAt);
+  if (rows === null) {
+    return (
+      <ul className="mt-6 space-y-2" aria-busy>
+        {[0, 1, 2].map((i) => (
+          <li key={i} className="h-[64px] border border-ink/30 bg-paper-deep/60 animate-pulse" />
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <div className="mt-6 grid grid-cols-12 gap-y-8 lg:gap-x-8">
+      <section className="col-span-12 lg:col-span-8">
+        <p className="t-label !text-[11px] text-ink-faint">
+          Last 30 days · points: 1st 10 · 2nd 6 · 3rd 4 · 4th 3 · 5th 2 · 6th 1
+        </p>
+        {rows.length === 0 ? (
+          <div className="mt-4 border border-dashed border-ink/50 p-10 text-center">
+            <div className="t-display text-[40px]">First one {when.day.toLowerCase()} at {when.time}</div>
+            <p className="mt-2 text-ink-soft text-[17px]">Six seats, free to enter, one winner a day. Register in the card room.</p>
+            <Link href="/lobby" className="btn btn-ink mt-6">
+              Card room
+            </Link>
+          </div>
+        ) : (
+          <ol className="mt-3">
+            {rows.map((r, i) => {
+              const k = r.player.toBase58();
+              return (
+                <li key={k} className={`grid grid-cols-[48px_1fr_auto] items-center gap-3 px-4 py-3 border-b border-ink/20 ${k === me ? "bg-seal/10" : i === 0 ? "bg-ink text-paper" : ""}`}>
+                  <span className={`font-display font-black text-[26px] leading-none ${i === 0 && k !== me ? "text-brass-light" : ""}`}>{String(i + 1).padStart(2, "0")}</span>
+                  <Link href={`/p/${k}`} className="truncate font-display font-extrabold uppercase text-[19px] leading-none hover:underline">
+                    {names[k] ?? alias(r.player)}
+                  </Link>
+                  <span className="t-num text-[15px] text-right whitespace-nowrap">
+                    <strong className="text-[18px]">{r.points}</strong> pts · {r.wins}W · {r.played} played
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+      <aside className="col-span-12 lg:col-span-4">
+        <div className="t-label text-ink-faint">Recent free-rolls</div>
+        <ul className="mt-3 border-t-2 border-ink">
+          {done.length === 0 && <li className="py-3 text-ink-soft text-[15px]">None finished yet.</li>}
+          {done.slice(0, 10).map((t) => {
+            const w = t.seats.find((s) => s.place === 1);
+            const day = new Date(freerollStartsAt(t.tableId, FREEROLL_TIME)).toLocaleDateString([], { day: "numeric", month: "short" });
+            return (
+              <li key={t.tableId.toString()} className="py-3 border-b border-ink/20 flex items-baseline justify-between gap-3">
+                <span className="t-label !text-[11px] text-ink-faint">{day} · {t.seated} players</span>
+                {w && (
+                  <Link href={`/p/${w.player.toBase58()}`} className="font-display font-extrabold uppercase text-[17px] truncate hover:underline">
+                    🏆 {names[w.player.toBase58()] ?? alias(w.player)}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </aside>
+    </div>
   );
 }

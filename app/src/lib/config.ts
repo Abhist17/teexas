@@ -1,4 +1,4 @@
-import { NETWORKS, type Network } from "@teexas/sdk";
+import { FREEROLL_UTC, NETWORKS, type Network } from "@teexas/sdk";
 
 /** Production builds talk to devnet unless told otherwise; `next dev` defaults to the local stack. */
 export const NETWORK: Network =
@@ -59,3 +59,9 @@ export function explorerAccount(address: string) {
   }
   return `https://explorer.solana.com/address/${address}?cluster=devnet`;
 }
+
+/** Daily free-roll start (UTC "HH:MM"); NEXT_PUBLIC_FREEROLL_UTC overrides it for testing. */
+export const FREEROLL_TIME = (() => {
+  const m = (process.env.NEXT_PUBLIC_FREEROLL_UTC ?? "").match(/^(\d{1,2}):(\d{2})$/);
+  return m ? { hour: Number(m[1]), minute: Number(m[2]) } : FREEROLL_UTC;
+})();

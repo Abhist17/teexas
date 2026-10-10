@@ -117,9 +117,20 @@ body {
     background-image: var(--paper-noise);
   }
   .felt {
-    background-color: var(--color-felt);
+    background-color: var(--felt-base, var(--color-felt));
     background-image: var(--felt-noise),
-      radial-gradient(120% 90% at 50% 40%, #145140 0%, var(--color-felt) 45%, var(--color-felt-deep) 100%);
+      radial-gradient(120% 90% at 50% 40%, var(--felt-center, #145140) 0%, var(--felt-base, var(--color-felt)) 45%, var(--felt-edge, var(--color-felt-deep)) 100%);
+  }
+  /* Table colours a player can pick (lib/felt.ts). */
+  [data-felt="navy"] {
+    --felt-center: #2a5088;
+    --felt-base: #17325e;
+    --felt-edge: #0b1b36;
+  }
+  [data-felt="red"] {
+    --felt-center: #8f2c24;
+    --felt-base: #651c17;
+    --felt-edge: #3a0d0a;
   }
   .night {
     background-color: var(--color-felt-night);

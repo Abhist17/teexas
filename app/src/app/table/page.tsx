@@ -1,7 +1,7 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { isBetting, isCash, type TableState } from "@teexas/sdk";
+import { freerollStartsAt, isBetting, isCash, isFreeroll, type TableState } from "@teexas/sdk";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -20,7 +20,9 @@ import { Nav } from "@/components/ui/Nav";
 import { ErrorNote } from "@/components/ui/ErrorNote";
 import { RollupStatus } from "@/components/ui/RollupStatus";
 import { useWalletModal } from "@/components/ui/WalletModal";
-import { PAID_TABLES } from "@/lib/config";
+import { FREEROLL_TIME, PAID_TABLES } from "@/lib/config";
+import { countdown, freerollWhen } from "@/lib/useFreerolls";
+import { FELT_SWATCH, useFelt } from "@/lib/felt";
 import { alias, chips, ordinal, sol } from "@/lib/format";
 import { BOT_NAMES, useCreateTable } from "@/lib/useTables";
 import { buzz, isMuted, setMuted, sfx } from "@/lib/sounds";
@@ -103,6 +105,7 @@ function TableInner() {
   );
 
   const [muted, setMutedState] = useState(false);
+  const [felt, nextFelt] = useFelt();
   useEffect(() => setMutedState(isMuted()), []);
   const entries = useLedger(t, nameOf, !muted);
 
@@ -250,7 +253,7 @@ function TableInner() {
       <header className="shrink-0 border-y border-paper/15 bg-felt-night/60">
         <div className="mx-auto max-w-[1600px] px-3 sm:px-6 py-1.5 sm:py-2.5 flex sm:flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-1.5 whitespace-nowrap">
           <span className="t-label !text-[11px] text-brass-light">
-            {cash ? "Cash game" : <>Sit &amp; Go</>}
+            {cash ? "Cash game" : isFreeroll(t.tableId) ? "Daily free-roll" : <>Sit &amp; Go</>}
             <span className="hidden sm:inline"> · {t.maxPlayers} seats</span>
           </span>
           <span className="t-label !text-[11px] text-paper/70">
@@ -276,6 +279,15 @@ function TableInner() {
           >
             <span className="hidden sm:inline">How to play</span>
             <span className="sm:hidden">?</span>
+          </button>
+          <button
+            onClick={nextFelt}
+            className="t-label !text-[10px] text-paper/80 hover:text-paper border border-paper/40 px-2 py-1 flex items-center gap-1.5"
+            aria-label={`Table colour: ${felt}. Tap for the next one.`}
+            title="Table colour"
+          >
+            <span className="w-3 h-3 rounded-full border border-paper/60" style={{ background: FELT_SWATCH[felt] }} />
+            <span className="hidden sm:inline">Felt</span>
           </button>
           <button
             onClick={() => {
@@ -482,6 +494,15 @@ function Boarding({
   connected: boolean;
 }) {
   const full = t.seated === t.maxPlayers;
+  // The daily free-roll starts at a fixed time with whoever is seated.
+  const fr = isFreeroll(t.tableId) ? freerollStartsAt(t.tableId, FREEROLL_TIME) : null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (fr === null) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [fr]);
+  const frOpen = fr !== null && now < fr;
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -489,14 +510,20 @@ function Boarding({
       exit={{ opacity: 0, y: 12 }}
       className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[min(92vw,420px)] paper text-ink frame p-6 text-center shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)]"
     >
-      <div className="t-label text-ink-faint">Boarding</div>
+      <div className="t-label text-ink-faint">{fr !== null ? "Daily free-roll · boarding" : "Boarding"}</div>
       <div className="t-display text-[54px] mt-1">
         {t.seated}/{t.maxPlayers} seated
       </div>
       <p className="mt-2 text-[16px] text-ink-soft leading-snug">
         {full
           ? "Table full — delegating to the private rollup…"
-          : "The game moves into the TEE and deals automatically as soon as every seat is taken."}
+          : fr !== null
+            ? frOpen
+              ? `Starts ${freerollWhen(fr, now).day.toLowerCase()} at ${freerollWhen(fr, now).time} (in ${countdown(fr - now)}) with everyone seated. Free to enter; 2+ players needed.`
+              : t.seated >= 2
+                ? "Starting now with everyone seated…"
+                : "Starts as soon as a second player sits down."
+            : "The game moves into the TEE and deals automatically as soon as every seat is taken."}
       </p>
       <div className="mt-5 flex flex-col gap-2.5">
         {mySeat === null && t.buyIn > 0 && !PAID_TABLES ? (
@@ -507,7 +534,7 @@ function Boarding({
           </button>
         ) : (
           <>
-            {isCreator && t.seated >= 2 && !full && (
+            {isCreator && t.seated >= 2 && !full && fr === null && (
               <button className="btn btn-seal" onClick={onStart} disabled={!!busy}>
                 {busy === "start" ? "Delegating…" : `Start now with ${t.seated} players`}
               </button>

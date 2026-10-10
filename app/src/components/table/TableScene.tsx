@@ -11,6 +11,7 @@ import { sfx } from "@/lib/sounds";
 import { PlayingCard } from "../cards/PlayingCard";
 import { EmptySeat, SeatBadge } from "./Seat";
 import { Throws } from "./Throws";
+import { useFelt } from "@/lib/felt";
 
 export interface SceneProps {
   table: TableState;
@@ -128,6 +129,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
 
   const board = table.community;
   const sceneRef = useRef<HTMLDivElement>(null);
+  const [felt] = useFelt();
 
   // At showdown, light up the five cards that won the biggest share.
   const winning = useMemo(() => {
@@ -158,6 +160,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
   return (
     <div
       ref={sceneRef}
+      data-felt={felt}
       className={`relative mx-auto ${compact ? "w-full h-full" : "aspect-[16/10]"}`}
       // Desktop: the largest 16:10 table that fits. Phones: the whole area, so
       // seats spread out instead of crowding a table shrunk by the browser bars.

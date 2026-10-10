@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { CreateTable, PracticeTable } from "@/components/lobby/CreateTable";
+import { FreerollCard } from "@/components/lobby/Freeroll";
 import { TableTicket } from "@/components/lobby/TableTicket";
 import { Footer } from "@/components/landing/Sections";
 import { FaucetBanner } from "@/components/ui/FaucetBanner";
@@ -45,6 +46,7 @@ function LobbyInner() {
             take players any time; Sit &amp; Go tournaments deal once their seats fill.
           </p>
         </section>
+        <FreerollCard tables={tables} />
         <FaucetBanner />
         <RollupStatus className="mt-4" />
 

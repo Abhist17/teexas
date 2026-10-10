@@ -94,6 +94,9 @@ A Sit & Go locks its seats and plays until one player has every chip. A cash gam
 - **Robots with styles.** Sparko the maniac (shows his bluffs), Trylon the rock, Perisphere the calling station, Futurama the gambler and Elektro the machine. They run in your browser with their own keys, under the same TEE rules as you.
 - **On-chain leaderboard.** `settle` writes each human's result into a per-wallet `PlayerStats` account (games, wins, paid finishes, hands, SOL won) and bumps protocol-wide counters. Scores can't be submitted or edited by anyone; games against robots rank on their own board.
 - **Share cards.** `/api/card` renders a 1200×630 result image; `/r` is the share page X previews.
+- **Daily free-roll.** One free six-seat Sit & Go every day at 9:00 PM India time. Its table id comes from the date, so everyone lands on the same table; the site opens it on demand and it starts on time with whoever is seated. Results stay on-chain (free-roll tables are never closed) and feed a points board (1st 10, 2nd 6, 3rd 4…) on the leaderboard.
+- **Player profiles.** `teexas.fun/p/<name or wallet>`: wins, games, best finish, hands, leaderboard rank and trophies, read from the player's on-chain record, with its own share image.
+- **Table colours.** Green, navy or red felt, picked per player from the table header.
 - **Trophy NFTs.** A winner can mint a Metaplex Core NFT into the Teexas Trophies collection, one per win recorded in their on-chain `PlayerStats`.
 - **Take your SOL home.** The Guest pass is a burner wallet in the browser; **Send to my wallet** moves its balance to any address you own.
 - **Real chips.** Bets are made up the way a dealer would make change (5, 25, 100, 500, 1K, 5K chips in the house colours), slide out from the player's seat, sweep into the pot when a betting round ends, and the pot slides to the winner.
