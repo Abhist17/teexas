@@ -206,11 +206,11 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
         <div className="mt-auto grid grid-cols-3 gap-x-10 gap-y-9">
           {[
             ["Show your cards", "After a hand, flip your own hand public, say to show a bluff. It is a permission update only your key can make; the next deal seals it again."],
-            ["Reactions", "Eight emotes, each a rollup transaction: free, about 50 ms, seen by the whole table."],
+            ["Throw a tomato", "Emotes, quick chat and throwables that fly across the table and splat. Each one is a rollup transaction: free, about 50 ms."],
+            ["Rabbit hunt", "Hand over early? See the cards that would have come, read straight from the sealed deck and nothing more."],
+            ["Profiles & leaderboard", "Settlement writes every result into a per-wallet account, shown at teexas.fun/p/name. Nobody can edit a score."],
+            ["Trophies & share card", "Wins mint as Metaplex Core trophies; one tap posts a collectible card to X."],
             ["Five robot styles", "A maniac who shows his bluffs, a rock, a calling station, a gambler and a machine, all under the same TEE rules."],
-            ["On-chain leaderboard", "Settlement writes every human's result into a per-wallet account. Nobody submits a score; nobody can edit one."],
-            ["Share your win", "One tap posts a generated result card to X: \u201cI won. Nobody saw my cards.\u201d"],
-            ["Rematch in one tap", "Same settings, same robots, a fresh table and a new invite link."],
           ].map(([t, d]) => (
             <div key={t} className="border-t-2 border-ink pt-4">
               <div className="font-display font-extrabold uppercase text-[30px] leading-none">{t}</div>
@@ -268,7 +268,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/media/table-proof.jpg" alt="The Proof panel: every request for the deck or an opponent's cards is denied" className="w-full h-full object-cover object-right-top border border-paper/30" />
         </div>
-        <p className="mt-5 t-label text-paper/65">Live at teexas.vercel.app · practice against the house robots or play friends with an invite link</p>
+        <p className="mt-5 t-label text-paper/65">Live at teexas.fun and teexas.vercel.app · practice against the house robots or play friends with an invite link</p>
       </div>
     ),
   },
@@ -276,7 +276,42 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     tone: "paper",
     body: (
       <div className="h-full flex flex-col">
-        <Kicker n={10}>Business model</Kicker>
+        <Kicker n={10}>Live and played</Kicker>
+        <h2 className="t-display text-[84px] mt-6 max-w-[20ch]">Three ways to play, open to anyone</h2>
+        <div className="mt-10 grid grid-cols-3 gap-x-10">
+          {[
+            ["Cash tables", "Sit down any time with the chips you choose, leave between hands, and the vault pays your chips straight back."],
+            ["Sit & Go", "Two to six players, rising blinds, last one standing. The vault pays 65/35 the moment the game ends."],
+            ["Daily free-roll", "Every night at 9 PM IST. Free to enter, starts on time, and every finish scores on its own points board."],
+          ].map(([t, d]) => (
+            <div key={t} className="border-t-2 border-ink pt-4">
+              <div className="font-display font-extrabold uppercase text-[32px] leading-none">{t}</div>
+              <p className="mt-2 text-[20px] text-ink-soft leading-snug">{d}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-auto grid grid-cols-4 gap-8">
+          {[
+            ["94", "new wallets in the first week"],
+            ["65", "players on the leaderboard"],
+            ["144", "tables opened"],
+            ["5,000+", "hands dealt in the TEE"],
+          ].map(([k, v]) => (
+            <div key={v} className="border-t-4 border-ink pt-4">
+              <div className="font-display font-black text-[80px] leading-none">{k}</div>
+              <div className="t-label text-ink-faint mt-3">{v}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-5 t-label text-ink-faint">Devnet, free play, no real money · counted from the program&apos;s own accounts, 11 Oct 2026</p>
+      </div>
+    ),
+  },
+  {
+    tone: "paper",
+    body: (
+      <div className="h-full flex flex-col">
+        <Kicker n={11}>Business model</Kicker>
         <div className="flex items-start justify-between gap-10">
           <h2 className="t-display text-[84px] mt-6 max-w-[14ch]">The house takes a fee, not your trust</h2>
           <div className="text-right">
@@ -304,7 +339,7 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     tone: "paper",
     body: (
       <div className="h-full flex flex-col">
-        <Kicker n={11}>Built and tested</Kicker>
+        <Kicker n={12}>Built and tested</Kicker>
         <h2 className="t-display text-[84px] mt-6">What&apos;s inside</h2>
         <div className="mt-16 grid grid-cols-3 gap-10 text-[26px] leading-snug">
           <div>
@@ -332,8 +367,9 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
           <div>
             <div className="t-label text-ink-faint">Tests</div>
             <ul className="mt-4 space-y-2.5">
-              <li>12 Rust tests incl. fuzz</li>
-              <li>19 integration tests on the devnet TEE</li>
+              <li>13 Rust tests incl. fuzz</li>
+              <li>29 integration tests on the devnet TEE</li>
+              <li>Cash: buy in, leave, re-buy, exact payouts</li>
               <li>Six-max tournament end to end</li>
               <li>Attack suites: rogue program, griefing</li>
               <li>Browser: full games, rejoin, layout</li>
@@ -347,14 +383,14 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
     tone: "paper",
     body: (
       <div className="h-full flex flex-col">
-        <Kicker n={12}>Roadmap</Kicker>
-        <h2 className="t-display text-[84px] mt-6 max-w-[18ch]">From a Sit &amp; Go to a private-game platform</h2>
+        <Kicker n={13}>Roadmap</Kicker>
+        <h2 className="t-display text-[84px] mt-6 max-w-[18ch]">From a card room to a private-game platform</h2>
         <div className="mt-auto grid grid-cols-4 gap-6">
           {[
-            ["Now", "Sit & Go for 2–6, robots, leaderboard, live on devnet"],
-            ["Next", "Mainnet beta: freerolls, USDC buy-ins via Ephemeral SPL Token"],
-            ["Then", "Cash games: join & leave anytime, Magic Actions pay on exit"],
-            ["Later", "Multi-table tournaments, Seeker app, private-game SDK"],
+            ["Now", "Cash tables, Sit & Go, a daily free-roll, profiles and trophies, live on devnet"],
+            ["Next", "Mainnet beta: USDC buy-ins via Ephemeral SPL Token, where it's allowed"],
+            ["Then", "Multi-table tournaments and sponsored free-rolls"],
+            ["Later", "Seeker app and the private-game SDK for studios"],
           ].map(([w, t], i) => (
             <div key={w} className="relative">
               <div className="h-1 bg-ink" />
@@ -378,7 +414,8 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
         <div className="mt-10 grid grid-cols-3 gap-6 text-left">
           <div className="frame-light border px-6 py-4">
             <div className="t-label text-brass-light">Play</div>
-            <div className="font-mono text-[18px] text-paper mt-1">teexas.vercel.app</div>
+            <div className="font-mono text-[18px] text-paper mt-1">teexas.fun</div>
+            <div className="font-mono text-[13px] text-paper/60">teexas.vercel.app</div>
           </div>
           <div className="frame-light border px-6 py-4">
             <div className="t-label text-brass-light">Code</div>
