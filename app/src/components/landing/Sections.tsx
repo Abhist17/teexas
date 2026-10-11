@@ -1,19 +1,51 @@
 import Link from "next/link";
 import { GuillocheBand, Rosette } from "../brand/Rosette";
 import { Seal } from "../brand/Seal";
+import { Reveal } from "./Reveal";
+
+/** Line icons for the three exhibits: a keyhole vault, a shuffle, a stack of coins. */
+function ExhibitIcon({ n }: { n: string }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <span className="relative w-14 h-14 rounded-full border-2 border-ink bg-paper flex items-center justify-center text-ink shadow-[3px_4px_0_var(--color-ink)]">
+      <svg viewBox="0 0 32 32" className="w-7 h-7" aria-hidden>
+        {n === "01" && (
+          <>
+            <rect x="5" y="9" width="22" height="17" rx="2.5" {...p} />
+            <path d="M11 9V7a5 5 0 0 1 10 0v2" {...p} />
+            <circle cx="16" cy="16" r="2.4" {...p} />
+            <path d="M16 18.4v3.6" {...p} />
+          </>
+        )}
+        {n === "02" && (
+          <>
+            <path d="M4 10h5c4 0 6 12 10 12h7M22 18l4 4-4 4" {...p} />
+            <path d="M4 22h5c1.6 0 2.8-1.6 3.8-3.6M17 13.6C18 11.6 19.2 10 21 10h5M22 6l4 4-4 4" {...p} />
+          </>
+        )}
+        {n === "03" && (
+          <>
+            <ellipse cx="16" cy="8" rx="9" ry="3.2" {...p} />
+            <path d="M7 8v5c0 1.8 4 3.2 9 3.2s9-1.4 9-3.2V8M7 13v5c0 1.8 4 3.2 9 3.2s9-1.4 9-3.2v-5M7 18v5c0 1.8 4 3.2 9 3.2s9-1.4 9-3.2v-5" {...p} />
+          </>
+        )}
+      </svg>
+    </span>
+  );
+}
 
 export function Problem() {
   return (
     <section className="paper-deep border-b-2 border-ink">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28 grid grid-cols-12 gap-y-8 lg:gap-x-8">
-        <div className="col-span-12 lg:col-span-4">
+        <Reveal className="col-span-12 lg:col-span-4">
           <div className="t-label text-seal">The problem</div>
           <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4">
             The dealer is a server.
             <br />
             The server sees every card.
           </h2>
-        </div>
+        </Reveal>
         <div className="col-span-12 lg:col-span-7 lg:col-start-6 space-y-10">
           <blockquote className="font-serif text-[clamp(24px,2.6vw,34px)] leading-[1.25] italic">
             “In 2007 an insider at Absolute Poker used a <span className="not-italic font-semibold">superuser</span>{" "}
@@ -66,7 +98,7 @@ export function Exhibits() {
   return (
     <section id="how" className="relative border-b-2 border-ink overflow-hidden">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28">
-        <div className="flex flex-wrap items-end justify-between gap-6">
+        <Reveal className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <div className="t-label text-seal">How it works</div>
             <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4">Sealed. Shuffled. Settled.</h2>
@@ -75,18 +107,21 @@ export function Exhibits() {
             Built on MagicBlock: a Private Ephemeral Rollup for secrecy and 50 ms gameplay, VRF for the shuffle, and
             Solana for the money.
           </p>
-        </div>
+        </Reveal>
         <div className="mt-14 grid md:grid-cols-3 gap-6">
-          {EXHIBITS.map((e) => (
-            <article key={e.n} className="paper frame p-7 flex flex-col relative overflow-hidden">
+          {EXHIBITS.map((e, i) => (
+            <Reveal key={e.n} delay={i * 0.08}>
+            <article className="paper frame p-7 h-full flex flex-col relative overflow-hidden">
               <Rosette seed={`step-${e.n}`} variant="medallion" className="absolute -right-20 -top-20 w-56 h-56 text-note/25" />
-              <span className="relative t-label text-seal">
+              <ExhibitIcon n={e.n} />
+              <span className="relative t-label text-seal mt-6">
                 {e.n} · {e.word}
               </span>
               <h3 className="relative t-display text-[34px] leading-[0.95] mt-3">{e.title}</h3>
               <span className="relative t-label text-ink-faint mt-3">{e.tag}</span>
               <p className="mt-3 text-[17px] leading-snug text-ink-soft">{e.body}</p>
             </article>
+            </Reveal>
           ))}
         </div>
       </div>
@@ -133,8 +168,10 @@ export function Comparison() {
   return (
     <section className="border-b-2 border-ink">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28">
-        <div className="t-label text-seal">Compared</div>
-        <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4 max-w-[14ch]">Three ways to deal a card online</h2>
+        <Reveal>
+          <div className="t-label text-seal">Compared</div>
+          <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4 max-w-[14ch]">Three ways to deal a card online</h2>
+        </Reveal>
         {/* Phones: one block per question, Teexas first. */}
         <dl className="mt-10 sm:hidden border-t-2 border-ink">
           {ROWS.map(([label, a, b, c]) => (
@@ -184,7 +221,7 @@ export function Admission() {
   return (
     <section className="relative overflow-hidden">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28">
-        <div className="relative mx-auto max-w-[980px] grid sm:grid-cols-[1fr_220px] bg-ink text-paper">
+        <Reveal className="relative mx-auto max-w-[980px] grid sm:grid-cols-[1fr_220px] bg-ink text-paper">
           <div className="p-8 sm:p-12 relative overflow-hidden">
             <Rosette seed="admit" variant="lace" className="absolute -left-40 -bottom-40 w-[520px] h-[520px] text-brass-light/15" />
             <div className="relative">
@@ -206,7 +243,7 @@ export function Admission() {
           <div className="relative border-t-2 sm:border-t-0 sm:border-l-2 border-dashed border-paper/40 p-8 flex flex-col items-center justify-center gap-4">
             <Seal word="ADMIT" rim="TEEXAS · NOBODY SEES YOUR CARDS · " className="w-36 h-36" color="var(--color-brass-light)" />
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

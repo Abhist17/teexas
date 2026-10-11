@@ -7,6 +7,7 @@ import { FREEROLL_TIME } from "@/lib/config";
 import { countdown, freerollWhen } from "@/lib/useFreerolls";
 import { Rosette } from "../brand/Rosette";
 import { Chip } from "../cards/Chip";
+import { Reveal } from "./Reveal";
 
 /** Four ways to play, as admission tickets. */
 export function Modes() {
@@ -59,16 +60,17 @@ export function Modes() {
   return (
     <section className="border-b-2 border-ink">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28">
-        <div className="flex flex-wrap items-end justify-between gap-6">
+        <Reveal className="flex flex-wrap items-end justify-between gap-6">
           <div>
             <div className="t-label text-seal">The card room</div>
             <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4">Pick your table.</h2>
           </div>
           <p className="max-w-[40ch] text-[18px] text-ink-soft">Free to play on devnet, with test SOL on the house. One signature to sit, then no more popups.</p>
-        </div>
+        </Reveal>
         <div className="mt-12 grid md:grid-cols-2 gap-5">
           {tickets.map((t, i) => (
-            <article key={t.kind} className="group grid grid-cols-[96px_1fr] sm:grid-cols-[120px_1fr] border border-ink bg-paper hover:bg-[#f3ecdc] transition-colors">
+            <Reveal key={t.kind} delay={(i % 2) * 0.08}>
+            <article className="group h-full grid grid-cols-[96px_1fr] sm:grid-cols-[120px_1fr] border border-ink bg-paper hover:bg-[#f3ecdc] transition-colors">
               <div className="relative border-r-2 border-dashed border-ink/50 flex flex-col items-center justify-center gap-3 py-6 overflow-hidden">
                 <Rosette seed={`mode-${i}`} variant="medallion" lines={8} className="absolute w-32 h-32 text-note/15" />
                 <span className="relative">{t.stub}</span>
@@ -85,11 +87,14 @@ export function Modes() {
                     </span>
                   ))}
                 </div>
-                <Link href={t.href} className="mt-5 self-start btn btn-ink !text-[14px] !py-2.5 !px-4">
-                  {t.cta} <span aria-hidden>→</span>
+                <Link href={t.href} className="mt-auto pt-5 self-start">
+                  <span className="btn btn-ink !text-[14px] !py-2.5 !px-4">
+                    {t.cta} <span aria-hidden>→</span>
+                  </span>
                 </Link>
               </div>
             </article>
+            </Reveal>
           ))}
         </div>
       </div>
