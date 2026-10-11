@@ -128,7 +128,7 @@ export function LivePeek() {
         </div>
 
         <div className="col-span-12 lg:col-span-7 min-w-0">
-          <div className="frame-light border bg-[#06130d]">
+          <div data-mono className="frame-light border bg-[#06130d]">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 border-b border-paper/15">
               <span className="t-label text-paper/60">
                 {tables === null

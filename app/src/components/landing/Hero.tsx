@@ -2,8 +2,7 @@
 
 import { currentFreeroll } from "@teexas/sdk";
 import Link from "next/link";
-import { useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FREEROLL_TIME } from "@/lib/config";
 import { countdown, freerollWhen } from "@/lib/useFreerolls";
 import { Rosette } from "../brand/Rosette";
@@ -14,7 +13,15 @@ import { Stop } from "../brand/Stop";
 export type Live = { players: number; tables: number } | null;
 
 export function Hero({ live = null }: { live?: Live }) {
-  const reduce = useReducedMotion();
+  const clip = useRef<HTMLVideoElement>(null);
+  // Same markup on server and client; people who prefer less motion get the still showdown frame.
+  useEffect(() => {
+    const v = clip.current;
+    if (v && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      v.pause();
+      v.currentTime = 12.2;
+    }
+  }, []);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());
@@ -31,7 +38,7 @@ export function Hero({ live = null }: { live?: Live }) {
       <div className="mt-8 grid grid-cols-12 gap-y-12 lg:gap-y-0 lg:gap-x-8">
         <div className="col-span-12 lg:col-span-7 lg:row-start-1">
           {/* CSS entrance: visible on first paint, before any script runs. */}
-          <h1 className="t-inline text-[clamp(64px,12.4vw,176px)] rise">
+          <h1 className="t-display text-[clamp(64px,12.4vw,176px)] rise">
             Nobody
             <br />
             sees your
@@ -51,22 +58,20 @@ export function Hero({ live = null }: { live?: Live }) {
             <div className="relative w-[94%] -rotate-[3deg] transition-transform duration-700 hover:rotate-0">
               <div className="bg-ink border-2 border-brass-light/80 p-1.5 sm:p-2 shadow-[0_40px_80px_-28px_rgba(23,20,15,.85),8px_10px_0_var(--color-ink)]">
                 <div className="border border-brass-light/30">
-                  {reduce ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src="/hero-hand.jpg" alt="A hand at a Teexas table: the flush wins at showdown." width={800} height={618} className="block w-full h-auto" />
-                  ) : (
-                    <video
-                      src="/hero-hand.mp4"
-                      poster="/hero-hand.jpg"
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      preload="auto"
-                      aria-label="A hand at a Teexas table: dealt, bet, the river, and a flush wins at showdown."
-                      className="block w-full h-auto"
-                    />
-                  )}
+                  <video
+                    ref={clip}
+                    src="/hero-hand.mp4"
+                    poster="/hero-hand.jpg"
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="auto"
+                    width={800}
+                    height={618}
+                    aria-label="A hand at a Teexas table: dealt, bet, the river, and a flush wins at showdown."
+                    className="block w-full h-auto"
+                  />
                 </div>
                 <figcaption className="flex items-center justify-between gap-3 px-1 pt-2 pb-0.5 t-label !text-[10px] text-paper/70">
                   <span className="flex items-center gap-2">
@@ -82,9 +87,8 @@ export function Hero({ live = null }: { live?: Live }) {
 
         <div className="col-span-12 lg:col-span-7 lg:row-start-2">
           <p className="lg:mt-8 max-w-[36ch] text-[21px] leading-[1.35] text-ink-soft">
-            Teexas is No-Limit Hold&apos;em dealt inside a hardware-sealed vault on Solana. Your hole cards are encrypted
-            to you alone. The deck is encrypted to <em>no one</em>. Every shuffle is provably random and every pot
-            settles on-chain.
+            No-Limit Hold&apos;em dealt inside a sealed hardware vault on Solana. Your cards open for you alone, the
+            deck opens for <em>no one</em>, every shuffle is provably random and every pot settles on-chain.
           </p>
           <div className="mt-9 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-4">
             <Link href="/lobby" className="btn btn-ink">
@@ -141,7 +145,7 @@ export function Marquee() {
   const row = (
     <div className="flex shrink-0 items-center">
       {items.map((t) => (
-        <span key={t} className="flex items-center gap-6 pr-6 t-label !text-[13px] !tracking-[0.18em]">
+        <span key={t} className="flex items-center gap-6 pr-6 t-label !text-[14px] !tracking-[0.14em]">
           <span className="text-brass-light">✦</span>
           {t}
         </span>
