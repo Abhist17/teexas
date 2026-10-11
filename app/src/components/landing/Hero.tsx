@@ -6,7 +6,6 @@ import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { FREEROLL_TIME } from "@/lib/config";
 import { countdown, freerollWhen } from "@/lib/useFreerolls";
-import { FilmButton } from "./Film";
 import { PlayingCard } from "../cards/PlayingCard";
 import { Rosette } from "../brand/Rosette";
 import { Seal } from "../brand/Seal";
@@ -57,12 +56,6 @@ export function Hero({ live = null }: { live?: Live }) {
             <Link href="/lobby?practice=1" className="btn btn-paper">
               Practice vs. robots
             </Link>
-            <FilmButton className="group flex items-center gap-3 t-label !text-[12px] text-ink hover:text-seal transition-colors self-start sm:self-auto">
-              <span className="w-10 h-10 rounded-full border-2 border-ink flex items-center justify-center text-[13px] pl-0.5 group-hover:bg-seal group-hover:text-paper group-hover:border-seal transition-colors">
-                ▶
-              </span>
-              Watch the film · 90 s
-            </FilmButton>
           </div>
           {/* Right now: people at tables, and the next free-roll. */}
           <div className="mt-7 flex flex-wrap gap-2.5">
@@ -86,7 +79,7 @@ export function Hero({ live = null }: { live?: Live }) {
               ["0", "gas per hand"],
               ["1", "signature to sit"],
             ].map(([k, v]) => (
-              <div key={v} className="pt-3 pr-3 border-r last:border-r-0 border-ink/20">
+              <div key={v} className="pt-3 pr-3 pl-3 first:pl-0 border-r last:border-r-0 border-ink/20">
                 <dt className="font-display font-extrabold text-[34px] leading-none">{k}</dt>
                 <dd className="t-label text-ink-faint mt-1.5">{v}</dd>
               </div>
