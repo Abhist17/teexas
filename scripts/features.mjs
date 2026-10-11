@@ -77,7 +77,7 @@ let moves = 0;
 const start = Date.now();
 let lastState = "";
 while (Date.now() - start < Number(process.env.GAME_MS ?? 300_000)) {
-  if (await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)) break;
+  if (await page.getByRole("heading", { name: /Tournament over|You won/ }).first().isVisible().catch(() => false)) break;
   const state = await page
     .evaluate(() => {
       const h = [...document.querySelectorAll("header")].map((e) => e.innerText).join(" ").match(/Hand #\d+/)?.[0] ?? "";
@@ -176,11 +176,13 @@ if (rematched) {
   check("the rematch reaches my first move", await page.getByText("Your move").first().waitFor({ timeout: 120000 }).then(() => true).catch(() => false));
   const until = Date.now();
   while (Date.now() - until < 300_000) {
-    if (await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)) break;
+    if (await page.getByRole("heading", { name: /Tournament over|You won/ }).first().isVisible().catch(() => false)) break;
     if (await page.getByText("Your move").first().isVisible().catch(() => false)) await shove(page);
     await page.waitForTimeout(400);
   }
-  check("the rematch plays to the end", await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false));
+  const ended = await page.getByRole("heading", { name: /Tournament over|You won/ }).first().isVisible().catch(() => false);
+  if (!ended) await page.screenshot({ path: `${OUT}/05-rematch-unfinished.png` });
+  check("the rematch plays to the end", ended);
   await page.getByText(/vault paid the winners/).waitFor({ timeout: 120000 }).catch(() => log("rematch settlement not observed"));
   await page.waitForTimeout(3000);
 }

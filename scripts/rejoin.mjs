@@ -73,6 +73,8 @@ async function boardingVisible(page) {
 const { page: alice } = await player("alice");
 await alice.goto(`${BASE}/lobby`);
 await connectGuest(alice);
+// The lobby opens on Cash game; this is a Sit & Go.
+await alice.getByRole("radio", { name: "Sit & Go" }).click();
 await alice.getByRole("radio", { name: "3", exact: true }).click();
 await alice.getByRole("button", { name: /Open table & take seat 1/ }).click();
 await alice.waitForURL(/\/table\?id=/, { timeout: 90000 });
@@ -122,12 +124,12 @@ check("bob sees his own cards again", cards);
 // Play it out: both shove.
 const start = Date.now();
 while (Date.now() - start < 300_000) {
-  const done = await Promise.all([alice, bob2].map((p) => p.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)));
+  const done = await Promise.all([alice, bob2].map((p) => p.getByRole("heading", { name: /Tournament over|You won/ }).first().isVisible().catch(() => false)));
   if (done.some(Boolean)) break;
   for (const p of [alice, bob2]) if (await p.getByText("Your move").first().isVisible().catch(() => false)) await shove(p);
   await alice.waitForTimeout(500);
 }
-check("game finished", await alice.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false));
+check("game finished", await alice.getByRole("heading", { name: /Tournament over|You won/ }).first().isVisible().catch(() => false));
 await alice.getByText(/vault paid the winners/).waitFor({ timeout: 120000 }).catch(() => log("settlement not observed"));
 await alice.waitForTimeout(5000);
 await alice.screenshot({ path: `${OUT}/04-results.png` });

@@ -74,7 +74,7 @@ if (!shot) {
 // Finish the game so nothing is left running, then return the funds.
 const end = Date.now();
 while (Date.now() - end < 300_000) {
-  if (await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)) break;
+  if (await page.getByRole("heading", { name: /Tournament over|You won/ }).first().isVisible().catch(() => false)) break;
   if (await page.getByText("Your move").first().isVisible().catch(() => false)) {
     await page.keyboard.press("a");
     await page.keyboard.press("r");

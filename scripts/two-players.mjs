@@ -27,6 +27,8 @@ const alice = await player("alice");
 await alice.goto(`${BASE}/lobby`);
 await connectGuest(alice);
 log("alice funded");
+// The lobby opens on Cash game; this is a Sit & Go.
+await alice.getByRole("radio", { name: "Sit & Go" }).click();
 await alice.getByRole("radio", { name: "2", exact: true }).click();
 await alice.getByRole("radio", { name: "0.01" }).click();
 await alice.getByRole("radio", { name: "Turbo" }).click();
@@ -57,7 +59,7 @@ const start = Date.now();
 let moves = { alice: 0, bob: 0 };
 let shotSpectator = false;
 while (Date.now() - start < 360_000) {
-  const done = await Promise.all([alice, bob].map((p) => p.getByText(/Tournament over|You won\./).first().isVisible().catch(() => false)));
+  const done = await Promise.all([alice, bob].map((p) => p.getByText(/Tournament over|You won/).first().isVisible().catch(() => false)));
   if (done.every(Boolean)) break;
   for (const [name, p] of [["alice", alice], ["bob", bob]]) {
     if (await p.getByText("Your move").isVisible().catch(() => false)) {

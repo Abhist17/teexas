@@ -105,7 +105,7 @@ await player.getByRole("tab", { name: "Ledger" }).click();
 
 const end = Date.now();
 while (Date.now() - end < 420_000) {
-  if (await player.getByText(/Tournament over|You won\./).first().isVisible().catch(() => false)) break;
+  if (await player.getByText(/Tournament over|You won/).first().isVisible().catch(() => false)) break;
   if (await player.getByRole("button", { name: "I'm back" }).isVisible().catch(() => false)) {
     await player.getByRole("button", { name: "I'm back" }).click();
   }

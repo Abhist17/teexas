@@ -15,6 +15,8 @@ async function guest(page) {
 const a = await ctx();
 await a.goto(`${BASE}/lobby`);
 await guest(a);
+// The lobby opens on Cash game; this is a Sit & Go.
+await a.getByRole("radio", { name: "Sit & Go" }).click();
 await a.getByRole("radio", { name: "2", exact: true }).click();
 await a.getByRole("radio", { name: "Free" }).click();
 await a.getByRole("button", { name: /Open table & take seat 1/ }).click();
@@ -46,19 +48,28 @@ await a2.getByRole("button", { name: "Play here with my wallet" }).click();
 await a.close(); // the original tab goes away
 
 let acted = false;
+// Device 2 must see its own hand when it first acts.
+let ownCardsSeen = 0;
+const faceUp = '[aria-label$=" of spades"], [aria-label$=" of hearts"], [aria-label$=" of clubs"], [aria-label$=" of diamonds"]';
 const start = Date.now();
 while (Date.now() - start < 240_000) {
-  if (await a2.getByText(/Tournament over|You won\./).first().isVisible().catch(() => false)) break;
+  if (await a2.getByText(/Tournament over|You won/).first().isVisible().catch(() => false)) break;
   for (const p of [a2, b]) {
     if (await p.getByText("Your move").isVisible().catch(() => false)) {
+      if (p === a2 && !acted) {
+        // First move of the hand on device 2: its own two cards should be face up (read with the wallet's token).
+        await a2.waitForTimeout(2500);
+        ownCardsSeen = await a2.locator(faceUp).count();
+      }
       await p.keyboard.press(p === a2 && !acted ? "c" : "a");
       if (p === a2) acted = true;
     }
   }
   await a2.waitForTimeout(600);
 }
+log(`device 2 saw its own cards: ${ownCardsSeen >= 2} (${ownCardsSeen} face up on its first move)`);
 const cardsVisible = await a2.locator('[aria-label$=" of spades"], [aria-label$=" of hearts"], [aria-label$=" of clubs"], [aria-label$=" of diamonds"]').count();
 log(`device 2 acted with the wallet: ${acted}; face-up cards seen there: ${cardsVisible}`);
-log("finished:", await a2.getByText(/Tournament over|You won\./).first().isVisible().catch(() => false));
+log("finished:", await a2.getByText(/Tournament over|You won/).first().isVisible().catch(() => false));
 await a2.screenshot({ path: ".localnet/cross-device.png" });
 await browser.close();

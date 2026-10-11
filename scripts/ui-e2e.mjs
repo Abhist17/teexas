@@ -64,7 +64,7 @@ const start = Date.now();
 let shots = 0;
 let moves = 0;
 while (Date.now() - start < Number(process.env.GAME_MS ?? 240_000)) {
-  if (await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)) break;
+  if (await page.getByRole("heading", { name: /Tournament over|You won/ }).first().isVisible().catch(() => false)) break;
   if (await page.getByText("Your move").isVisible().catch(() => false)) {
     if (moves === 0) await shot("03-my-first-turn");
     // Play the first hand passively so the UI shows a full board, then shove.

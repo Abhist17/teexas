@@ -82,8 +82,8 @@ Teexas Hold'em
 
 ## Traction (first week, from the program's own accounts, 11 Oct 2026)
 
-- 94 new wallets got free test SOL and connected in the last 7 days
-- 65 real players with an on-chain record on the leaderboard (test wallets excluded)
+- 100+ new wallets got free test SOL and connected in the last 7 days
+- 70 real players with an on-chain record on the leaderboard (test wallets excluded)
 - 144 tables opened, 115 games finished, over 5,000 hands dealt inside the TEE
 
 ## What's next

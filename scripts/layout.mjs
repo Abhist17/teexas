@@ -100,7 +100,7 @@ await page.setViewportSize({ width: 1440, height: 900 });
 let sawBust = false;
 const start = Date.now();
 while (Date.now() - start < 240_000) {
-  if (await page.getByRole("heading", { name: /Tournament over|You won\./ }).first().isVisible().catch(() => false)) break;
+  if (await page.getByRole("heading", { name: /Tournament over|You won/ }).first().isVisible().catch(() => false)) break;
   if (!sawBust && (await page.getByRole("dialog", { name: "You're out" }).isVisible().catch(() => false))) {
     sawBust = true;
     await page.screenshot({ path: `${OUT}/busted.png` });

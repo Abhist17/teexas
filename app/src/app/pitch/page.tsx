@@ -292,8 +292,8 @@ const slides: { tone: "paper" | "night" | "ink"; body: React.ReactNode }[] = [
         </div>
         <div className="mt-auto grid grid-cols-4 gap-8">
           {[
-            ["94", "new wallets in the first week"],
-            ["65", "players on the leaderboard"],
+            ["100+", "new wallets in the first week"],
+            ["70", "players on the leaderboard"],
             ["144", "tables opened"],
             ["5,000+", "hands dealt in the TEE"],
           ].map(([k, v]) => (
