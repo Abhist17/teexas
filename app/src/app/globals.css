@@ -310,11 +310,40 @@ body {
   animation-delay: 300ms;
 }
 
+/* Hero chips (components/landing/HeroArt.tsx): a slow turn, a float, and a drift with the mouse. */
+@keyframes chip-spin {
+  from {
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz));
+  }
+  to {
+    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(calc(var(--rz) + 360deg));
+  }
+}
+.chip-spin {
+  transform-style: preserve-3d;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(var(--rz));
+  animation: chip-spin 50s linear infinite;
+}
+@keyframes chip-float {
+  50% {
+    transform: translateY(-3.5cqw);
+  }
+}
+.chip-float {
+  animation: chip-float 8s ease-in-out infinite;
+}
+.hero-chip {
+  translate: calc(var(--px, 0) * var(--depth) * 0.5px) calc(var(--py, 0) * var(--depth) * 0.5px);
+  transition: translate 900ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spin-slow,
   .spin-slower,
   .marquee,
-  .rise {
+  .rise,
+  .chip-spin,
+  .chip-float {
     animation: none;
   }
 }

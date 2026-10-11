@@ -30,6 +30,8 @@ const SIZES = {
   md: "w-[62px] h-[87px] text-[20px]",
   lg: "w-[86px] h-[120px] text-[28px]",
   xl: "w-[118px] h-[165px] text-[38px]",
+  /** Landing hero: sized from the art box (a size container), so it scales with it. */
+  hero: "w-[37cqw] h-[51.8cqw] text-[9cqw]",
 };
 export type CardSize = keyof typeof SIZES;
 
