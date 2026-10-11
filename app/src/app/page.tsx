@@ -10,7 +10,7 @@ import { Nav } from "@/components/ui/Nav";
 
 export default function Home() {
   return (
-    <div className="landing">
+    <>
       <LaunchBar />
       <Nav />
       <main>
@@ -26,6 +26,6 @@ export default function Home() {
         <Admission />
       </main>
       <Footer />
-    </div>
+    </>
   );
 }

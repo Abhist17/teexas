@@ -48,7 +48,7 @@ export function Problem() {
         </Reveal>
         <div className="col-span-12 lg:col-span-7 lg:col-start-6 space-y-10">
           <blockquote className="font-serif text-[clamp(24px,2.6vw,34px)] leading-[1.25] italic">
-            “In 2007 an insider at Absolute Poker used a <span className="font-semibold">superuser</span>{" "}
+            “In 2007 an insider at Absolute Poker used a <span className="not-italic font-semibold">superuser</span>{" "}
             account to watch every player&apos;s hole cards. A year later the same scheme surfaced at UltimateBet.”
           </blockquote>
           <div className="grid sm:grid-cols-3 gap-6">
@@ -139,7 +139,7 @@ const ATTACKS = [
 
 export function Attacks() {
   return (
-    <div data-mono className="frame-light border p-6 sm:p-8">
+    <div className="frame-light border p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h3 className="t-display text-[34px] text-paper">We attacked our own tables</h3>
         <span className="t-label text-brass-light">tests/security.ts</span>
@@ -226,7 +226,7 @@ export function Admission() {
             <Rosette seed="admit" variant="lace" className="absolute -left-40 -bottom-40 w-[520px] h-[520px] text-brass-light/15" />
             <div className="relative">
               <div className="t-label text-brass-light">The Teexas card room · open now</div>
-              <h2 className="t-display text-[clamp(52px,8vw,112px)] mt-4">Take a seat</h2>
+              <h2 className="t-inline text-[clamp(52px,8vw,112px)] mt-4">Take a seat</h2>
               <p className="mt-4 text-[19px] max-w-[40ch] text-paper/80">
                 Cash games, Sit &amp; Go, a free-roll every night and five robots to practise on. Free to play, and nobody sees your cards.
               </p>
