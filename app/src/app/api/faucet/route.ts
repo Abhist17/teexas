@@ -1,10 +1,10 @@
 /**
  * Test-SOL faucet so first-time players can sit down instantly.
  *
- * Devnet/localnet only. Sends DRIP (0.1 SOL) to wallets holding less than LOW,
- * at most once per wallet every 45 minutes. A group of friends on one Wi-Fi
- * shares an IP, so the per-IP limit is generous; an hourly budget per server
- * instance keeps a script from draining it. The keeper refills the faucet
+ * Devnet/localnet only. Sends DRIP (0.1 SOL) to wallets holding less than
+ * FAUCET_TOP_UP_BELOW, at most once per wallet every 45 minutes. A whole venue
+ * (a meetup, a conference Wi-Fi) can share one IP, so the per-IP limit is
+ * generous; an hourly budget per server instance keeps a script from draining it. The keeper refills the faucet
  * from the cluster airdrop around the clock (scripts/keeper.ts --refill). The paying key
  * comes from FAUCET_SECRET_KEY (JSON byte array or base58) and never reaches
  * the browser.
@@ -12,19 +12,18 @@
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { submitRaw } from "@teexas/sdk";
 import { utils } from "@coral-xyz/anchor";
-import { BASE_RPC, NETWORK, faucetOpen } from "@/lib/config";
+import { BASE_RPC, FAUCET_TOP_UP_BELOW, NETWORK, faucetOpen } from "@/lib/config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const DRIP = 0.1 * LAMPORTS_PER_SOL;
 const REFILL_BELOW = 2 * LAMPORTS_PER_SOL;
-const LOW = 0.05 * LAMPORTS_PER_SOL;
 const WALLET_COOLDOWN_MS = 45 * 60 * 1000;
 const IP_WINDOW_MS = 60 * 60 * 1000;
-const IP_MAX = 30;
+const IP_MAX = 100;
 /** At most this much SOL leaves the faucet per hour (per server instance). */
-const HOURLY_BUDGET = 4 * LAMPORTS_PER_SOL;
+const HOURLY_BUDGET = 10 * LAMPORTS_PER_SOL;
 /** Below this the faucet keeps what it has for the next refill. */
 const RESERVE = 0.3 * LAMPORTS_PER_SOL;
 
@@ -73,8 +72,9 @@ export async function POST(request: Request) {
   if (sent.length * DRIP >= HOURLY_BUDGET) return reply(429, { error: busy });
 
   const connection = new Connection(BASE_RPC, "confirmed");
-  const balance = await connection.getBalance(address);
-  if (balance >= LOW) return reply(200, { skipped: true, balance });
+  // A rate-limited balance read must not turn into an error page: treat it as empty (the cooldown still applies).
+  const balance = await connection.getBalance(address).catch(() => 0);
+  if (balance >= FAUCET_TOP_UP_BELOW) return reply(200, { skipped: true, balance });
 
   const payer = faucetKey();
   try {

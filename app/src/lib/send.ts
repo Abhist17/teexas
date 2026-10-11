@@ -4,6 +4,7 @@ import type { WalletContextState } from "@solana/wallet-adapter-react";
 import {
   Connection,
   LAMPORTS_PER_SOL,
+  type PublicKey,
   SendTransactionError,
   Transaction,
   type TransactionInstruction,
@@ -92,10 +93,17 @@ const PUBLIC_DEVNET_RPC = "https://api.devnet.solana.com";
 const within = <T,>(p: Promise<T>, ms: number) =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
 
+/** Wait (briefly) until our RPC shows the wallet's balance above `before`. */
+async function balanceAbove(connection: Connection, to: PublicKey, before: number) {
+  for (let i = 0; i < 10 && (await connection.getBalance(to, "confirmed").catch(() => 0)) <= before; i++) {
+    await new Promise((r) => setTimeout(r, 700));
+  }
+}
+
 /**
- * Get test SOL. First the cluster's own airdrop, requested from the player's
- * browser (their IP, their allowance, free for everyone); then our faucet
- * (0.1 SOL) as a fallback. Throws a FriendlyError when both are unavailable.
+ * Get test SOL. First our faucet (0.1 SOL, one transfer, about 2 s); then the
+ * cluster's own airdrop, requested from the player's browser (their IP, their
+ * allowance) as a fallback. Throws a FriendlyError when both are unavailable.
  */
 export async function airdrop(connection: Connection, wallet: WalletContextState, sol = 1) {
   if (!wallet.publicKey) return;
@@ -105,24 +113,26 @@ export async function airdrop(connection: Connection, wallet: WalletContextState
   }
   const to = wallet.publicKey;
   const before = await connection.getBalance(to, "confirmed").catch(() => 0);
-  try {
-    const cluster = NETWORK === "devnet" ? new Connection(PUBLIC_DEVNET_RPC, "confirmed") : connection;
-    const sig = await within(cluster.requestAirdrop(to, sol * LAMPORTS_PER_SOL), 6000);
-    await within(cluster.confirmTransaction(sig, "confirmed"), 15000);
-    // Our RPC may lag the public one by a moment.
-    for (let i = 0; i < 10 && (await connection.getBalance(to, "confirmed").catch(() => 0)) <= before; i++) {
-      await new Promise((r) => setTimeout(r, 700));
-    }
-    return;
-  } catch {
-    /* rate-limited or dry: use our faucet */
-  }
   const res = await fetch("/api/faucet", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ address: to.toBase58() }),
   }).catch(() => null);
-  if (res?.ok) return;
-  const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+  const body = (await res?.json().catch(() => null)) as { error?: string; skipped?: boolean } | null;
+  if (res?.ok) {
+    // Our RPC may lag the faucet's by a moment.
+    if (!body?.skipped) await balanceAbove(connection, to, before);
+    return;
+  }
+  // Faucet busy or this wallet claimed recently: try the cluster's own airdrop.
+  try {
+    const cluster = NETWORK === "devnet" ? new Connection(PUBLIC_DEVNET_RPC, "confirmed") : connection;
+    const sig = await within(cluster.requestAirdrop(to, sol * LAMPORTS_PER_SOL), 6000);
+    await within(cluster.confirmTransaction(sig, "confirmed"), 15000);
+    await balanceAbove(connection, to, before);
+    return;
+  } catch {
+    /* rate-limited or dry */
+  }
   throw new FriendlyError(body?.error ?? "The faucet is busy right now. Use faucet.solana.com instead.", "failed");
 }

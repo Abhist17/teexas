@@ -22,6 +22,12 @@ export const PAID_TABLES = NETWORK !== "mainnet" || process.env.NEXT_PUBLIC_REAL
 export const FAUCET_CLOSES_AT = Date.parse(process.env.NEXT_PUBLIC_FAUCET_CLOSES_AT ?? "2026-10-31T23:59:59Z");
 export const faucetOpen = (now = Date.now()) => NETWORK !== "mainnet" && now < FAUCET_CLOSES_AT;
 export const FAUCET_DRIP_SOL = 0.1;
+/**
+ * Wallets below this get topped up. A practice game against five robots needs
+ * about 0.075 SOL up front (session, robots, rent; most of it comes back), so
+ * anything less can't sit down.
+ */
+export const FAUCET_TOP_UP_BELOW = 100_000_000;
 export const PUBLIC_FAUCET_URL = "https://faucet.solana.com";
 
 /** Lamports each player sends to their session key at join (fees + delegation deposits). */
