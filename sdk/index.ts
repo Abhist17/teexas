@@ -1088,7 +1088,17 @@ export function programError(e: unknown): { code: number; name: string; msg: str
 export const uniqueTxIx = () =>
   ComputeBudgetProgram.setComputeUnitLimit({ units: 1_200_000 + Math.floor(Math.random() * 200_000) });
 
-/** Sign with `signers` and send, without preflight (ER simulation quirks). */
+/** True for a rollup (TEE) connection, false for Solana itself. */
+export const isRollup = (connection: Connection) =>
+  Object.values(NETWORKS).some((n) => connection.rpcEndpoint.startsWith(n.tee));
+
+/**
+ * Sign with `signers` and send. Rollup transactions skip preflight (ER
+ * simulation quirks, and every millisecond counts mid-hand). Solana
+ * transactions are simulated first: cleanup steps (settle, close, cash out,
+ * start) are raced by every browser at the table and the keeper, and the
+ * losers must fail in simulation, for free, instead of landing on-chain.
+ */
 export async function sendIxs(
   connection: Connection,
   ixs: TransactionInstruction[],
@@ -1113,5 +1123,5 @@ export async function sendIxs(
     // Too large with the extra instruction: send it as is.
     raw = build(false);
   }
-  return submitRaw(connection, raw, latest, { skipPreflight: true });
+  return submitRaw(connection, raw, latest, { skipPreflight: isRollup(connection) });
 }

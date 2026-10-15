@@ -497,6 +497,11 @@ export function useTableController(
             key: `close-${t.tableId}`,
             label: "",
             run: async () => {
+              // Another player's browser, a spectator or the keeper may have closed it already.
+              if (!(await base.getAccountInfo(tablePda(t.tableId), "confirmed"))) {
+                closed.current.add(t.tableId.toString());
+                return;
+              }
               const players = t.seats.filter((s) => s.status !== "empty").map((s) => s.player);
               const hands = await base.getMultipleAccountsInfo(players.map((p) => handPda(t.tableId, p)));
               if (hands.some((h) => h && !h.owner.equals(PROGRAM_ID))) return; // hands still coming home

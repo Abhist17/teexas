@@ -124,6 +124,8 @@ async function stepBase(tee: Connection, t: TableState) {
     }
   } else if (payer && !isFreeroll(t.tableId)) {
     // Free-roll tables stay open: they are the free-roll's results history.
+    // A player's browser may have closed it a moment ago.
+    if (!(await base.getAccountInfo(t.address, "confirmed"))) return;
     await sendIxs(base, [await client.closeTableIx(payer.publicKey, t)], [payer])
       .then(() => log(`table ${t.tableId}: closed, rent refunded`))
       .catch((e) => log(`table ${t.tableId}: close failed ${short(e)}`));
