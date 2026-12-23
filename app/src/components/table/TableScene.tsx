@@ -172,7 +172,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
         style={{
           inset: compact ? "7% 3%" : "11% 8%",
           boxShadow:
-            "0 0 0 2px #b48a3c, 0 0 0 5px #1b120a, 0 40px 80px -30px rgba(0,0,0,.9), inset 0 0 0 2px #b48a3c",
+            "0 0 0 2px #b48a3c, 0 0 0 5px #1b120a, 0 40px 80px -30px rgb(var(--shade)/.9), inset 0 0 0 2px #b48a3c",
         }}
       >
         <div className="absolute inset-0 rounded-[50%] felt overflow-hidden">
@@ -210,7 +210,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
             >
               {middle > 0 && <ChipPile amount={middle} chip={compact ? 24 : 34} columns={4} />}
               <div className="flex items-center gap-2 bg-paper text-ink border border-ink px-3 py-1.5 shadow-[3px_3px_0_var(--color-ink)]">
-                <span className="t-label !text-[10px] text-ink-faint">Pot</span>
+                <span className="t-label !text-[12px] text-ink-faint">Pot</span>
                 <span className="t-num font-semibold text-[15px]">
                   <Counter value={table.pot} />
                 </span>
@@ -242,23 +242,23 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
           ))}
         </div>
         {table.rabbit.some((c) => c !== 255) && (
-          <div className="mt-1.5 t-label !text-[10px] text-brass-light">🐇 Rabbit hunt · what would have come</div>
+          <div className="mt-1.5 t-label !text-[12px] text-brass-light">🐇 Rabbit hunt · what would have come</div>
         )}
         {compact && (
           <div className="mt-2 flex items-center gap-2 min-h-[26px]">
             {middle > 0 && <ChipPile amount={middle} chip={18} columns={4} maxHeight={6} />}
             {table.pot > 0 && (
               <span className="flex items-center gap-1.5 bg-paper text-ink border border-ink px-2 py-0.5">
-                <span className="t-label !text-[9px] text-ink-faint">Pot</span>
+                <span className="t-label !text-[12px] text-ink-faint">Pot</span>
                 <span className="t-num font-semibold text-[13px]">
                   <Counter value={table.pot} />
                 </span>
               </span>
             )}
-            <span className="t-label !text-[10px] text-mint/70">{PHASE_LABEL[table.phase]}</span>
+            <span className="t-label !text-[12px] text-mint/70">{PHASE_LABEL[table.phase]}</span>
           </div>
         )}
-        <div className={`mt-3 t-label !text-[10px] text-mint/70 items-center gap-2 ${compact ? "hidden" : "flex"}`}>
+        <div className={`mt-3 t-label !text-[12px] text-mint/70 items-center gap-2 ${compact ? "hidden" : "flex"}`}>
           {table.phase === "shuffling" && <span className="w-1.5 h-1.5 rounded-full bg-brass-light animate-pulse" />}
           {PHASE_LABEL[table.phase]}
           {table.handNumber > 0 && table.entropyStirs > 0 && table.phase !== "shuffling" && (
@@ -347,7 +347,7 @@ export function TableScene({ table, mySeat, myHand, revealed, nameOf, isBot, sty
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
           >
-            <div className="t-label !text-[10px] text-brass-light text-center">
+            <div className="t-label !text-[12px] text-brass-light text-center">
               {table.seats.filter((s) => inHand(s)).length} hands shown at showdown · folded hands stay sealed
             </div>
           </motion.div>

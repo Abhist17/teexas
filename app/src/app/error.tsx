@@ -9,7 +9,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
     console.error(error);
   }, [error]);
   return (
-    <main className="min-h-dvh flex items-center justify-center px-4">
+    <main className="min-h-svh flex items-center justify-center px-4">
       <div className="paper frame max-w-[520px] w-full p-8">
         <div className="t-label text-seal">Something went wrong</div>
         <h1 className="t-display text-[48px] mt-2">Misdeal</h1>

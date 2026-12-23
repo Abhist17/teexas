@@ -13,6 +13,9 @@ import { useClient } from "@/lib/useTable";
 import { PlayingCard } from "../cards/PlayingCard";
 import { Attacks } from "./Sections";
 
+/** A seat whose hole cards are in play, so there is a hand to ask for. */
+const seatInHand = (t: TableState) => t.seats.find((s) => s.status === "active" || s.status === "allIn" || s.status === "folded");
+
 type Line = { t: number; dir: ">" | "<"; text: string; tone?: "ok" | "deny" | "dim" };
 
 export function LivePeek() {
@@ -46,7 +49,7 @@ export function LivePeek() {
     };
   }, [client]);
 
-  const target = tables?.[0];
+  const target = tables?.find(seatInHand) ?? tables?.[0];
 
   const peek = async () => {
     if (!target) return;
@@ -55,7 +58,7 @@ export function LivePeek() {
     const push = (l: Omit<Line, "t">) => setLines((ls) => [...ls, { ...l, t: Date.now() }]);
     try {
       const conn = await teeForKeypair(viewerKey());
-      const seat = target.seats.find((s) => s.status === "active" || s.status === "allIn" || s.status === "folded")!;
+      const seat = seatInHand(target);
       const host = new URL(NET.tee).host;
       push({ dir: ">", text: `POST ${host}  getAccountInfo(table ${short(target.address)})`, tone: "dim" });
       let t0 = performance.now();
@@ -74,6 +77,7 @@ export function LivePeek() {
         text: deck ? "200 · DECK LEAKED" : `value: null · the deck has no readers (${Math.round(performance.now() - t0)} ms)`,
         tone: deck ? "ok" : "deny",
       });
+      if (!seat) return;
       await new Promise((r) => setTimeout(r, 450));
       const hand = handPda(target.tableId, seat.player);
       push({ dir: ">", text: `POST ${host}  getAccountInfo(hand of seat ${seat.index + 1})`, tone: "dim" });
@@ -89,18 +93,17 @@ export function LivePeek() {
         tone: h && !seat.revealed ? "ok" : "deny",
       });
     } catch (e) {
-      push({ dir: "<", text: `error: ${(e as Error).message}`, tone: "deny" });
+      push({ dir: "<", text: `error: ${(e as Error).message}`, tone: "dim" });
     } finally {
       setRunning(false);
     }
   };
 
   return (
-    <section id="proof" className="night text-paper border-b-2 border-ink">
+    <section id="proof" className="night text-paper">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28 grid grid-cols-12 gap-y-10 lg:gap-x-10">
         <div className="col-span-12 lg:col-span-5 min-w-0">
-          <div className="t-label text-brass-light">Live proof</div>
-          <h2 className="t-display text-[clamp(48px,6.4vw,92px)] mt-4">
+          <h2 className="t-display text-[clamp(48px,6.4vw,92px)]">
             Go ahead.
             <br />
             Try to peek.
@@ -109,14 +112,14 @@ export function LivePeek() {
             This button sends real requests to the private rollup for a live table&apos;s deck and a player&apos;s
             cards. The public table is served. The secrets are not.
           </p>
-          <div className="mt-8 flex items-center gap-4 border border-paper/20 p-4">
+          <div className="mt-8 flex items-center gap-4">
             <div
               className={`w-3 h-3 rounded-full ${
-                attested === "verified" ? "bg-[#4caf7d]" : attested === "failed" ? "bg-seal" : "bg-brass-light"
+                attested === "verified" ? "bg-live" : attested === "failed" ? "bg-seal" : "bg-brass-light"
               }`}
             />
             <div>
-              <div className="t-label !text-[11px] text-paper">
+              <div className="t-label !text-[12px] text-paper">
                 {attested === "verified" && "TEE attestation verified · Intel TDX"}
                 {attested === "checking" && "Verifying TEE attestation…"}
                 {attested === "local" && "Local TEE emulation (QFS) · no hardware quote"}
@@ -128,8 +131,8 @@ export function LivePeek() {
         </div>
 
         <div className="col-span-12 lg:col-span-7 min-w-0">
-          <div className="frame-light border bg-[#06130d]">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 border-b border-paper/15">
+          <div className="bg-paper/5">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 bg-paper/5">
               <span className="t-label text-paper/60">
                 {tables === null
                   ? "Looking for live tables…"
@@ -137,10 +140,10 @@ export function LivePeek() {
                     ? `Target · table ${short(target.address)} · hand #${target.handNumber}`
                     : "No live tables right now"}
               </span>
-              <span className="t-label text-paper/65">viewer key {viewer || "…"}</span>
+              <span className="t-label text-paper/65">Viewer key {viewer || "…"}</span>
             </div>
             <div className="grid sm:grid-cols-[200px_1fr]">
-              <div className="p-6 flex flex-col items-center justify-center gap-5 border-b sm:border-b-0 sm:border-r border-paper/15">
+              <div className="p-6 flex flex-col items-center justify-center gap-5">
                 <div className="flex -space-x-5">
                   <PlayingCard card={null} size="lg" backSeed="peek-a" className="-rotate-6" />
                   <PlayingCard card={null} size="lg" backSeed="peek-b" className="rotate-6" />
@@ -170,7 +173,7 @@ export function LivePeek() {
                       initial={{ opacity: 0, x: -6 }}
                       animate={{ opacity: 1, x: 0 }}
                       className={`flex gap-3 ${
-                        l.tone === "deny" ? "text-seal" : l.tone === "ok" ? "text-mint" : "text-paper/65"
+                        l.tone === "deny" ? "text-seal-light" : l.tone === "ok" ? "text-mint" : "text-paper/65"
                       }`}
                     >
                       <span className="opacity-60">{l.dir}</span>
@@ -179,7 +182,7 @@ export function LivePeek() {
                   ))}
                 </AnimatePresence>
                 {lines.some((l) => l.tone === "deny") && !running && (
-                  <motion.div initial={{ opacity: 0, scale: 1.3 }} animate={{ opacity: 1, scale: 1 }} className="mt-6 t-display text-[34px] text-seal">
+                  <motion.div initial={{ opacity: 0, scale: 1.3 }} animate={{ opacity: 1, scale: 1 }} className="mt-6 t-display text-[34px] text-seal-light">
                     Access denied
                   </motion.div>
                 )}

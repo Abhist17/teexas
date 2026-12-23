@@ -66,7 +66,7 @@ export function EmoteTray({
         setTab(t);
         setItem(null);
       }}
-      className={`flex-1 t-label !text-[10px] py-1.5 border-b-2 ${tab === t ? "border-brass-light text-brass-light" : "border-transparent text-paper/65"}`}
+      className={`flex-1 t-label !text-[12px] py-1.5 border-b-2 ${tab === t ? "border-brass-light text-brass-light" : "border-transparent text-paper/65"}`}
     >
       {label}
     </button>
@@ -79,7 +79,7 @@ export function EmoteTray({
           initial={{ opacity: 0, y: inHeader ? -6 : 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: inHeader ? -6 : 6 }}
-          className={`w-[272px] bg-felt-night border border-brass/50 p-2 text-paper shadow-[0_12px_30px_-10px_rgba(0,0,0,.8)] absolute right-0 z-50 ${
+          className={`w-[272px] bg-felt-night border border-brass/50 p-2 text-paper shadow-[0_12px_30px_-10px_rgb(var(--shade)/.8)] absolute right-0 z-50 ${
             inHeader ? "top-full mt-2" : "bottom-full mb-2"
           }`}
           role="dialog"
@@ -122,10 +122,10 @@ export function EmoteTray({
 
           {tab === "throw" &&
             (targets.length === 0 ? (
-              <p className="text-[13px] text-paper/70 px-1 py-2">Nobody else is at the table.</p>
+              <p className="t-fine text-paper/70 px-1 py-2">Nobody else is at the table.</p>
             ) : item === null ? (
               <>
-                <p className="t-label !text-[10px] text-paper/60 mb-1.5 px-0.5">Pick something to throw</p>
+                <p className="t-label !text-[12px] text-paper/60 mb-1.5 px-0.5">Pick something to throw</p>
                 <div className="grid grid-cols-5 gap-1">
                   {THROWS.map((t, i) => (
                     <button key={t} onClick={() => setItem(i)} className="h-11 text-[26px] hover:bg-paper/10 active:scale-90 transition-transform">
@@ -136,7 +136,7 @@ export function EmoteTray({
               </>
             ) : (
               <>
-                <p className="t-label !text-[10px] text-paper/60 mb-1.5 px-0.5 flex items-center gap-2">
+                <p className="t-label !text-[12px] text-paper/60 mb-1.5 px-0.5 flex items-center gap-2">
                   <span className="text-[18px] !tracking-normal">{THROWS[item]}</span> at who?
                   <button onClick={() => setItem(null)} className="ml-auto underline">
                     back

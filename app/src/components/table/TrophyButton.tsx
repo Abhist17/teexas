@@ -63,10 +63,10 @@ export function TrophyButton({ result }: { result: ShareResult }) {
         placeholder="Send to another wallet (optional)"
         aria-label="Trophy recipient"
         spellCheck={false}
-        className="mt-1.5 w-full border border-ink/40 bg-paper px-2 py-1.5 t-num text-[11px] outline-none focus:border-seal"
+        className="mt-1.5 w-full border border-ink/40 bg-paper px-2 py-1.5 t-num text-[11px]"
       />
-      {!toValid && <p className="mt-1 text-[12px] text-seal">That isn&apos;t a Solana address.</p>}
-      {error && <p className="mt-1 text-[12px] text-seal">{error}</p>}
+      {!toValid && <p className="mt-1 t-fine text-seal">That isn&apos;t a Solana address.</p>}
+      {error && <p className="mt-1 t-fine text-seal">{error}</p>}
     </div>
   );
 }

@@ -78,7 +78,7 @@ export default async function Profile({ params }: Props) {
             <div className="t-label text-seal">Player · recorded on Solana</div>
             <h1 className="t-inline text-[clamp(48px,9vw,112px)] leading-[0.95] mt-2 break-words">{p.name}</h1>
             <a
-              className="t-label !text-[11px] text-ink-faint underline mt-2 inline-block"
+              className="t-num text-[13px] text-ink-faint underline mt-2 inline-block"
               href={`https://explorer.solana.com/address/${p.wallet}?cluster=devnet`}
               target="_blank"
               rel="noopener noreferrer"
@@ -89,9 +89,9 @@ export default async function Profile({ params }: Props) {
         </section>
 
         {s ? (
-          <dl className="mt-10 grid grid-cols-2 sm:grid-cols-4 border-t-2 border-ink">
+          <dl className="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-7">
             {tiles.map(([label, value]) => (
-              <div key={label} className="pt-4 pb-5 pr-4 border-b border-ink/20">
+              <div key={label}>
                 <dt className="t-label text-ink-faint">{label}</dt>
                 <dd className="font-display font-extrabold text-[clamp(30px,4vw,46px)] leading-none mt-2">{value}</dd>
               </div>
@@ -124,7 +124,7 @@ export default async function Profile({ params }: Props) {
         </section>
 
         {s?.lastPlayed ? (
-          <p className="mt-8 t-label !text-[11px] text-ink-faint">Last game {new Date(s.lastPlayed * 1000).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}</p>
+          <p className="mt-8 t-label !text-[12px] text-ink-faint">Last game {new Date(s.lastPlayed * 1000).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}</p>
         ) : null}
         <ProfileActions path={profilePath(p)} text={shareText} imageQuery={profileQuery(p)} />
       </main>

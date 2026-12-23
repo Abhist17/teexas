@@ -6,12 +6,14 @@
  * Art-Deco display type, and a felt card room lit like a pavilion at night.
  *
  * Type roles: Big Shoulders Inline for one page title, Big Shoulders for
- * headings and numbers, Newsreader for reading and italic accents, Plex Mono
- * for labels (never below 10px).
+ * headings and numbers, Newsreader for reading and italic accents, the
+ * device's own font for labels and small print (never below 12px), Plex Mono
+ * for addresses, code and chip counts.
  */
 
 @theme {
   --color-paper: #eee6d3;
+  --color-paper-light: #f3ecdc;
   --color-paper-deep: #e3d7bd;
   --color-paper-edge: #cdbd99;
   --color-ink: #17140f;
@@ -24,14 +26,18 @@
   --color-note: #24503f;
   --color-seal: #a73827;
   --color-seal-deep: #8e2a1c;
+  /* Seal red for text on felt and ink, where the full red is too dark to read. */
+  --color-seal-light: #f08a78;
   --color-brass: #b48a3c;
   --color-brass-light: #e0bf74;
   --color-navy: #1b2a44;
   --color-mint: #a9cdbb;
+  --color-live: #3fa07c;
 
   --font-display: var(--font-shoulders), "Arial Narrow", sans-serif;
   --font-inline: var(--font-shoulders-inline), var(--font-shoulders), sans-serif;
   --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 
   --ease-snap: cubic-bezier(0.2, 0.9, 0.1, 1);
@@ -39,6 +45,12 @@
 }
 
 :root {
+  /* Shadow colour, tinted by the surface it falls on (the coloured felts below override it). */
+  --shade: 2 14 9;
+  --ring: var(--color-seal);
+  /* Gradients are eased (smoothstep stops), so no band or edge shows where a colour starts. */
+  --card-back: linear-gradient(160deg in oklab, #1d4b3b, #1a4636 20%, #153d2f 50%, #0f3328 80%, #0d2e23);
+  --coin: radial-gradient(circle at 35% 30% in oklab, #fff1c9, #fae9bb 9%, #f0d89f 22%, #e5c681 36%, #e0bf74 45%, #d8b569 56%, #cba558 72%, #ba9043 89%, #b48a3c);
   --paper-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.16 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --felt-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0.05 0 0 0 0 0.03 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   color-scheme: light;
@@ -56,7 +68,7 @@ body {
   font-family: var(--font-serif);
   background-color: var(--color-paper);
   background-image: var(--paper-noise);
-  min-height: 100dvh;
+  min-height: 100svh;
   overflow-x: clip;
 }
 
@@ -88,22 +100,41 @@ body {
     letter-spacing: 0.005em;
   }
   .t-label {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-family: var(--font-ui);
+    font-size: 0.8125rem;
     font-weight: 500;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+  }
+  .t-fine {
+    font-family: var(--font-ui);
+    font-size: 0.8125rem;
+    line-height: 1.4;
   }
   .t-serial {
     font-family: var(--font-mono);
     font-weight: 600;
     letter-spacing: 0.08em;
     color: var(--color-seal);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums slashed-zero;
   }
   .t-num {
     font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums slashed-zero;
+  }
+  .font-mono,
+  code {
+    font-variant-numeric: slashed-zero;
+  }
+  /* The opening quote mark hangs in the margin, so the words line up. */
+  .hang-quote {
+    text-indent: -0.42em;
+  }
+  /* Marker stroke that runs a little past the words it marks. */
+  .mark {
+    margin-inline: -0.16em;
+    padding-inline: 0.16em;
+    background: color-mix(in oklab, var(--color-brass-light) 60%, transparent);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
   }
 
   /* ---------- Surfaces ---------- */
@@ -119,23 +150,55 @@ body {
   .felt {
     background-color: var(--felt-base, var(--color-felt));
     background-image: var(--felt-noise),
-      radial-gradient(120% 90% at 50% 40%, var(--felt-center, #145140) 0%, var(--felt-base, var(--color-felt)) 45%, var(--felt-edge, var(--color-felt-deep)) 100%);
+      radial-gradient(
+        120% 90% at 50% 40% in oklab,
+        var(--c),
+        color-mix(in oklab, var(--c) 84%, var(--b)) 13%,
+        color-mix(in oklab, var(--c), var(--b)) 24%,
+        color-mix(in oklab, var(--c) 16%, var(--b)) 36%,
+        var(--b) 48%,
+        color-mix(in oklab, var(--b) 84%, var(--e)) 62%,
+        color-mix(in oklab, var(--b), var(--e)) 74%,
+        color-mix(in oklab, var(--b) 16%, var(--e)) 87%,
+        var(--e)
+      );
+    --c: var(--felt-center, #145140);
+    --b: var(--felt-base, var(--color-felt));
+    --e: var(--felt-edge, var(--color-felt-deep));
+  }
+  .night,
+  .felt,
+  .bg-ink:not(a, button) {
+    --ring: var(--color-brass-light);
+  }
+  .paper,
+  .paper-deep {
+    --ring: var(--color-seal);
   }
   /* Table colours a player can pick (lib/felt.ts). */
   [data-felt="navy"] {
     --felt-center: #2a5088;
     --felt-base: #17325e;
     --felt-edge: #0b1b36;
+    --shade: 4 10 24;
   }
   [data-felt="red"] {
     --felt-center: #8f2c24;
     --felt-base: #651c17;
     --felt-edge: #3a0d0a;
+    --shade: 24 5 4;
   }
   .night {
     background-color: var(--color-felt-night);
     background-image: var(--felt-noise),
-      radial-gradient(80% 60% at 50% 0%, rgba(224, 191, 116, 0.08), transparent 70%);
+      radial-gradient(
+        80% 60% at 50% 0%,
+        rgb(224 191 116 / 0.08),
+        rgb(224 191 116 / 0.067) 14%,
+        rgb(224 191 116 / 0.04) 35%,
+        rgb(224 191 116 / 0.013) 56%,
+        rgb(224 191 116 / 0) 70%
+      );
   }
 
   /* Engraved hairline frame, like the border of a certificate. */
@@ -237,7 +300,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px dashed var(--color-seal);
+  outline: 2px dashed var(--ring);
   outline-offset: 3px;
 }
 

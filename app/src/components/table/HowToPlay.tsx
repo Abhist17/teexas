@@ -51,7 +51,7 @@ export function HowToPlay({ open, onClose, cash = false }: { open: boolean; onCl
                 <div className="t-label text-seal">{cash ? "Cash game" : <>Sit &amp; Go</>} · No-Limit Texas Hold&apos;em</div>
                 <h2 className="t-display text-[46px] mt-1">How to play</h2>
               </div>
-              <button onClick={onClose} className="t-label !text-[11px] border border-ink px-3 py-2 hover:bg-ink hover:text-paper">
+              <button onClick={onClose} className="t-label !text-[12px] border border-ink px-3 py-2 hover:bg-ink hover:text-paper">
                 Close
               </button>
             </div>
@@ -86,7 +86,7 @@ export function HowToPlay({ open, onClose, cash = false }: { open: boolean; onCl
             <ol className="mt-3 grid sm:grid-cols-2 gap-x-6 gap-y-2.5">
               {RANKINGS.map(([name, hint, cards], i) => (
                 <li key={name} className="flex items-center gap-3 border-b border-ink/10 pb-2">
-                  <span className="t-serial !text-[11px] w-5">{i + 1}</span>
+                  <span className="t-serial !text-[12px] w-5">{i + 1}</span>
                   <div className="flex -space-x-1.5">
                     {cards.map((card, k) => (
                       <PlayingCard key={k} card={card} size="xs" delay={0} />
@@ -94,7 +94,7 @@ export function HowToPlay({ open, onClose, cash = false }: { open: boolean; onCl
                   </div>
                   <div className="leading-tight">
                     <div className="font-display font-bold uppercase text-[16px]">{name}</div>
-                    <div className="text-[12px] text-ink-faint">{hint}</div>
+                    <div className="t-fine text-ink-faint">{hint}</div>
                   </div>
                 </li>
               ))}

@@ -114,7 +114,7 @@ export function WalletModalProvider({ children }: { children: React.ReactNode })
                     <span className="w-8 h-8 rounded-full border-2 border-seal flex items-center justify-center font-display font-extrabold text-seal text-[15px]">G</span>
                     <span>
                       <span className="block font-display text-xl font-bold uppercase tracking-wide">Guest pass</span>
-                      <span className="block text-[13px] opacity-75 -mt-0.5">A burner wallet kept in this browser</span>
+                      <span className="block t-fine opacity-75 -mt-0.5">A burner wallet kept in this browser</span>
                     </span>
                     <span className="ml-auto t-label text-brass-light">Instant</span>
                   </button>
@@ -212,7 +212,7 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
             <span className="sm:hidden">{short(publicKey, 3)}</span>
             <span className="hidden sm:inline">{short(publicKey)}</span>
           </span>
-          <span className="block t-label !text-[10px] opacity-70 whitespace-nowrap">
+          <span className="block t-label !text-[12px] opacity-70 whitespace-nowrap">
             {auto === "funding" ? "Adding test SOL…" : balance === null ? "…" : sol(balance)}
           </span>
         </span>
@@ -223,7 +223,7 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className="absolute right-0 mt-2 w-[min(18rem,calc(100vw-1.5rem))] paper frame p-4 z-[60] text-ink max-h-[80dvh] overflow-y-auto"
+            className="absolute right-0 mt-2 w-[min(18rem,calc(100vw-1.5rem))] paper frame p-4 z-[60] text-ink max-h-[80svh] overflow-y-auto"
             role="dialog"
             aria-label="Your account"
           >
@@ -237,7 +237,7 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
             <div className="t-label text-ink-faint">{wallet?.adapter.name}</div>
             <NameEditor />
             {publicKey && (
-              <a href={`/p/${publicKey.toBase58()}`} className="mt-1 inline-block t-label !text-[10px] text-seal underline">
+              <a href={`/p/${publicKey.toBase58()}`} className="mt-1 inline-block t-label !text-[12px] text-seal underline">
                 Your profile →
               </a>
             )}
@@ -262,9 +262,9 @@ export function WalletButton({ tone = "paper" }: { tone?: "paper" | "night" }) {
                   Get devnet SOL ↗
                 </a>
               ))}
-            {note && <p className="mt-2 text-[13px] text-ink-soft">{note}</p>}
+            {note && <p className="mt-2 t-fine text-ink-soft">{note}</p>}
             {returned > 0 && (
-              <p className="mt-2 text-[13px] text-note">
+              <p className="mt-2 t-fine text-note">
                 Returned {sol(returned, 4)} of unused table funds to this wallet.
               </p>
             )}
@@ -325,18 +325,18 @@ function NameEditor() {
               setDraft(chosen ?? "");
               setEditing(true);
             }}
-            className="t-label !text-[10px] text-seal underline shrink-0"
+            className="t-label !text-[12px] text-seal underline shrink-0"
           >
             {chosen ? "Change" : "Pick a name"}
           </button>
         </div>
-        <div className="text-[12px] text-ink-faint">Your table name, saved on Solana</div>
+        <div className="t-fine text-ink-faint">Your table name, saved on Solana</div>
       </>
     );
   }
   return (
     <div className="mt-2">
-      <label className="t-label !text-[10px] text-ink-faint" htmlFor="teexas-name">
+      <label className="t-label !text-[12px] text-ink-faint" htmlFor="teexas-name">
         Table name
       </label>
       <input
@@ -346,10 +346,10 @@ function NameEditor() {
         autoFocus
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && save()}
-        className="mt-1 w-full border border-ink bg-paper px-2 py-1.5 font-display font-bold uppercase text-[18px] outline-none focus:border-seal"
+        className="mt-1 w-full border border-ink bg-paper px-2 py-1.5 font-display font-bold uppercase text-[18px]"
         placeholder="e.g. River Rat"
       />
-      <p className="text-[12px] mt-1 min-h-[16px] text-seal">{problem}</p>
+      <p className="t-fine mt-1 min-h-[16px] text-seal">{problem}</p>
       <div className="mt-1 flex gap-2">
         <button onClick={save} disabled={busy || !!problem || !draft.trim()} className="btn btn-ink !text-[13px] !py-2 !px-3 flex-1">
           {busy ? "Signing…" : "Save"}
@@ -419,20 +419,20 @@ function SendFunds({ balance, onSent, guest }: { balance: number | null; onSent:
         <button onClick={() => setOpen(true)} className="btn btn-ink w-full mt-3 !text-sm !py-2.5">
           {guest ? "Send to my wallet" : "Send SOL"}
         </button>
-        {done && <p className="mt-2 text-[13px] text-note">{done}</p>}
+        {done && <p className="mt-2 t-fine text-note">{done}</p>}
       </>
     );
   }
   return (
     <div className="mt-3 border-t border-ink/20 pt-3">
-      <div className="t-label !text-[10px] text-ink-faint">{guest ? "Move your SOL to your own wallet" : "Send SOL"}</div>
+      <div className="t-label !text-[12px] text-ink-faint">{guest ? "Move your SOL to your own wallet" : "Send SOL"}</div>
       <input
         value={to}
         onChange={(e) => setTo(e.target.value)}
         placeholder="Your wallet address"
         aria-label="Destination address"
         spellCheck={false}
-        className="mt-1.5 w-full border border-ink bg-paper px-2 py-1.5 t-num text-[12px] outline-none focus:border-seal"
+        className="mt-1.5 w-full border border-ink bg-paper px-2 py-1.5 t-num text-[12px]"
       />
       <div className="mt-1.5 flex gap-1.5">
         <input
@@ -441,13 +441,13 @@ function SendFunds({ balance, onSent, guest }: { balance: number | null; onSent:
           inputMode="decimal"
           placeholder="Amount in SOL"
           aria-label="Amount in SOL"
-          className="min-w-0 flex-1 border border-ink bg-paper px-2 py-1.5 t-num text-[13px] outline-none focus:border-seal"
+          className="min-w-0 flex-1 border border-ink bg-paper px-2 py-1.5 t-num text-[13px]"
         />
-        <button onClick={() => setAmount((max / LAMPORTS_PER_SOL).toFixed(6))} className="t-label !text-[10px] border border-ink px-2">
+        <button onClick={() => setAmount((max / LAMPORTS_PER_SOL).toFixed(6))} className="t-label !text-[12px] border border-ink px-2">
           Max
         </button>
       </div>
-      <p className="text-[12px] mt-1 min-h-[16px] text-seal">{problem}</p>
+      <p className="t-fine mt-1 min-h-[16px] text-seal">{problem}</p>
       <div className="flex gap-2">
         <button onClick={send} disabled={busy || !!problem || !dest || !lamports} className="btn btn-ink !text-[13px] !py-2 !px-3 flex-1">
           {busy ? "Sending…" : "Send"}
@@ -456,8 +456,8 @@ function SendFunds({ balance, onSent, guest }: { balance: number | null; onSent:
           Close
         </button>
       </div>
-      {guest && <p className="mt-2 text-[12px] text-ink-faint leading-snug">This is test SOL on devnet. Set your wallet to devnet to see it arrive.</p>}
-      {done && <p className="mt-2 text-[13px] text-note">{done}</p>}
+      {guest && <p className="mt-2 t-fine text-ink-faint leading-snug">This is test SOL on devnet. Set your wallet to devnet to see it arrive.</p>}
+      {done && <p className="mt-2 t-fine text-note">{done}</p>}
       <ErrorNote error={error} />
     </div>
   );

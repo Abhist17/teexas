@@ -213,7 +213,7 @@ function Foam({ delay, size, bits }: Landing) {
         🍺
       </motion.div>
       <motion.div
-        className="absolute -translate-x-1/2 t-label !text-[11px] text-brass-light whitespace-nowrap"
+        className="absolute -translate-x-1/2 t-label !text-[12px] text-brass-light whitespace-nowrap"
         style={{ top: -size * 1.4 }}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: [0, 1, 1, 0], y: [6, 0, 0, -6] }}

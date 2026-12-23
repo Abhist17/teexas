@@ -88,9 +88,9 @@ export function useShotClock(deadline: number, total: number, chainNow: () => nu
   return left;
 }
 
-/** Brass while there is time, amber past half, vermilion in the last quarter. */
+/** Light brass while there is time, brass past half, vermilion in the last quarter (which is also said in words). */
 export const clockColor = (frac: number) =>
-  frac < 0.25 ? "var(--color-seal)" : frac < 0.5 ? "#f0a23a" : "#f5d27a";
+  frac < 0.25 ? "var(--color-seal)" : frac < 0.5 ? "var(--color-brass)" : "var(--color-brass-light)";
 
 /** Ring that drains around the badge, plus a seconds chip. */
 function TurnRing({ deadline, total, chainNow }: { deadline: number; total: number; chainNow: () => number }) {
@@ -124,7 +124,7 @@ function TurnRing({ deadline, total, chainNow }: { deadline: number; total: numb
         />
       </svg>
       <span
-        className={`absolute -top-3 -right-3 z-20 min-w-[34px] h-[26px] px-1.5 rounded-full border-2 border-ink flex items-center justify-center t-num font-bold text-[13px] text-ink ${urgent ? "animate-pulse" : ""}`}
+        className={`absolute -top-3 -right-3 z-20 min-w-[34px] h-[26px] px-1.5 rounded-full border-2 border-ink flex items-center justify-center t-num font-bold text-[13px] ${urgent ? "text-paper" : "text-ink"}`}
         style={{ background: color }}
         role="timer"
         aria-label={`${Math.ceil(left)} seconds left`}
@@ -167,7 +167,8 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
       <EmoteBubble seat={seat} compact={compact} />
       {/* Hole cards */}
       <div
-        className={`flex relative z-0 ${
+        // A folded pair fades as one, so the lower card doesn't show through the upper.
+        className={`flex relative z-0 transition-opacity duration-300 ${folded && !isMe && !seat.shown ? "opacity-40" : ""} ${
           isMe ? (tight ? "-space-x-3 mb-[-14px]" : "-space-x-4 mb-[-22px]") : shown ? "-space-x-3 mb-[-10px]" : "-space-x-6 mb-[-16px]"
         }`}
       >
@@ -178,7 +179,6 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
                 card={shown ? cards![i] : null}
                 size={isMe ? (compact ? (tight ? "sm" : "md") : "lg") : shown ? (compact ? "sm" : "md") : compact ? "xs" : "sm"}
                 backSeed={`${table.address.toBase58()}-${handNo}-${seat.index}`}
-                dim={folded && !isMe && !seat.shown}
                 delay={i * 0.08 + seat.index * 0.05}
                 highlight={!!shown && !!winning?.has(cards![i])}
               />
@@ -191,7 +191,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
         layout
         className={`relative z-10 ${compact ? (isMe ? "w-[124px]" : "w-[104px]") : "w-[176px]"} paper text-ink border ${
           onTurn ? "border-brass-light" : "border-ink"
-        } shadow-[0_10px_24px_-10px_rgba(0,0,0,.7)]`}
+        } shadow-[0_10px_24px_-10px_rgb(var(--shade)/.7)]`}
         animate={won ? { scale: [1, 1.06, 1] } : { scale: 1 }}
         transition={{ duration: 0.6 }}
       >
@@ -218,9 +218,9 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               <span className={`truncate font-display font-extrabold uppercase leading-none ${compact ? "text-[14px]" : "text-[17px]"}`}>
                 {name}
               </span>
-              {isBot && !style && !compact && <span className="t-label !text-[10px] text-ink-faint">bot</span>}
+              {isBot && !style && !compact && <span className="t-label !text-[12px] text-ink-faint">bot</span>}
             </div>
-            {style && !compact && <div className="t-label !text-[10px] text-ink-faint leading-none mt-1 whitespace-nowrap truncate">{style}</div>}
+            {style && !compact && <div className="t-label !text-[12px] text-ink-faint leading-tight mt-0.5 whitespace-nowrap truncate">{style}</div>}
             <div className={`t-num font-semibold leading-none mt-1 ${compact ? "text-[12px]" : "text-[14px]"}`}>
               {/* Stacks are set when the game starts; until then show what each player will start with. */}
               {chips(table.status === "lobby" ? table.startingStack : seat.stack)}
@@ -233,7 +233,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className={`t-label !text-[10px] text-center py-0.5 ${
+              className={`t-label !text-[12px] text-center py-0.5 ${
                 seat.shown && shown && !busted ? "bg-brass-light text-ink" : allIn ? "bg-seal text-paper" : "bg-ink text-paper"
               }`}
             >
@@ -248,7 +248,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className={`absolute whitespace-nowrap bg-felt-night text-brass-light border border-brass/50 px-2 py-1 t-label !text-[10px] z-20 ${
+              className={`absolute whitespace-nowrap bg-felt-night text-brass-light border border-brass/50 px-2 py-1 t-label !text-[12px] z-20 ${
                 // Phones: a strip under your badge, so it never meets the emote button.
                 compact ? "left-0 right-0 top-full -mt-px text-center truncate !py-0.5" : "left-full ml-3 top-1/2 -translate-y-1/2"
               }`}
@@ -261,7 +261,7 @@ export function SeatBadge({ seat, table, name, isMe, isBot, cards, chainNow, com
               initial={{ opacity: 0, y: 6, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0 }}
-              className={`absolute whitespace-nowrap bg-brass-light text-ink border border-ink px-2 py-1 t-label !text-[10px] z-20 ${
+              className={`absolute whitespace-nowrap bg-brass-light text-ink border border-ink px-2 py-1 t-label !text-[12px] z-20 ${
                 isMe ? "left-full ml-3 top-1/2 -translate-y-1/2" : "left-1/2 -translate-x-1/2 -bottom-9"
               }`}
             >
@@ -280,7 +280,7 @@ export function EmptySeat({ onSit, canSit, compact }: { onSit?: () => void; canS
     <button
       onClick={() => onSit?.()}
       disabled={!canSit}
-      className={`${compact ? "w-[128px] h-[52px]" : "w-[176px] h-[60px]"} border border-dashed border-paper/40 text-paper/70 hover:border-brass-light hover:text-brass-light disabled:hover:border-paper/40 disabled:hover:text-paper/70 disabled:cursor-default transition-colors flex items-center justify-center t-label !text-[11px]`}
+      className={`${compact ? "w-[128px] h-[52px]" : "w-[176px] h-[60px]"} border border-dashed border-paper/40 text-paper/70 hover:border-brass-light hover:text-brass-light disabled:hover:border-paper/40 disabled:hover:text-paper/70 disabled:cursor-default transition-colors flex items-center justify-center t-label !text-[12px]`}
     >
       {canSit ? "Take this seat" : "Open seat"}
     </button>

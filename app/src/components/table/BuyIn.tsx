@@ -76,7 +76,7 @@ export function BuyInDialog({
             value={amount}
             onChange={(e) => setAmount(Math.round(Number(e.target.value)))}
             aria-label="Chips to buy"
-            className={`w-full min-w-0 t-display text-[52px] leading-none bg-transparent outline-none border-b-2 ${valid ? "border-ink" : "border-seal text-seal"}`}
+            className={`w-full min-w-0 t-display text-[52px] leading-none bg-transparent border-b-2 ${valid ? "border-ink" : "border-seal text-seal"}`}
           />
           <span className="t-label text-ink-soft shrink-0">chips</span>
         </div>
@@ -104,11 +104,11 @@ export function BuyInDialog({
           ))}
         </div>
         {!valid && (
-          <p className="mt-2 text-[13px] text-seal">
+          <p className="mt-2 t-fine text-seal">
             Between {chips(min)} and {chips(max)} chips ({CASH_MIN_BB} to {CASH_MAX_BB.toLocaleString("en-US")} big blinds).
           </p>
         )}
-        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-ink/30 pt-3 t-label !text-[11px]">
+        <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t border-ink/30 pt-3 t-label !text-[12px]">
           <dt className="text-ink-faint">You pay</dt>
           <dd className="text-right">{table.buyIn ? (valid ? sol(cost, 5) : "—") : "Nothing · free chips"}</dd>
           {table.buyIn > 0 && (

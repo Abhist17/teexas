@@ -55,7 +55,7 @@ export async function GET(req: Request) {
             borderRadius: 999,
             border: `3px solid ${GOLD}`,
             backgroundImage: "radial-gradient(circle at 40% 35%, #1b4a3a 0%, #0b2a20 70%)",
-            boxShadow: "0 30px 70px rgba(0,0,0,.6)",
+            boxShadow: "0 30px 70px rgb(var(--shade)/.6)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -80,7 +80,7 @@ export async function GET(req: Request) {
               padding: "12px 22px",
               fontFamily: "Display",
               fontSize: 40,
-              boxShadow: "0 14px 30px rgba(0,0,0,.6)",
+              boxShadow: "0 14px 30px rgb(var(--shade)/.6)",
             }}
           >
             #{rank}

@@ -29,14 +29,14 @@ export function Hero({ live = null }: { live?: Live }) {
       <div className="mt-4 grid grid-cols-12 gap-y-12 lg:gap-x-8 items-center">
         <div className="col-span-12 lg:col-span-7 relative z-10">
           {/* CSS entrance: visible on first paint, before any script runs. Sized to fit a laptop screen with the buttons. */}
-          <h1 className="t-inline text-[clamp(64px,12.4vw,150px)] lg:text-[clamp(64px,min(9vw,13.5vh),150px)] rise">
+          <h1 className="t-inline text-[clamp(64px,12.4vw,150px)] lg:text-[clamp(64px,min(9vw,13.5svh),150px)] rise">
             Nobody
             <br />
             sees your
             <br />
             cards<Stop />
           </h1>
-          <p className="font-serif italic font-medium text-seal text-[clamp(30px,4.2vw,50px)] lg:text-[clamp(30px,min(3.4vw,5.2vh),50px)] leading-[1.05] mt-3 tracking-[-0.01em] rise rise-late">
+          <p className="font-serif italic font-medium text-seal text-[clamp(30px,4.2vw,50px)] lg:text-[clamp(30px,min(3.4vw,5.2svh),50px)] leading-[1.05] mt-3 tracking-[-0.01em] rise rise-late">
             Not even the house.
           </p>
           <p className="mt-4 max-w-[44ch] text-[18px] leading-[1.3] text-ink-soft">
@@ -55,34 +55,29 @@ export function Hero({ live = null }: { live?: Live }) {
           {/* Right now: people at tables, and the next free-roll. */}
           <div className="mt-4 flex flex-wrap gap-2.5">
             {live && live.players > 0 && (
-              <Link href="/lobby" className="flex items-center gap-2 t-label !text-[11px] border border-ink/50 bg-paper px-3 py-2 hover:border-ink">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#4caf7d] animate-pulse" />
+              <Link href="/lobby" className="flex items-center gap-2 t-label !text-[12px] bg-paper-deep px-3 py-2 hover:bg-paper-edge/70 transition-colors">
+                <span className="w-1.5 h-1.5 rounded-full bg-live animate-pulse" />
                 {live.players} {live.players === 1 ? "player" : "players"} at {live.tables} {live.tables === 1 ? "table" : "tables"} right now
               </Link>
             )}
             {when && (
-              <Link href="/lobby" className="flex items-center gap-2 t-label !text-[11px] border border-ink/50 bg-paper px-3 py-2 hover:border-ink">
+              <Link href="/lobby" className="flex items-center gap-2 t-label !text-[12px] bg-paper-deep px-3 py-2 hover:bg-paper-edge/70 transition-colors">
                 <span className="text-seal">♠</span>
                 Daily free-roll · {when.day.toLowerCase()} {when.time}
                 {now && fr.startsAt > now ? ` · in ${countdown(fr.startsAt - now)}` : ""}
               </Link>
             )}
           </div>
-          <dl className="mt-6 grid grid-cols-2 sm:grid-cols-4 max-w-[760px] border-t border-ink/80">
+          <dl className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-5 max-w-[760px]">
             {[
               ["~50 ms", "per action"],
               ["0", "gas per hand"],
               ["1", "signature to sit"],
               ["100%", "on-chain settlement"],
-            ].map(([k, v], i) => (
-              <div
-                key={v}
-                className={`pt-3 pr-3 border-r last:border-r-0 border-ink/20 [&:nth-child(2)]:border-r-0 sm:[&:nth-child(2)]:border-r ${
-                  i === 0 ? "" : i === 2 ? "sm:pl-3" : "pl-3"
-                }`}
-              >
+            ].map(([k, v]) => (
+              <div key={v}>
                 <dt className="font-display font-extrabold text-[30px] sm:text-[34px] leading-none">{k}</dt>
-                <dd className="t-label text-ink-faint mt-1.5">{v}</dd>
+                <dd className="t-label text-ink-faint mt-1">{v}</dd>
               </div>
             ))}
           </dl>
@@ -110,7 +105,7 @@ export function Marquee() {
   const row = (
     <div className="flex shrink-0 items-center">
       {items.map((t) => (
-        <span key={t} className="flex items-center gap-6 pr-6 t-label !text-[13px] !tracking-[0.18em]">
+        <span key={t} className="flex items-center gap-6 pr-6 t-label !text-[14px]">
           <span className="text-brass-light">✦</span>
           {t}
         </span>
@@ -118,7 +113,7 @@ export function Marquee() {
     </div>
   );
   return (
-    <div className="bg-navy text-paper overflow-hidden border-y-2 border-ink py-3.5" aria-label={items.join(", ")}>
+    <div className="bg-felt-deep text-paper overflow-hidden py-3.5" aria-label={items.join(", ")}>
       <div className="flex w-max marquee">
         {row}
         {row}

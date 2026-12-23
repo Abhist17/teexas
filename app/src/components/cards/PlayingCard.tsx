@@ -96,7 +96,7 @@ export function CardFace({ card, highlight }: { card: number; highlight: boolean
       className={`absolute inset-0 rounded-[7%/5%] border border-ink/80 bg-[#f8f2e4] overflow-hidden ${
         highlight ? "ring-2 ring-brass-light ring-offset-2 ring-offset-transparent" : ""
       }`}
-      style={{ boxShadow: "0 1px 0 rgba(0,0,0,.25), 0 8px 18px -8px rgba(0,0,0,.55)" }}
+      style={{ boxShadow: "0 1px 0 rgb(var(--shade)/.25), 0 8px 18px -8px rgb(var(--shade)/.55)" }}
     >
       <div className="absolute inset-[5%] rounded-[5%/3.5%] border border-ink/15" />
       <div className="absolute left-[9%] top-[5%] flex flex-col items-center leading-none" style={{ color }}>
@@ -137,8 +137,8 @@ export function CardBack({ seed }: { seed: string }) {
     <div
       className="absolute inset-0 rounded-[7%/5%] overflow-hidden border border-[#0a1f18]"
       style={{
-        background: "linear-gradient(160deg, #1d4b3b, #0d2e23)",
-        boxShadow: "0 1px 0 rgba(0,0,0,.3), 0 8px 18px -8px rgba(0,0,0,.6)",
+        background: "var(--card-back)",
+        boxShadow: "0 1px 0 rgb(var(--shade)/.3), 0 8px 18px -8px rgb(var(--shade)/.6)",
       }}
     >
       <div className="absolute inset-[6%] rounded-[5%/3.5%] border border-brass-light/60" />

@@ -92,7 +92,7 @@ function Ledger({ entries, activity }: { entries: LedgerEntry[]; activity: Activ
 
 function LedgerRow({ e }: { e: LedgerEntry }) {
   if (e.kind === "system")
-    return <div className="t-label !text-[10px] text-ink-faint pt-3 pb-1 border-b border-ink/15">{e.text}</div>;
+    return <div className="t-label !text-[12px] text-ink-faint pt-3 pb-1 border-b border-ink/15">{e.text}</div>;
   if (e.kind === "street") return <div className="font-display font-extrabold uppercase text-[16px] text-note pt-1">{e.text}</div>;
   if (e.kind === "result")
     return <div className="bg-ink text-paper px-2 py-1 font-semibold">{e.text}</div>;
@@ -101,7 +101,7 @@ function LedgerRow({ e }: { e: LedgerEntry }) {
 
 function ActivityRow({ a }: { a: Activity }) {
   return (
-    <div className={`flex items-start gap-2 t-label !text-[10px] ${a.kind === "error" ? "text-seal" : "text-ink-faint"}`}>
+    <div className={`flex items-start gap-2 t-label !text-[12px] ${a.kind === "error" ? "text-seal" : "text-ink-faint"}`}>
       <span>{a.kind === "error" ? "!" : "⛓"}</span>
       <span className="flex-1 normal-case tracking-normal font-mono">{a.text}</span>
       {a.sig && (
@@ -144,7 +144,7 @@ function Proof({ table, nameOf, mySeat, layer }: { table: TableState; nameOf: (s
       <section>
         <h3 className="t-label text-ink-faint">The dealer</h3>
         <div className="mt-2 flex items-center gap-3 border border-ink p-3">
-          <span className={`w-2.5 h-2.5 rounded-full ${attested === "verified" ? "bg-[#3f9e6c]" : attested === "failed" ? "bg-seal" : "bg-brass"}`} />
+          <span className={`w-2.5 h-2.5 rounded-full ${attested === "verified" ? "bg-live" : attested === "failed" ? "bg-seal" : "bg-brass"}`} />
           <div className="text-[14px] leading-tight">
             <div className="font-semibold">
               {attested === "verified" && "Intel TDX attestation verified"}
@@ -228,20 +228,20 @@ function VisRow({ label, who, state, onTest }: { label: string; who: string; sta
     <tr className="border-t border-ink/15 align-top">
       <td className="py-2 pr-2">
         <div className="font-semibold leading-tight">{label}</div>
-        <div className="text-[12px] text-ink-faint">{who}</div>
+        <div className="t-fine text-ink-faint">{who}</div>
       </td>
       <td className="py-2 text-right whitespace-nowrap">
         {onTest &&
           (state === "denied" ? (
-            <span className="t-label !text-[10px] text-seal">Denied ✕</span>
+            <span className="t-label !text-[12px] text-seal">Denied ✕</span>
           ) : state === "public" ? (
-            <span className="t-label !text-[10px] text-note">Public ✓</span>
+            <span className="t-label !text-[12px] text-note">Public ✓</span>
           ) : state === "leaked" ? (
-            <span className="t-label !text-[10px] text-seal">Leaked!</span>
+            <span className="t-label !text-[12px] text-seal">Leaked!</span>
           ) : state === "loading" ? (
-            <span className="t-label !text-[10px] text-ink-faint">asking TEE…</span>
+            <span className="t-label !text-[12px] text-ink-faint">asking TEE…</span>
           ) : (
-            <button onClick={onTest} className="t-label !text-[10px] border border-ink px-2 py-1 hover:bg-ink hover:text-paper">
+            <button onClick={onTest} className="t-label !text-[12px] border border-ink px-2 py-1 hover:bg-ink hover:text-paper">
               Try to peek
             </button>
           ))}
@@ -269,7 +269,7 @@ function Info({ table, nameOf }: { table: TableState; nameOf: (s: number) => str
         <Stat k={`Level ${level}`} v={`${table.smallBlind}/${table.bigBlind}`} />
         <Stat k="Blinds up in" v={nextIn ? `${nextIn} hand${nextIn > 1 ? "s" : ""}` : "Never"} />
       </section>
-      <p className="t-label !text-[10px] text-ink-faint -mt-3">{speedLabel(table.blindIncreaseHands)} · {table.turnTime}s shot clock</p>
+      <p className="t-label !text-[12px] text-ink-faint -mt-3">{speedLabel(table.blindIncreaseHands)} · {table.turnTime}s shot clock</p>
       <section>
         <h3 className="t-label text-ink-faint">Payouts</h3>
         <ul className="mt-2 space-y-1">
@@ -280,7 +280,7 @@ function Info({ table, nameOf }: { table: TableState; nameOf: (s: number) => str
             </li>
           ))}
         </ul>
-        {table.rakeBps > 0 && <p className="mt-2 text-[12px] text-ink-faint">Includes a {table.rakeBps / 100}% protocol fee.</p>}
+        {table.rakeBps > 0 && <p className="mt-2 t-fine text-ink-faint">Includes a {table.rakeBps / 100}% protocol fee.</p>}
       </section>
       <section>
         <h3 className="t-label text-ink-faint">Standings</h3>
@@ -288,7 +288,7 @@ function Info({ table, nameOf }: { table: TableState; nameOf: (s: number) => str
           {standings.map((s) => (
             <li key={s.index} className="flex justify-between py-1 border-b border-ink/10">
               <span>
-                {s.place ? <span className="t-serial !text-[11px] mr-2">#{s.place}</span> : null}
+                {s.place ? <span className="t-serial !text-[12px] mr-2">#{s.place}</span> : null}
                 {nameOf(s.index)}
               </span>
               <span className="t-num">{s.status === "busted" ? "out" : chips(s.stack)}</span>
@@ -313,7 +313,7 @@ function Info({ table, nameOf }: { table: TableState; nameOf: (s: number) => str
 function Stat({ k, v }: { k: string; v: string }) {
   return (
     <div className="border border-ink p-3">
-      <div className="t-label !text-[10px] text-ink-faint">{k}</div>
+      <div className="t-label !text-[12px] text-ink-faint">{k}</div>
       <div className="font-display font-extrabold uppercase text-[22px] leading-none mt-1">{v}</div>
     </div>
   );

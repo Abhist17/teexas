@@ -8,7 +8,7 @@ import { Reveal } from "./Reveal";
 /** A felt "window" with a small scene in it (or a dark room for scenes that bring their own felt). */
 function Window({ children, felt, room = false }: { children: ReactNode; felt?: "navy" | "red"; room?: boolean }) {
   return (
-    <div data-felt={felt} className={`relative aspect-[16/10] overflow-hidden border-b-2 border-ink ${room ? "night" : "felt"}`}>
+    <div data-felt={felt} className={`relative aspect-[16/10] overflow-hidden ${room ? "night" : "felt"}`}>
       {!room && <div className="absolute inset-[7%] rounded-[50%] border border-mint/15" />}
       <div className="absolute inset-0 flex items-center justify-center">{children}</div>
     </div>
@@ -20,20 +20,20 @@ function MiniTable({ felt, width, label, picked = false }: { felt: "green" | "na
   return (
     <div className="flex flex-col items-center gap-3" style={{ width }}>
       <div data-felt={felt === "green" ? undefined : felt} className={`relative w-full aspect-[100/60] transition-transform duration-500 ${picked ? "group-hover:-translate-y-1.5" : "group-hover:-translate-y-0.5"}`}>
-        <div className="absolute inset-0 rounded-[50%] bg-[linear-gradient(180deg,#7a5230_0%,#47301a_50%,#2a1b0d_100%)] shadow-[0_0_0_1px_#b48a3c,0_16px_24px_-12px_rgba(0,0,0,.9)]" />
-        <div className="absolute rounded-[50%] felt overflow-hidden shadow-[inset_0_0_0_1px_#e0bf74,inset_0_6px_12px_rgba(0,0,0,.5)]" style={{ inset: "9% 6.5%" }}>
+        <div className="absolute inset-0 rounded-[50%] bg-[linear-gradient(180deg_in_oklab,#7a5230,#6f4a2a_14%,#5a3d22_30%,#47301a_50%,#3b2815_68%,#2e1e0f_87%,#2a1b0d)] shadow-[0_0_0_1px_#b48a3c,0_16px_24px_-12px_rgb(var(--shade)/.9)]" />
+        <div className="absolute rounded-[50%] felt overflow-hidden shadow-[inset_0_0_0_1px_#e0bf74,inset_0_6px_12px_rgb(var(--shade)/.5)]" style={{ inset: "9% 6.5%" }}>
           <div className="absolute inset-[16%] rounded-[50%] border border-[#e0bf74]/25" />
           <div className="absolute inset-0 flex items-center justify-center">
             <LogoMark className="w-[16%] h-auto aspect-square" color="rgba(224,191,116,.55)" title="" />
           </div>
         </div>
         {picked && (
-          <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full bg-brass-light border-2 border-ink text-ink text-[11px] font-bold flex items-center justify-center shadow-[0_4px_8px_rgba(0,0,0,.5)]">
+          <span className="absolute -top-1.5 -right-1.5 w-[22px] h-[22px] rounded-full bg-brass-light border-2 border-ink text-ink text-[11px] font-bold flex items-center justify-center shadow-[0_4px_8px_rgb(var(--shade)/.5)]">
             ✓
           </span>
         )}
       </div>
-      <span className={`t-label !text-[10px] whitespace-nowrap ${picked ? "text-brass-light" : "text-paper/65"}`}>{label}</span>
+      <span className={`t-label !text-[12px] whitespace-nowrap ${picked ? "text-brass-light" : "text-paper/65"}`}>{label}</span>
     </div>
   );
 }
@@ -95,11 +95,11 @@ const TILES: { title: string; body: string; scene: ReactNode; room?: boolean }[]
     body: "Every win is written to Solana. Mint it as a trophy NFT and share your record at teexas.fun/p/your-name.",
     scene: (
       <div className="flex items-center gap-4">
-        <span className="w-24 h-24 rounded-full border-2 border-ink bg-[radial-gradient(circle_at_35%_30%,#fff1c9_0%,#e0bf74_45%,#b48a3c_100%)] shadow-[0_14px_30px_-10px_rgba(0,0,0,.8)] flex flex-col items-center justify-center text-ink">
+        <span className="w-24 h-24 rounded-full border-2 border-ink bg-(image:--coin) shadow-[0_14px_30px_-10px_rgb(var(--shade)/.8)] flex flex-col items-center justify-center text-ink">
           <span className="font-display font-black text-[34px] leading-none">1ST</span>
-          <span className="t-label !text-[9px]">place</span>
+          <span className="t-label !text-[12px]">place</span>
         </span>
-        <span className="t-label !text-[11px] text-paper bg-ink/70 border border-brass-light/50 px-2.5 py-1.5">teexas.fun/p/you</span>
+        <span className="t-label !text-[12px] text-paper bg-ink/70 px-2.5 py-1.5">teexas.fun/p/you</span>
       </div>
     ),
   },
@@ -137,19 +137,18 @@ const TILES: { title: string; body: string; scene: ReactNode; room?: boolean }[]
 
 export function Alive() {
   return (
-    <section className="paper-deep border-b-2 border-ink">
+    <section className="paper-deep">
       <div className="mx-auto max-w-[1360px] px-4 sm:px-8 py-20 sm:py-28">
         <Reveal className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <div className="t-label text-seal">At the table</div>
-            <h2 className="t-display text-[clamp(44px,6vw,84px)] mt-4">A table that feels alive.</h2>
+            <h2 className="t-display text-[clamp(44px,6vw,84px)]">A table that feels alive.</h2>
           </div>
           <p className="max-w-[40ch] text-[18px] text-ink-soft">The cards are sealed. Everything around them is meant to be loud.</p>
         </Reveal>
         <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {TILES.map((t, i) => (
             <Reveal key={t.title} delay={(i % 3) * 0.08}>
-            <article className="group paper frame overflow-hidden h-full">
+            <article className="group paper overflow-hidden h-full">
               <Window felt={i === 3 ? "navy" : undefined} room={t.room}>
                 {t.scene}
               </Window>

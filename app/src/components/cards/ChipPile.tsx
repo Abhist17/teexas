@@ -92,7 +92,7 @@ export function ChipPile({
               marginLeft: col ? -chip * 0.2 : 0,
               marginBottom: col % 2 ? chip * 0.12 : 0,
               zIndex: col % 2 ? 0 : 1,
-              filter: "drop-shadow(0 3px 2px rgba(0,0,0,.5))",
+              filter: "drop-shadow(0 3px 2px rgb(var(--shade)/.5))",
             }}
           >
             {Array.from({ length: n }).map((_, i) => (

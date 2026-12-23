@@ -452,7 +452,7 @@ export default function Pitch() {
     <>
       {/* Screen: one slide at a time, scaled to fit. */}
       <div className="print:hidden fixed inset-0 bg-ink flex items-center justify-center">
-        <div className="relative w-[min(100vw,177.78vh)] aspect-video overflow-hidden" onClick={(e) => go(e.clientX > window.innerWidth / 2 ? 1 : -1)}>
+        <div className="relative w-[min(100vw,177.78svh)] aspect-video overflow-hidden" onClick={(e) => go(e.clientX > window.innerWidth / 2 ? 1 : -1)}>
           <AnimatePresence mode="wait">
             <motion.div
               key={i}
@@ -470,7 +470,7 @@ export default function Pitch() {
         </div>
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
           {slides.map((_, k) => (
-            <button key={k} aria-label={`Slide ${k + 1}`} onClick={() => setI(k)} className={`h-1.5 transition-all ${k === i ? "w-8 bg-seal" : "w-3 bg-paper/30"}`} />
+            <button key={k} aria-label={`Slide ${k + 1}`} onClick={() => setI(k)} className={`h-1.5 transition-colors ${k === i ? "w-8 bg-seal" : "w-3 bg-paper/30"}`} />
           ))}
         </div>
         <Link href="/" className="absolute top-3 left-4 t-label !text-[10px] text-paper/65 hover:text-paper">

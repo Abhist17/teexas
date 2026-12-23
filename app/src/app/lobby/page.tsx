@@ -65,12 +65,12 @@ function LobbyInner() {
                   role="tab"
                   aria-selected={filter === k}
                   onClick={() => setFilter(k)}
-                  className={`relative px-4 py-3 font-display font-extrabold uppercase text-[20px] tracking-wide transition-colors ${
+                  className={`relative px-3 sm:px-4 py-3 font-display font-extrabold uppercase text-[17px] max-[359px]:text-[15px] sm:text-[20px] whitespace-nowrap tracking-wide transition-colors ${
                     filter === k ? "bg-ink text-paper" : "hover:bg-paper-deep"
                   }`}
                 >
                   {label}
-                  <span className={`ml-2 t-num text-[13px] ${filter === k ? "text-brass-light" : "text-ink-faint"}`}>{n}</span>
+                  <span className={`ml-1.5 sm:ml-2 t-num text-[13px] ${filter === k ? "text-brass-light" : "text-ink-faint"}`}>{n}</span>
                 </button>
               ))}
             </div>

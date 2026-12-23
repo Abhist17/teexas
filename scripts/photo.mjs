@@ -53,7 +53,7 @@ const start = Date.now();
 while (Date.now() - start < 300_000 && !shot) {
   if (await page.getByText("Your move").first().isVisible().catch(() => false)) {
     const callText = await page.getByRole("button", { name: /^Call|^Check/ }).first().innerText().catch(() => "");
-    const street = await page.locator("main").innerText().then((t) => /(?<!PRE-)FLOP|TURN|RIVER/.test(t)).catch(() => false);
+    const street = await page.locator("main").innerText().then((t) => /\b(Flop|Turn|River)\b/.test(t)).catch(() => false);
     const toCall = Number((callText.match(/[\d,]+/)?.[0] ?? "0").replace(/,/g, ""));
     if (street && /Call/i.test(callText) && (toCall >= 40 || Date.now() - start > 200_000)) {
       await page.waitForTimeout(900);

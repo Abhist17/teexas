@@ -29,10 +29,10 @@ export function LiveCounters({ stats }: { stats: Stats | null }) {
     : [];
   return (
     <section className="mx-auto max-w-[1360px] px-4 sm:px-8 py-10" aria-label="Live usage">
-      <dl className="grid grid-cols-2 lg:grid-cols-4 border-t border-ink/80">
+      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6">
         {(items.length ? items : [["—", "hands dealt in the TEE"], ["—", "players on the board"], ["—", "tables opened"], ["—", "playing right now"]]).map(
-          ([k, v], i) => (
-            <div key={v} className={`pt-3 pr-3 pb-1 border-r last:border-r-0 border-ink/20 [&:nth-child(2)]:border-r-0 lg:[&:nth-child(2)]:border-r ${i === 0 ? "" : i === 2 ? "lg:pl-3" : "pl-3"}`}>
+          ([k, v]) => (
+            <div key={v}>
               <dt className={`font-display font-extrabold text-[clamp(40px,5vw,64px)] leading-none ${items.length ? "" : "text-ink/25"}`}>{k}</dt>
               <dd className="t-label text-ink-faint mt-1.5">{v}</dd>
             </div>

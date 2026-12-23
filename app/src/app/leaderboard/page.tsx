@@ -59,10 +59,10 @@ export default function Leaderboard() {
         </section>
 
         {/* Live counters */}
-        <dl className="mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 border-t-2 border-ink">
+        <dl className="mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-7">
           {(counters ?? Array.from({ length: 5 }, (_, i) => [["Hands dealt", "Tables opened", "Games settled", "Players", "Prizes paid"][i], "—"])).map(
             ([label, value]) => (
-              <div key={label} className="pt-4 pb-5 pr-4 border-b border-ink/20 lg:border-b-0 lg:border-r last:border-r-0 lg:pl-4 first:pl-0">
+              <div key={label}>
                 <dt className="t-label text-ink-faint">{label}</dt>
                 <dd className={`font-display font-extrabold text-[clamp(34px,4vw,52px)] leading-none mt-2 ${stats ? "" : "animate-pulse text-ink/30"}`}>
                   {value}
@@ -77,8 +77,8 @@ export default function Leaderboard() {
           const people = live.reduce((n, t) => n + t.seats.filter((s) => s.status !== "empty" && s.status !== "busted" && !s.player.equals(s.sessionKey)).length, 0);
           if (!live.length) return null;
           return (
-            <p className="mt-3 t-label !text-[11px] text-note flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4caf7d] animate-pulse" />
+            <p className="mt-3 t-label !text-[12px] text-note flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-live animate-pulse" />
               Live now: {people} {people === 1 ? "player" : "players"} at {live.length} table{live.length > 1 ? "s" : ""} inside the TEE
             </p>
           );
@@ -98,7 +98,7 @@ export default function Leaderboard() {
                 role="tab"
                 aria-selected={board === k}
                 onClick={() => setBoard(k)}
-                className={`px-4 py-3 font-display font-extrabold uppercase text-[20px] tracking-wide transition-colors ${
+                className={`px-3 sm:px-4 py-3 font-display font-extrabold uppercase text-[17px] max-[359px]:text-[15px] sm:text-[20px] whitespace-nowrap tracking-wide transition-colors ${
                   board === k ? "bg-ink text-paper" : "hover:bg-paper-deep"
                 }`}
               >
@@ -107,7 +107,7 @@ export default function Leaderboard() {
             ))}
           </div>
           {myRank >= 0 && (
-            <span className="t-label !text-[11px] text-seal pb-3">You are {ordinal(myRank + 1)} on this board</span>
+            <span className="t-label !text-[12px] text-seal pb-3">You are {ordinal(myRank + 1)} on this board</span>
           )}
         </div>
         {error && <p className="mt-4 text-seal text-[15px]">Couldn&apos;t reach the cluster: {error}</p>}
@@ -133,8 +133,8 @@ export default function Leaderboard() {
             </Link>
           </div>
         ) : (
-          <ol className="mt-4">
-            <li className="hidden sm:grid grid-cols-[64px_1fr_repeat(4,100px)] gap-3 px-4 py-2 t-label !text-[10px] text-ink-faint">
+          <ol className="mt-4 -mx-4">
+            <li className="hidden sm:grid grid-cols-[64px_1fr_repeat(4,100px)] gap-3 px-4 py-2 t-label !text-[12px] text-ink-faint">
               <span>Rank</span>
               <span>Player</span>
               <span className="text-right">Wins</span>
@@ -160,7 +160,7 @@ function Row({ r, rank, board, mine, name }: { r: PlayerStatsState; rank: number
   const top = rank <= 3;
   return (
     <li
-      className={`grid grid-cols-[48px_1fr_auto] sm:grid-cols-[64px_1fr_repeat(4,100px)] items-center gap-3 px-4 py-3 border-b border-ink/20 ${
+      className={`grid grid-cols-[48px_1fr_auto] sm:grid-cols-[64px_1fr_repeat(4,100px)] items-center gap-3 px-4 py-3 border-b last:border-b-0 border-ink/10 ${
         mine ? "bg-seal/10 outline outline-2 outline-seal -outline-offset-2" : rank === 1 ? "bg-ink text-paper" : ""
       }`}
     >
@@ -172,10 +172,10 @@ function Row({ r, rank, board, mine, name }: { r: PlayerStatsState; rank: number
         <span className="min-w-0">
           <Link href={`/p/${r.player.toBase58()}`} className="block truncate font-display font-extrabold uppercase text-[19px] leading-none hover:underline">
             {name ?? alias(r.player)}
-            {mine && <span className="ml-2 t-label !text-[10px] text-seal">You</span>}
+            {mine && <span className="ml-2 t-label !text-[12px] text-seal">You</span>}
           </Link>
-          <span className={`block t-label !text-[10px] mt-1 ${rank === 1 && !mine ? "text-paper/60" : "text-ink-faint"}`}>
-            {r.player.toBase58().slice(0, 4)}…{r.player.toBase58().slice(-4)}
+          <span className={`block t-label !text-[12px] mt-1 ${rank === 1 && !mine ? "text-paper/60" : "text-ink-faint"}`}>
+            <span className="t-num">{r.player.toBase58().slice(0, 4)}…{r.player.toBase58().slice(-4)}</span>
             {r.bestPlace === 1 ? " · champion" : ""}
           </span>
         </span>
@@ -214,7 +214,7 @@ function FreerollBoard({ me }: { me?: string }) {
   return (
     <div className="mt-6 grid grid-cols-12 gap-y-8 lg:gap-x-8">
       <section className="col-span-12 lg:col-span-8">
-        <p className="t-label !text-[11px] text-ink-faint">
+        <p className="t-label !text-[12px] text-ink-faint">
           Last 30 days · points: 1st 10 · 2nd 6 · 3rd 4 · 4th 3 · 5th 2 · 6th 1
         </p>
         {rows.length === 0 ? (
@@ -226,11 +226,11 @@ function FreerollBoard({ me }: { me?: string }) {
             </Link>
           </div>
         ) : (
-          <ol className="mt-3">
+          <ol className="mt-3 -mx-4">
             {rows.map((r, i) => {
               const k = r.player.toBase58();
               return (
-                <li key={k} className={`grid grid-cols-[48px_1fr_auto] items-center gap-3 px-4 py-3 border-b border-ink/20 ${k === me ? "bg-seal/10" : i === 0 ? "bg-ink text-paper" : ""}`}>
+                <li key={k} className={`grid grid-cols-[48px_1fr_auto] items-center gap-3 px-4 py-3 border-b last:border-b-0 border-ink/10 ${k === me ? "bg-seal/10" : i === 0 ? "bg-ink text-paper" : ""}`}>
                   <span className={`font-display font-black text-[26px] leading-none ${i === 0 && k !== me ? "text-brass-light" : ""}`}>{String(i + 1).padStart(2, "0")}</span>
                   <Link href={`/p/${k}`} className="truncate font-display font-extrabold uppercase text-[19px] leading-none hover:underline">
                     {names[k] ?? alias(r.player)}
@@ -246,14 +246,14 @@ function FreerollBoard({ me }: { me?: string }) {
       </section>
       <aside className="col-span-12 lg:col-span-4">
         <div className="t-label text-ink-faint">Recent free-rolls</div>
-        <ul className="mt-3 border-t-2 border-ink">
+        <ul className="mt-1">
           {done.length === 0 && <li className="py-3 text-ink-soft text-[15px]">None finished yet.</li>}
           {done.slice(0, 10).map((t) => {
             const w = t.seats.find((s) => s.place === 1);
             const day = new Date(freerollStartsAt(t.tableId, FREEROLL_TIME)).toLocaleDateString([], { day: "numeric", month: "short" });
             return (
-              <li key={t.tableId.toString()} className="py-3 border-b border-ink/20 flex items-baseline justify-between gap-3">
-                <span className="t-label !text-[11px] text-ink-faint">{day} · {t.seated} players</span>
+              <li key={t.tableId.toString()} className="py-3 border-b last:border-b-0 border-ink/10 flex items-baseline justify-between gap-3">
+                <span className="t-label !text-[12px] text-ink-faint">{day} · {t.seated} players</span>
                 {w && (
                   <Link href={`/p/${w.player.toBase58()}`} className="font-display font-extrabold uppercase text-[17px] truncate hover:underline">
                     🏆 {names[w.player.toBase58()] ?? alias(w.player)}

@@ -34,7 +34,7 @@ function Segmented<T extends string | number>({
             role="radio"
             aria-checked={value === o.v}
             onClick={() => onChange(o.v)}
-            className={`flex-1 py-2.5 px-1 font-display font-bold uppercase text-[17px] border-r last:border-r-0 border-ink transition-colors ${
+            className={`flex-1 py-2.5 px-1 font-display font-bold uppercase text-[17px] whitespace-nowrap border-r last:border-r-0 border-ink transition-colors ${
               value === o.v ? "bg-ink text-paper" : "hover:bg-paper-deep"
             }`}
             title={o.hint}
@@ -152,7 +152,7 @@ export function CreateTable() {
                   type="button"
                   aria-pressed={stack === v}
                   onClick={() => setStack(v)}
-                  className={`flex-1 py-2.5 px-1 font-display font-bold uppercase text-[17px] border-r border-ink transition-colors ${
+                  className={`flex-1 py-2.5 px-1 font-display font-bold uppercase text-[17px] whitespace-nowrap border-r border-ink transition-colors ${
                     stack === v ? "bg-ink text-paper" : "hover:bg-paper-deep"
                   }`}
                 >
@@ -168,10 +168,10 @@ export function CreateTable() {
                 value={stack}
                 onChange={(e) => setStack(Math.round(Number(e.target.value)))}
                 aria-label="Starting chips (custom)"
-                className={`w-[92px] px-2 font-display font-bold text-[17px] text-center bg-paper outline-none ${stackOk ? "" : "text-seal"}`}
+                className={`w-[92px] min-w-0 px-2 font-display font-bold text-[17px] text-center bg-paper ${stackOk ? "" : "text-seal"}`}
               />
             </div>
-            {!stackOk && <p className="mt-1 text-[13px] text-seal">Between 200 and {maxStack.toLocaleString("en-US")} chips.</p>}
+            {!stackOk && <p className="mt-1 t-fine text-seal">Between 200 and {maxStack.toLocaleString("en-US")} chips.</p>}
           </fieldset>
           <Segmented
             label="Shot clock"
@@ -185,7 +185,7 @@ export function CreateTable() {
           />
         </div>
         {cashGame ? (
-          <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-t border-ink/30 pt-4 t-label !text-[11px]">
+          <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-t border-ink/30 pt-4 t-label !text-[12px]">
             <dt className="text-ink-faint">Blinds</dt>
             <dd className="text-right">10/20 · fixed</dd>
             <dt className="text-ink-faint">Buy-ins</dt>
@@ -205,7 +205,7 @@ export function CreateTable() {
             <dd className="text-right">None</dd>
           </dl>
         ) : (
-        <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-t border-ink/30 pt-4 t-label !text-[11px]">
+        <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 border-t border-ink/30 pt-4 t-label !text-[12px]">
           <dt className="text-ink-faint">Starting stack</dt>
           <dd className="text-right">{stackOk ? stack.toLocaleString("en-US") : "—"} chips · blinds 10/20</dd>
           {buyIn > 0 && stackOk && (
@@ -276,14 +276,14 @@ export function PracticeTable({ highlight = false }: { highlight?: boolean }) {
               key={name}
               onClick={() => setBots(i + 1)}
               className={`relative flex items-center gap-2 border px-2.5 py-1.5 transition-colors ${
-                i < bots ? "border-brass-light bg-[#2a2418] text-paper" : "border-paper/30 bg-ink text-paper/70 hover:border-paper/60 hover:text-paper"
+                i < bots ? "border-brass-light bg-brass-light/15 text-paper" : "border-paper/30 bg-ink text-paper/70 hover:border-paper/60 hover:text-paper"
               }`}
               aria-pressed={i < bots}
             >
               <Rosette seed={`bot-${name}`} variant="medallion" lines={6} className="w-5 h-5 text-brass-light" />
               <span className="flex flex-col items-start leading-none">
                 <span className="font-display font-bold uppercase text-[15px] tracking-wide">{name}</span>
-                <span className="t-label !text-[10px] opacity-80 mt-1">{PERSONALITY[name]?.style}</span>
+                <span className="t-label !text-[12px] opacity-80 mt-1">{PERSONALITY[name]?.style}</span>
               </span>
             </button>
           ))}

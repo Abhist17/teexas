@@ -50,7 +50,7 @@ export function FaucetBanner() {
 
   if (!open) {
     return (
-      <div className="mt-8 border border-ink bg-paper-deep px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-4 bg-paper-deep px-5 py-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[16px]">
           <span className="t-label text-seal mr-3">Devnet</span>
           Teexas runs on Solana devnet. Grab free devnet SOL, then take a seat.
@@ -62,13 +62,13 @@ export function FaucetBanner() {
     );
   }
   return (
-    <div className="mt-8 bg-navy text-paper px-5 py-4 flex flex-wrap items-center justify-between gap-4 border-2 border-ink">
+    <div className="mt-8 night text-paper px-5 py-4 flex flex-wrap items-center justify-between gap-4">
       <div>
         <div className="t-label text-brass-light">Free test SOL this month</div>
         <p className="text-[17px] mt-1">
           Every wallet can claim test SOL to play, free (at least {FAUCET_DRIP_SOL} SOL). <span className="text-paper/70">Closes in {label}.</span>
         </p>
-        {msg && <p className={`text-[14px] mt-1 ${state === "error" ? "text-[#ff8b78]" : "text-mint"}`}>{msg}</p>}
+        {msg && <p className={`text-[14px] mt-1 ${state === "error" ? "text-seal-light" : "text-mint"}`}>{msg}</p>}
       </div>
       <button onClick={claim} disabled={state === "busy"} className="btn btn-seal !text-[15px] !py-3">
         {state === "busy" ? "Claiming…" : wallet.publicKey ? "Claim free SOL" : "Connect to claim"}
@@ -82,7 +82,7 @@ export function LaunchBar() {
   const { open, label, ready } = useCountdown();
   if (!ready || !open) return null;
   return (
-    <Link href="/lobby" className="block bg-seal text-paper text-center py-2 px-4 t-label !text-[11px] hover:bg-seal-deep transition-colors">
+    <Link href="/lobby" className="block bg-seal text-paper text-center py-2 px-4 t-label !text-[12px] hover:bg-seal-deep transition-colors">
       Free test SOL for every player this month · closes in {label} · Play now →
     </Link>
   );

@@ -45,21 +45,21 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index * 0.04, 0.3) }}
-      className="group relative grid grid-cols-[86px_1fr] sm:grid-cols-[120px_1fr_auto] border border-ink bg-paper hover:bg-[#f3ecdc] transition-colors"
+      className="group relative grid grid-cols-[86px_1fr] sm:grid-cols-[120px_1fr_auto] border border-ink bg-paper hover:bg-paper-light transition-colors"
     >
       <div className="relative border-r-2 border-dashed border-ink/50 flex flex-col items-center justify-center py-4 overflow-hidden">
         <Rosette seed={t.address.toBase58()} variant="medallion" lines={8} className="absolute w-28 h-28 text-note/15" />
         <span className="relative font-display font-extrabold text-[40px] leading-none">
           {t.seated}/{t.maxPlayers}
         </span>
-        <span className="relative t-label !text-[10px] text-ink-soft mt-1.5">seated</span>
+        <span className="relative t-label !text-[12px] text-ink-soft mt-1">seated</span>
       </div>
       <div className="p-4 sm:p-5 min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className={`t-label !text-[10px] px-2 py-1 ${st.tone}`}>{st.label}</span>
-          {seatedHere && <span className="t-label !text-[10px] px-2 py-1 border border-ink">Your seat</span>}
+          <span className={`t-label !text-[12px] px-2 py-1 ${st.tone}`}>{st.label}</span>
+          {seatedHere && <span className="t-label !text-[12px] px-2 py-1 border border-ink">Your seat</span>}
           {t.status === "playing" && (
-            <span className="t-label !text-[10px] text-ink-faint">
+            <span className="t-label !text-[12px] text-ink-faint">
               {cash ? (t.handNumber ? `Hand #${t.handNumber} · join any time` : "Join any time") : `Hand #${t.handNumber} · ${alive} left`}
             </span>
           )}
@@ -85,10 +85,10 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
               />
             );
           })}
-          <span className="ml-2 t-label !text-[10px] text-ink-faint whitespace-nowrap">{cash ? "Fixed blinds · leave any time" : speedLabel(t.blindIncreaseHands)}</span>
+          <span className="ml-2 t-label !text-[12px] text-ink-faint">{cash ? "Fixed blinds · leave any time" : speedLabel(t.blindIncreaseHands)}</span>
         </div>
       </div>
-      <div className="col-span-2 sm:col-span-1 border-t sm:border-t-0 sm:border-l border-ink/20 p-4 flex items-center justify-end">
+      <div className="col-span-2 sm:col-span-1 px-4 pb-4 sm:pt-4 flex items-center justify-end">
         <Link
           href={`/table?id=${t.tableId.toString()}`}
           className={`btn ${open || seatedHere ? "btn-ink" : "btn-paper"} !text-[14px] !py-2.5 !px-4 w-full sm:w-auto`}
@@ -103,7 +103,7 @@ export function TableTicket({ t, index }: { t: TableState; index: number }) {
 function Field({ k, v }: { k: string; v: string }) {
   return (
     <div>
-      <div className="t-label !text-[10px] text-ink-faint">{k}</div>
+      <div className="t-label !text-[12px] text-ink-faint">{k}</div>
       <div className="font-display font-bold text-[21px] leading-none mt-1 uppercase">{v}</div>
     </div>
   );

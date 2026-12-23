@@ -248,33 +248,33 @@ function TableInner() {
   const turnName = t.turn !== 255 && t.turn !== mySeat ? nameOf(t.turn) : null;
 
   return (
-    <div className="h-dvh overflow-hidden night text-paper flex flex-col">
+    <div className="h-svh overflow-hidden night text-paper flex flex-col">
       <Nav tone="night" />
       <header className="shrink-0 border-y border-paper/15 bg-felt-night/60">
         <div className="mx-auto max-w-[1600px] px-3 sm:px-6 py-1.5 sm:py-2.5 flex sm:flex-wrap items-center gap-x-3 sm:gap-x-6 gap-y-1.5 whitespace-nowrap">
-          <span className="t-label !text-[11px] text-brass-light">
+          <span className="t-label !text-[12px] text-brass-light">
             {cash ? "Cash game" : isFreeroll(t.tableId) ? "Daily free-roll" : <>Sit &amp; Go</>}
             <span className="hidden sm:inline"> · {t.maxPlayers} seats</span>
           </span>
-          <span className="t-label !text-[11px] text-paper/70">
+          <span className="t-label !text-[12px] text-paper/70">
             <span className="hidden sm:inline">Blinds </span>
             {t.smallBlind}/{t.bigBlind}
           </span>
-          {t.handNumber > 0 && <span className="hidden sm:inline t-label !text-[11px] text-paper/70">Hand #{t.handNumber}</span>}
-          <span className="hidden sm:inline t-label !text-[11px] text-paper/70">
+          {t.handNumber > 0 && <span className="hidden sm:inline t-label !text-[12px] text-paper/70">Hand #{t.handNumber}</span>}
+          <span className="hidden sm:inline t-label !text-[12px] text-paper/70">
             {cash ? (t.buyIn ? `1K chips = ${sol(t.buyIn * 1000, 5)}` : "Free chips") : t.buyIn ? `Buy-in ${sol(t.buyIn)}` : "Free roll"}
           </span>
-          <span className="ml-auto flex items-center gap-2 t-label !text-[10px]">
-            <span className={`w-1.5 h-1.5 rounded-full ${view.layer === "er" ? "bg-[#4caf7d]" : "bg-brass-light"}`} />
+          <span className="ml-auto flex items-center gap-2 t-label !text-[12px]">
+            <span className={`w-1.5 h-1.5 rounded-full ${view.layer === "er" ? "bg-live" : "bg-brass-light"}`} />
             <span className="hidden sm:inline text-paper/70">{view.layer === "er" ? "Private rollup · TEE" : "Solana base layer"}</span>
 
           </span>
           {cash && t.seated < t.maxPlayers && (
-            <InviteButton className="hidden sm:inline t-label !text-[10px] text-brass-light hover:text-paper border border-brass-light/60 px-2 py-1" label="Invite" seatsLeft={t.maxPlayers - t.seated} />
+            <InviteButton className="hidden sm:inline t-label !text-[12px] text-brass-light hover:text-paper border border-brass-light/60 px-2 py-1" label="Invite" seatsLeft={t.maxPlayers - t.seated} />
           )}
           <button
             onClick={() => setHelp(true)}
-            className="t-label !text-[10px] text-paper/80 hover:text-paper border border-paper/40 px-2 py-1"
+            className="t-label !text-[12px] text-paper/80 hover:text-paper border border-paper/40 px-2 py-1"
             aria-label="How to play"
           >
             <span className="hidden sm:inline">How to play</span>
@@ -282,7 +282,7 @@ function TableInner() {
           </button>
           <button
             onClick={nextFelt}
-            className="t-label !text-[10px] text-paper/80 hover:text-paper border border-paper/40 px-2 py-1 flex items-center gap-1.5"
+            className="t-label !text-[12px] text-paper/80 hover:text-paper border border-paper/40 px-2 py-1 flex items-center gap-1.5"
             aria-label={`Table colour: ${felt}. Tap for the next one.`}
             title="Table colour"
           >
@@ -294,7 +294,7 @@ function TableInner() {
               setMuted(!muted);
               setMutedState(!muted);
             }}
-            className="t-label !text-[10px] text-paper/60 hover:text-paper border border-paper/25 px-2 py-1"
+            className="t-label !text-[12px] text-paper/60 hover:text-paper border border-paper/25 px-2 py-1"
             aria-pressed={!muted}
           >
             <span className="hidden sm:inline">Sound {muted ? "off" : "on"}</span>
@@ -306,7 +306,7 @@ function TableInner() {
               <EmoteTray onEmote={ctl.emote} targets={throwTargets} inHeader keys={false} />
             </div>
           )}
-          <button onClick={() => setPanel(true)} className="lg:hidden t-label !text-[10px] border border-paper/40 px-2 py-1">
+          <button onClick={() => setPanel(true)} className="lg:hidden t-label !text-[12px] border border-paper/40 px-2 py-1">
             <span className="hidden sm:inline">Ledger &amp; proof</span>
             <span className="sm:hidden">Ledger</span>
           </button>
@@ -377,7 +377,7 @@ function TableInner() {
           {!cash && t.status === "playing" && mySeat === null && (
             <div className="shrink-0 relative z-20 border-t-2 border-paper/15 bg-felt-night/90 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 min-h-[64px]">
               <p className="text-[15px] text-paper/80 leading-snug max-w-[62ch]">
-                <span className="t-label !text-[11px] text-brass-light mr-2">Watching</span>
+                <span className="t-label !text-[12px] text-brass-light mr-2">Watching</span>
                 Every hand is hidden from you too. Open <strong className="font-semibold text-paper">Proof</strong> and try to peek.
               </p>
               <div className="flex gap-2">
@@ -456,7 +456,7 @@ function TableInner() {
         {panel && (
           <motion.div className="lg:hidden fixed inset-0 z-50 bg-ink/60" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPanel(false)}>
             <motion.div
-              className="absolute bottom-0 left-0 right-0 h-[78dvh]"
+              className="absolute bottom-0 left-0 right-0 h-[78svh]"
               initial={{ y: "100%" }}
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
@@ -508,7 +508,7 @@ function Boarding({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 12 }}
-      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[min(92vw,420px)] paper text-ink frame p-6 text-center shadow-[0_30px_80px_-20px_rgba(0,0,0,.8)]"
+      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[min(92vw,420px)] paper text-ink frame p-6 text-center shadow-[0_30px_80px_-20px_rgb(var(--shade)/.8)]"
     >
       <div className="t-label text-ink-faint">{fr !== null ? "Daily free-roll · boarding" : "Boarding"}</div>
       <div className="t-display text-[54px] mt-1">
@@ -710,7 +710,7 @@ function Results({
             )}
           </div>
           {!practice && onRematch && !rematching && (
-            <p className="mt-2 text-[13px] text-ink-faint leading-snug">Rematch opens a new table with the same settings; share its link with your friends.</p>
+            <p className="mt-2 t-fine text-ink-faint leading-snug">Rematch opens a new table with the same settings; share its link with your friends.</p>
           )}
           <ErrorNote error={rematchError} />
         </div>
@@ -748,7 +748,7 @@ function CashBar({
             {progress[step]}
           </p>
           {step === "moving" && (
-            <button onClick={onCancel} className="t-label !text-[10px] border border-paper/40 text-paper/80 px-2.5 py-1.5">
+            <button onClick={onCancel} className="t-label !text-[12px] border border-paper/40 text-paper/80 px-2.5 py-1.5">
               Cancel &amp; refund
             </button>
           )}
@@ -756,7 +756,7 @@ function CashBar({
       ) : (
         <>
           <p className="text-[15px] text-paper/80 leading-snug max-w-[62ch]">
-            <span className="t-label !text-[11px] text-brass-light mr-2">Cash game</span>
+            <span className="t-label !text-[12px] text-brass-light mr-2">Cash game</span>
             {seatsLeft > 0
               ? "Tap an empty seat and buy in for the chips you want. Leave whenever you like; your chips are paid back."
               : "Every seat is taken. Watch, or wait for someone to leave."}
@@ -921,7 +921,7 @@ function Busted({
 
 function Loading() {
   return (
-    <div className="min-h-dvh night text-paper flex flex-col">
+    <div className="min-h-svh night text-paper flex flex-col">
       <Nav tone="night" />
       <div className="flex-1 flex flex-col items-center justify-center gap-6">
         <Rosette seed="loading" variant="lace" className="w-48 h-48 text-brass-light/60 spin-slow" />
@@ -933,7 +933,7 @@ function Loading() {
 
 function Missing({ text }: { text: string }) {
   return (
-    <div className="min-h-dvh night text-paper flex flex-col">
+    <div className="min-h-svh night text-paper flex flex-col">
       <Nav tone="night" />
       <div className="flex-1 flex flex-col items-center justify-center gap-6 text-center px-6">
         <div className="t-display text-[64px]">No such table</div>

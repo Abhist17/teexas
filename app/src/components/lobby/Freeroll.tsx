@@ -64,8 +64,8 @@ export function FreerollCard({ tables }: { tables: TableState[] | null }) {
       <div className="relative">
         <div className="t-label text-brass-light">Daily free-roll · {day} {time}</div>
         <p className="font-display font-extrabold uppercase text-[30px] sm:text-[36px] leading-none mt-2">Six seats. One winner a day.</p>
-        <p className="t-label !text-[11px] text-paper/75 mt-2 flex items-center gap-2">
-          {t?.status === "playing" && <span className="w-1.5 h-1.5 rounded-full bg-[#4caf7d] animate-pulse" />}
+        <p className="t-label !text-[12px] text-paper/75 mt-2">
+          {t?.status === "playing" && <span className="inline-block align-middle mr-2 w-1.5 h-1.5 rounded-full bg-live animate-pulse" />}
           {status} · points on the{" "}
           <Link href="/leaderboard?board=freeroll" className="underline">
             free-roll board
